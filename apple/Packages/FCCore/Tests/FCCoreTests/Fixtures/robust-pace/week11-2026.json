@@ -1,0 +1,38 @@
+{
+  "_meta": {
+    "league": "1312132440550039552",
+    "season": 2026,
+    "asOfWeek": 11,
+    "position": "WR",
+    "note": "Weekly league points (played games only) and nflverse xFP from the robust-pace task, section 1. Expected values are pinned in RobustPaceTests and robustPace.spec.ts."
+  },
+  "players": [
+    {
+      "name": "Caleb Douglas", "sleeperID": "13296", "team": "MIA",
+      "weeks": [
+        { "week": 1, "points": 15.4, "xfp": 11.54 },
+        { "week": 2, "points": 3.9, "xfp": 3.98 },
+        { "week": 7, "points": 33.0, "xfp": 5.68 },
+        { "week": 8, "points": 6.3, "xfp": 9.69 },
+        { "week": 9, "points": 11.0, "xfp": 12.43 },
+        { "week": 10, "points": 11.1, "xfp": 11.50 }
+      ],
+      "expected": { "rawMean": 13.45, "median": 11.05, "band": [0, 22.1], "robustMean": 11.6333333333, "topGameShare": 0.4089219331, "outlier": true, "clipped": [{ "week": 7, "raw": 33.0, "counted": 22.1 }] }
+    },
+    {
+      "name": "Rome Odunze", "sleeperID": "11620", "team": "CHI",
+      "weeks": [
+        { "week": 1, "points": 8.2, "xfp": 6.37 },
+        { "week": 2, "points": 8.3, "xfp": 6.73 },
+        { "week": 3, "points": 6.4, "xfp": 12.73 },
+        { "week": 4, "points": 14.4, "xfp": 12.05 },
+        { "week": 5, "points": -2.0, "xfp": 18.02 },
+        { "week": 6, "points": 6.9, "xfp": 7.00 },
+        { "week": 7, "points": 9.9, "xfp": 9.23 },
+        { "week": 8, "points": 12.7, "xfp": 12.24 },
+        { "week": 9, "points": 15.0, "xfp": 16.31 }
+      ],
+      "expected": { "rawMean": 8.8666666667, "median": 8.3, "band": [-1.7, 18.3], "robustMean": 8.9, "topGameShare": 0.1879699248, "outlier": false, "clipped": [{ "week": 5, "raw": -2.0, "counted": -1.7 }] }
+    }
+  ]
+}
