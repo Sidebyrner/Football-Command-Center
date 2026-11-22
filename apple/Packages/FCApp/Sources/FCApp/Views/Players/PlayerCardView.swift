@@ -248,6 +248,10 @@ public struct PlayerCardView: View {
     private var logSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             SectionHeader(title: "This season", subtitle: "Points in your scoring from Sleeper's lines; snaps and expected points from nflverse.")
+            if let badge = model.outlierBadge {
+                QuietBadge(text: badge, systemImage: "chart.bar.xaxis")
+                    .help("The projection caps the marked week; the points shown are what he scored.")
+            }
             if model.log.isEmpty {
                 Text("No games recorded this season.").font(.caption).foregroundStyle(.secondary)
             }
@@ -261,7 +265,9 @@ public struct PlayerCardView: View {
                     if let rush = week.rushAttempts, rush > 0 { StatPill(label: "att", value: rush.formatted(), tint: .secondary) }
                     if let xfp = week.expectedPoints { StatPill(label: "xFP", value: xfp.formatted(.number.precision(.fractionLength(1))), tint: .secondary) }
                     if let projected = week.projected { StatPill(label: "proj", value: projected.formatted(.number.precision(.fractionLength(1))), tint: .secondary) }
-                    StatPill(label: "pts", value: week.points.map { $0.formatted(.number.precision(.fractionLength(1))) } ?? "—")
+                    StatPill(label: week.isCapped ? "pts · capped" : "pts",
+                             value: week.points.map { $0.formatted(.number.precision(.fractionLength(1))) } ?? "—")
+                        .accessibilityHint(week.countedPoints.map { "Projection counts it as \($0.formatted(.number.precision(.fractionLength(1))))" } ?? "")
                 }
             }
         }
@@ -286,6 +292,9 @@ public struct PlayerCardView: View {
             }
             if let projection = model.commandCenter {
                 if let note = projection.note {
+                    Text(note).font(.caption).foregroundStyle(.secondary)
+                }
+                ForEach(projection.notes, id: \.self) { note in
                     Text(note).font(.caption).foregroundStyle(.secondary)
                 }
                 ForEach(projection.factors) { factor in

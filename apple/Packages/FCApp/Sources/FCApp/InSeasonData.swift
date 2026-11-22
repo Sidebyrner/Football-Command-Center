@@ -182,6 +182,15 @@ public struct InSeasonData: Sendable {
         return total / Double(played.count)
     }
 
+    /// A player's played weeks this season, each scored under the league's
+    /// rules, ascending — what the robust pace is built from.
+    public func weeklyPoints(sleeperID: String, scoring: [String: Double]) -> [(week: Int, points: Double)] {
+        statWeeks.compactMap { week in
+            guard let line = weekStats[week]?[sleeperID], line.played else { return nil }
+            return (week: week, points: line.score(scoring: scoring).points)
+        }
+    }
+
     /// Projected points this week under the league's rules, `nil` when there is
     /// no projection for the player.
     public func projectedPoints(sleeperID: String, scoring: [String: Double]) -> Double? {

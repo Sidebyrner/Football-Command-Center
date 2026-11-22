@@ -15,7 +15,11 @@ public struct PlayerLogWeek: Hashable, Sendable, Identifiable {
     public let expectedPoints: Double?
     /// What Rotowire projected for him that week, in the league's scoring.
     public let projected: Double?
+    /// What the robust pace counted this week as, when it capped the week.
+    /// `nil` for every week it left alone. `points` stays the raw score.
+    public var countedPoints: Double? = nil
 
+    public var isCapped: Bool { countedPoints != nil }
     public var id: Int { week }
 }
 
@@ -58,6 +62,12 @@ public final class PlayerCardModel: ObservableObject, Identifiable {
     @Published public private(set) var context: LeagueContext
     @Published public private(set) var status: PlayerStatus?
     @Published public private(set) var log: [PlayerLogWeek] = []
+    /// The robust pace over his played weeks this season — the outlier flag
+    /// and the weeks the projection capped. Descriptive numbers stay raw.
+    @Published public private(set) var pace: RobustPace?
+
+    /// "1 game = 41% of points", for a quiet badge; `nil` unless flagged.
+    public var outlierBadge: String? { pace?.badge }
     @Published public private(set) var news: [SleeperPlayerNews] = []
     @Published public private(set) var newsUnavailable = false
     @Published public private(set) var rotowireThisWeek: Double?
@@ -162,6 +172,8 @@ public final class PlayerCardModel: ObservableObject, Identifiable {
         // from a line's own `week` field — the key is what was actually asked
         // for and is authoritative even if a source's own field disagrees.
         let weeks = Set(context.inSeason.weekStats.keys).union(projectionsByWeek.keys.filter { $0 <= context.currentWeek })
+        pace = context.sleeperRobustPace(id)
+        let counted = Dictionary((pace?.clippedWeeks ?? []).map { ($0.week, $0.counted) }, uniquingKeysWith: { first, _ in first })
         log = weeks.sorted(by: >).map { week in
             let line = context.inSeason.weekStats[week]?[id]
             let isIDP = position.map { Position.idp.contains($0) } ?? false
@@ -174,7 +186,8 @@ public final class PlayerCardModel: ObservableObject, Identifiable {
                 targets: line?.targets,
                 rushAttempts: line?.stats["rush_att"],
                 expectedPoints: usageByWeek[week]?.expectedPoints,
-                projected: projectionsByWeek[week].map { $0.score(scoring: scoring).points }
+                projected: projectionsByWeek[week].map { $0.score(scoring: scoring).points },
+                countedPoints: counted[week]
             )
         }
     }
@@ -203,13 +216,20 @@ public final class PlayerCardModel: ObservableObject, Identifiable {
             guard let line = context.inSeason.weekStats[week]?[id] else { continue }
             let actual = line.score(scoring: scoring).points
             let beforeWeeks = playedWeeks.filter { $0 < week }
-            let beforeLines = beforeWeeks.compactMap { context.inSeason.weekStats[$0]?[id] }
-            let priorPPG = beforeLines.isEmpty ? nil : beforeLines.reduce(0) { $0 + $1.score(scoring: scoring).points } / Double(beforeLines.count)
+            let beforePoints = beforeWeeks.compactMap { w in
+                context.inSeason.weekStats[w]?[id].map { (week: w, points: $0.score(scoring: scoring).points) }
+            }
+            // The same robust pace the live projection uses. No league scale:
+            // it is built from the whole season, so it would see the week.
+            let beforePace = RobustPace.compute(beforePoints)
+            let priorPPG = beforePace?.robustMean
             let usageBefore = usage.filter { $0.week < week }.compactMap(\.expectedPoints)
             let inputs = CommandCenterInputs(
                 position: position,
                 thisSeasonPointsPerGame: priorPPG,
                 thisSeasonGames: beforeWeeks.count,
+                thisSeasonRawPointsPerGame: beforePace?.rawMean,
+                thisSeasonPace: beforePace,
                 lastSeasonPointsPerGame: lastSeason,
                 replacementLine: position.flatMap { context.baselines[$0]?.replacementLine },
                 expectedPointsRecent: usageBefore.isEmpty ? nil : usageBefore.suffix(4).reduce(0, +) / Double(usageBefore.suffix(4).count),

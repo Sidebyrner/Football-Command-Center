@@ -228,7 +228,9 @@ public struct PlayerComparison: Sendable {
             var player = Player(
                 id: card.id, name: card.name, position: card.position, team: card.team,
                 opponent: card.status?.opponent, seriesIndex: index, log: window, values: values,
-                floor: points.min(), expected: card.rotowireThisWeek ?? values[.pointsPerGame], ceiling: points.max()
+                floor: points.min(),
+                expected: card.rotowireThisWeek ?? card.context.sleeperRobustPace(card.id)?.robustMean ?? values[.pointsPerGame],
+                ceiling: points.max()
             )
             player.profile = card.position.map { profile(grade: card.grade, position: $0) } ?? [:]
             player.usage = usageMix(card: card, window: window)

@@ -164,6 +164,13 @@ public struct LeagueContext: Sendable {
         inSeason.sleeperPointsPerGame(sleeperID: sleeperID, scoring: league.scoringSettings ?? [:])
     }
 
+    /// The robust pace over his played Sleeper lines this season, under this
+    /// league's scoring. For ranking and projecting; the displayed season
+    /// ppg stays `sleeperPointsPerGame`. `nil` when he has no line.
+    public func sleeperRobustPace(_ sleeperID: String) -> RobustPace? {
+        RobustPace.compute(inSeason.weeklyPoints(sleeperID: sleeperID, scoring: league.scoringSettings ?? [:]))
+    }
+
     /// A player's display name, or `nil` when the pool has never heard of them.
     public func playerName(_ id: String) -> String? {
         players[id]?.name

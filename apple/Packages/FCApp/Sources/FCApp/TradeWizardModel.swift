@@ -25,7 +25,8 @@ public enum TradeStep: Int, CaseIterable, Hashable, Sendable, Identifiable {
 /// its season, and never folded into a verdict (§6).
 public enum TradeBasis: String, CaseIterable, Hashable, Sendable, Identifiable {
     /// This season's points per game from Sleeper's own lines, completed weeks
-    /// only. Covers every position, DEF and IDP included.
+    /// only, as a robust pace (outlier weeks capped). Covers every position,
+    /// DEF and IDP included.
     case thisSeason
     /// This week's projection (Rotowire via Sleeper) in the league's scoring.
     case projectedWeek
@@ -313,7 +314,7 @@ public final class TradeWizardModel: ObservableObject {
             }
         } else {
             for profile in context.seasonProfiles where profile.games >= Baselines.minimumGamesForLine {
-                byPosition[profile.position, default: []].append(profile.pointsPerGame)
+                byPosition[profile.position, default: []].append(profile.robustPointsPerGame)
             }
         }
         self.startLines = Baselines.lines(
@@ -359,17 +360,22 @@ public final class TradeWizardModel: ObservableObject {
     }
 
     /// This season's points per game from completed weeks only, so a game in
-    /// progress can't swing a trade value.
+    /// progress can't swing a trade value. The robust pace (`RobustPace`), so
+    /// one big game can't either.
     static func thisSeasonValues(context: LeagueContext) -> (values: [String: Double], games: [String: Int]) {
         let scoring = context.league.scoringSettings ?? [:]
-        var total: [String: Double] = [:], games: [String: Int] = [:]
+        var weeks: [String: [(week: Int, points: Double)]] = [:]
         for week in completedWeeks(context) {
             for (id, line) in context.inSeason.weekStats[week] ?? [:] where line.played {
-                total[id, default: 0] += line.score(scoring: scoring).points
-                games[id, default: 0] += 1
+                weeks[id, default: []].append((week: week, points: line.score(scoring: scoring).points))
             }
         }
-        return (total.reduce(into: [:]) { out, pair in out[pair.key] = pair.value / Double(games[pair.key] ?? 1) }, games)
+        var values: [String: Double] = [:], games: [String: Int] = [:]
+        for (id, lines) in weeks {
+            if let pace = RobustPace.compute(lines) { values[id] = pace.robustMean }
+            games[id] = lines.count
+        }
+        return (values, games)
     }
 
     /// A player's value on one basis; `nil` means "can't value", never zero.
@@ -378,7 +384,7 @@ public final class TradeWizardModel: ObservableObject {
         case .thisSeason: return thisSeason[id]
         case .projectedWeek: return context.projectedPoints(id)
         case .restOfSeason: return restOfSeason[id]
-        case .production: return profiles[id]?.pointsPerGame
+        case .production: return profiles[id]?.robustPointsPerGame
         case .form: return profiles[id]?.formPointsPerGame
         case .overStartLine:
             guard let value = value(id, primaryBasis), let position = context.position(id) ?? profiles[id]?.position,

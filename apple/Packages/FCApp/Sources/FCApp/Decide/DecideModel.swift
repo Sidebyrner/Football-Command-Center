@@ -183,7 +183,7 @@ public final class DecideModel {
         let pool = waivers.freeAgents(eligible: slot.eligible)
             .filter { $0.playsThisWeek && !$0.isLocked && !skip.contains($0.id) }
             .filter { !StartAvailability.of($0.id, context: context).blocksStart }
-            .sorted { ($0.projected ?? $0.sleeperPointsPerGame ?? -1) > ($1.projected ?? $1.sleeperPointsPerGame ?? -1) }
+            .sorted { ($0.projected ?? $0.rankValue(.sleeperPointsPerGame) ?? -1) > ($1.projected ?? $1.rankValue(.sleeperPointsPerGame) ?? -1) }
             .prefix(Self.poolLimit)
         return pool
             .compactMap { row -> Suggestion? in

@@ -9,14 +9,17 @@ import FCData
 public struct CommandCenterProjector: Sendable {
     public let context: LeagueContext
     public let defense: DefenseLookup
+    public let leagueScale: LeagueScale
 
     private let profilesBySleeper: [String: SeasonProfile]
     private let gsisBySleeper: [String: String]
     private let thisWeekLines: [String: TeamGameLine]
 
-    public init(context: LeagueContext, defense: DefenseLookup) {
+    /// `leagueScale` defaults to one built from the context, once per projector.
+    public init(context: LeagueContext, defense: DefenseLookup, leagueScale: LeagueScale? = nil) {
         self.context = context
         self.defense = defense
+        self.leagueScale = leagueScale ?? LeagueScale.build(context: context)
         let byGSIS = Dictionary(context.seasonProfiles.map { ($0.gsisID, $0) }, uniquingKeysWith: { first, _ in first })
         profilesBySleeper = context.sleeperIDsByGSIS.reduce(into: [:]) { out, pair in
             if let profile = byGSIS[pair.key] { out[pair.value] = profile }
@@ -33,20 +36,28 @@ public struct CommandCenterProjector: Sendable {
         let profile = profilesBySleeper[id]
         let played = context.inSeason.statLines(sleeperID: id).filter(\.played)
 
-        // This season is Sleeper's lines; when the stats season *is* this
-        // season and Sleeper has nothing, the nflverse profile is this season.
-        let sleeperPPG = context.sleeperPointsPerGame(id)
-        let thisSeason: (ppg: Double, games: Int)? = {
-            if let sleeperPPG { return (sleeperPPG, played.count) }
-            if context.statsSeason == context.scheduleSeason, let profile { return (profile.pointsPerGame, profile.games) }
+        // This season is Sleeper's lines, each played week scored in the
+        // league's settings and run through the robust pace; when the stats
+        // season *is* this season and Sleeper has nothing, the nflverse
+        // profile is this season. The plain Sleeper mean is the last resort.
+        let weekly = context.inSeason.weeklyPoints(sleeperID: id, scoring: context.league.scoringSettings ?? [:])
+        let thisSeason: (ppg: Double, raw: Double, games: Int, pace: RobustPace?)? = {
+            if let pace = RobustPace.compute(weekly) { return (pace.robustMean, pace.rawMean, weekly.count, pace) }
+            if let sleeperPPG = context.sleeperPointsPerGame(id) { return (sleeperPPG, sleeperPPG, played.count, nil) }
+            if context.statsSeason == context.scheduleSeason, let profile {
+                let pace = RobustPace.compute(profile.weeks)
+                return (pace?.robustMean ?? profile.pointsPerGame, profile.pointsPerGame, profile.games, pace)
+            }
             return nil
         }()
         let lastSeason: Double? = context.statsSeason < context.scheduleSeason ? profile?.pointsPerGame : nil
 
         var recentX: Double?
         var seasonX: Double?
+        var xWeeks = 0
         if let gsis = gsisBySleeper[id], let usage = context.inSeason.usage {
             let all = usage.weeks(for: gsis).compactMap(\.expectedPoints)
+            xWeeks = all.count
             if !all.isEmpty {
                 seasonX = all.reduce(0, +) / Double(all.count)
                 let recent = Array(all.suffix(4))
@@ -72,17 +83,24 @@ public struct CommandCenterProjector: Sendable {
             position: position,
             thisSeasonPointsPerGame: thisSeason?.ppg,
             thisSeasonGames: thisSeason?.games ?? 0,
+            thisSeasonRawPointsPerGame: thisSeason?.raw,
+            thisSeasonPace: thisSeason?.pace,
             lastSeasonPointsPerGame: lastSeason,
             replacementLine: position.flatMap { context.baselines[$0]?.replacementLine },
             expectedPointsRecent: recentX,
             expectedPointsSeason: seasonX,
+            expectedPointsWeeks: xWeeks,
+            leagueScale: leagueScale.scale(position),
             opponentAllowedPerGame: cell?.perGame,
             leagueAverageAllowed: cell?.perGame != nil ? average : nil,
             remainingOpponents: remaining
         )
     }
 
-    public func project(_ id: String) -> CommandCenterProjection? {
-        inputs(for: id).map(CommandCenterProjection.project)
+    public func project(
+        _ id: String,
+        priorSource: CommandCenterProjection.PriorSource = CommandCenterProjection.priorSource
+    ) -> CommandCenterProjection? {
+        inputs(for: id).map { CommandCenterProjection.project($0, priorSource: priorSource) }
     }
 }

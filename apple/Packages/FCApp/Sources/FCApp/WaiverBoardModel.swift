@@ -85,6 +85,23 @@ public struct WaiverRow: Hashable, Sendable, Identifiable {
     public let signals: [SignalHit]
     /// Your short weeks he could actually play in at a position you need.
     public let coversWeeks: [Int]
+    /// The robust paces behind the two pts/gm columns. The columns *show* the
+    /// raw means; they *rank* on these, so one big game can't carry a row up
+    /// the board.
+    public var sleeperRobustPointsPerGame: Double? = nil
+    public var seasonRobustPointsPerGame: Double? = nil
+    /// "1 game = 41% of points" when one game carries his season. Descriptive.
+    public var outlierBadge: String? = nil
+
+    /// What the board ranks on for a column: the shown value, except the
+    /// pts/gm columns, which rank on the robust pace.
+    public func rankValue(_ sort: WaiverSort) -> Double? {
+        switch sort {
+        case .sleeperPointsPerGame: return sleeperRobustPointsPerGame ?? sleeperPointsPerGame
+        case .seasonPointsPerGame: return seasonRobustPointsPerGame ?? seasonPointsPerGame
+        default: return value(sort)
+        }
+    }
 
     public func value(_ sort: WaiverSort) -> Double? {
         switch sort {
@@ -107,8 +124,8 @@ public struct WaiverRow: Hashable, Sendable, Identifiable {
     public var snapShareForSort: Double { snapShare ?? -.infinity }
     public var targetShareForSort: Double { targetShare ?? -.infinity }
     public var redZoneForSort: Double { redZoneTouches ?? -.infinity }
-    public var sleeperPointsForSort: Double { sleeperPointsPerGame ?? -.infinity }
-    public var seasonPointsForSort: Double { seasonPointsPerGame ?? -.infinity }
+    public var sleeperPointsForSort: Double { rankValue(.sleeperPointsPerGame) ?? -.infinity }
+    public var seasonPointsForSort: Double { rankValue(.seasonPointsPerGame) ?? -.infinity }
     public var trendingForSort: Double { trendingAdds.map(Double.init) ?? -.infinity }
     public var availabilityLabel: String { availability.label }
     /// At least one of the nine columns has a number.
@@ -273,7 +290,7 @@ public final class WaiverBoardModel: ObservableObject {
     /// Highest first; a missing number sorts after every real one.
     static func sorted(_ rows: [WaiverRow], by sort: WaiverSort) -> [WaiverRow] {
         rows.sorted { a, b in
-            switch (a.value(sort), b.value(sort)) {
+            switch (a.rankValue(sort), b.rankValue(sort)) {
             case let (x?, y?): return x == y ? a.name < b.name : x > y
             case (_?, nil): return true
             case (nil, _?): return false
@@ -494,8 +511,13 @@ struct RowBuilder {
         }
     }
 
+    static func badge(_ profile: SeasonProfile) -> String? {
+        RobustPace.compute(profile.weeks)?.badge
+    }
+
     func row(for player: IndexedPlayer, position: Position, availability: Availability) -> WaiverRow {
         let id = player.id
+        let sleeperPace = context.sleeperRobustPace(id)
         let team = context.nflTeam(of: id)
         let gsis = gsisBySleeper[id]
         let profile = profilesBySleeper[id]
@@ -553,7 +575,10 @@ struct RowBuilder {
             seasonPointsPerGame: profile?.pointsPerGame,
             trendingAdds: trending[id],
             signals: profile.map { AcquisitionSignals.signals(for: $0, baselines: context.baselines) } ?? [],
-            coversWeeks: covers
+            coversWeeks: covers,
+            sleeperRobustPointsPerGame: sleeperPace?.robustMean,
+            seasonRobustPointsPerGame: profile?.robustPointsPerGame,
+            outlierBadge: sleeperPace?.badge ?? (profile?.outlier == true ? profile.flatMap(Self.badge) : nil)
         )
     }
 }

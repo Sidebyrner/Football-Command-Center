@@ -45,6 +45,14 @@ public struct PlanningPlayer: Hashable, Sendable, Identifiable {
     /// must say "popularity only" for these (§3.2).
     public let popularityOnly: Bool
     public let trendingAdds: Int?
+    /// The robust pace behind `pointsPerGame`, which every ranking here uses
+    /// so one big game can't lift a player up the list. Display stays raw.
+    public var robustPointsPerGame: Double? = nil
+    /// One game carries an outsized share of his points.
+    public var outlier: Bool = false
+
+    /// What the planner ranks on: the robust pace, else the raw one.
+    public var rankingPointsPerGame: Double? { robustPointsPerGame ?? pointsPerGame }
 }
 
 /// A rival who could cover some of your short weeks from their bench.
@@ -116,7 +124,9 @@ extension PlanningModel {
                 availability: availability,
                 coversWeeks: coversWeeks(position: profile.position, team: team),
                 popularityOnly: false,
-                trendingAdds: nil
+                trendingAdds: nil,
+                robustPointsPerGame: profile.robustPointsPerGame,
+                outlier: profile.outlier
             )
         }
     }
@@ -170,7 +180,7 @@ extension PlanningModel {
 
         let production = productionPlayers { $0 == .freeAgent }
             .filter { needed.contains($0.position) && playsThatWeek($0) }
-            .sorted { ($0.pointsPerGame ?? 0) > ($1.pointsPerGame ?? 0) }
+            .sorted { ($0.rankingPointsPerGame ?? 0) > ($1.rankingPointsPerGame ?? 0) }
             .prefix(limit)
 
         let popularity = trendingFreeAgents()
@@ -231,12 +241,14 @@ extension PlanningModel {
                     availability: .rivalBench(rosterID: rival.rosterID, manager: rival.manager),
                     coversWeeks: weeks.sorted(),
                     popularityOnly: false,
-                    trendingAdds: nil
+                    trendingAdds: nil,
+                    robustPointsPerGame: profile?.robustPointsPerGame,
+                    outlier: profile?.outlier ?? false
                 )
             }
             .sorted {
                 if $0.coversWeeks.count != $1.coversWeeks.count { return $0.coversWeeks.count > $1.coversWeeks.count }
-                return ($0.pointsPerGame ?? -1) > ($1.pointsPerGame ?? -1)
+                return ($0.rankingPointsPerGame ?? -1) > ($1.rankingPointsPerGame ?? -1)
             }
 
             targets.append(
@@ -250,7 +262,7 @@ extension PlanningModel {
 
         return targets.sorted {
             if $0.weeksCovered.count != $1.weeksCovered.count { return $0.weeksCovered.count > $1.weeksCovered.count }
-            return ($0.candidates.first?.pointsPerGame ?? -1) > ($1.candidates.first?.pointsPerGame ?? -1)
+            return ($0.candidates.first?.rankingPointsPerGame ?? -1) > ($1.candidates.first?.rankingPointsPerGame ?? -1)
         }
     }
 
@@ -263,7 +275,7 @@ extension PlanningModel {
             .filter { !$0.coversWeeks.isEmpty }
             .sorted {
                 if $0.coversWeeks.count != $1.coversWeeks.count { return $0.coversWeeks.count > $1.coversWeeks.count }
-                return ($0.pointsPerGame ?? 0) > ($1.pointsPerGame ?? 0)
+                return ($0.rankingPointsPerGame ?? 0) > ($1.rankingPointsPerGame ?? 0)
             }
             .prefix(limit)
             .map { $0 }
@@ -281,7 +293,7 @@ extension PlanningModel {
     /// the best free agents by season points per game.
     public func buildBestAvailable(limit: Int = 10) -> [PlanningPlayer] {
         productionPlayers { $0 == .freeAgent }
-            .sorted { ($0.pointsPerGame ?? 0) > ($1.pointsPerGame ?? 0) }
+            .sorted { ($0.rankingPointsPerGame ?? 0) > ($1.rankingPointsPerGame ?? 0) }
             .prefix(limit)
             .map { $0 }
     }

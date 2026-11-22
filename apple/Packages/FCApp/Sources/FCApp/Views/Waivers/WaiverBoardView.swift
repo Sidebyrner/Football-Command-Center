@@ -239,6 +239,10 @@ struct WaiverRowView: View {
                 HStack(spacing: 6) {
                     Text(row.name).font(.subheadline.weight(.semibold)).lineLimit(1)
                     PositionChip(position: row.position)
+                    if let badge = row.outlierBadge {
+                        QuietBadge(text: badge)
+                            .help("Ranked on a pace that caps that game; the pts/gm shown is raw.")
+                    }
                 }
                 Text(subtitle)
                     .font(.caption2)
