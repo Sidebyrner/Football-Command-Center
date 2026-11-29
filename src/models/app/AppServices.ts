@@ -36,6 +36,7 @@ import { StorageWorkspacePersistence, WorkspaceStore, type WorkspacePersistence 
 import type { SecretStore } from '@data/secretStore'
 import type { Cache } from '@data/cache'
 import { ESPNClient, ESPN_PROXY_PATH } from '@data/ESPNClient'
+import { dataSources } from '../../config/dataSources'
 import { ESPNLeagueService } from '@data/ESPNLeagueService'
 import type { ESPNCredentials } from '@data/espnCredentials'
 import { SwitchableLeagueSource } from '@data/LeagueDataSource'
@@ -110,7 +111,9 @@ export class AppServices {
       bundledCrosswalk: () => staticData.bundledPlayerCrosswalk(),
     }))
     this.settingsModel = new SettingsModel(sleeper, settingsStore, secrets, { espnSecrets, leagueSource, makeESPNSource: makeESPN })
-    const loader = new LeagueContextLoader(sleeper, staticData, now, 60_000, leagueSource, () => settingsStore.load().provider)
+    // A build without ESPN always loads Sleeper, whatever an older session saved.
+    const provider = () => (dataSources.espn ? settingsStore.load().provider : 'sleeper')
+    const loader = new LeagueContextLoader(sleeper, staticData, now, 60_000, leagueSource, provider)
     this.loader = loader
     // The relay is optional and fails soft; an address that can't work isn't used.
     const saved = settingsStore.load().relayBaseURL

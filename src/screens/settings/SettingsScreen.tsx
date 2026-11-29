@@ -5,6 +5,7 @@
  * signup and feedback forms.
  */
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { dataSources } from '../../config/dataSources'
 import { Link, useLocation } from 'react-router-dom'
 import { Check, ChevronRight, Download, FlaskConical, KeyRound, MessageSquareHeart, Palette, Server, Shield, Upload, UserRound } from 'lucide-react'
 import { ACCENT_THEMES, ACCENT_THEME_HEX, accentThemeLabel, accentThemeSharedStatus, isConfigured } from '@models/settings/AppSettings'
@@ -34,10 +35,10 @@ export function SettingsScreen() {
       <ScreenHero
         overline="Settings"
         icon={UserRound}
-        answer={demo ? 'You’re in the demo league' : configured ? 'Your league is connected' : model.settings.provider === 'espn' ? 'Connect your ESPN league' : 'Connect your Sleeper league'}
+        answer={demo ? 'You’re in the demo league' : configured ? 'Your league is connected' : dataSources.espn && model.settings.provider === 'espn' ? 'Connect your ESPN league' : 'Connect your Sleeper league'}
         detail={demo
           ? 'A generated league, frozen on Sunday of week 7 2025, so you can try every screen. Nothing you do here touches a real league.'
-          : model.settings.provider === 'espn'
+          : dataSources.espn && model.settings.provider === 'espn'
             ? 'ESPN needs your own session for a private league. You paste two cookies; they stay in this browser and go only to ESPN.'
             : 'Sleeper’s API is public — no password, and nothing to authorise.'}
         hue={hue}
@@ -52,8 +53,9 @@ export function SettingsScreen() {
         </ScreenSection>
       ) : (
         <>
-          <ProviderSection />
-          {model.settings.provider === 'espn' ? <ESPNSetup onReady={finishSetup} /> : <SleeperSetup onReady={finishSetup} />}
+          {/* A build without ESPN (config/dataSources) connects Sleeper leagues only. */}
+          {dataSources.espn && <ProviderSection />}
+          {dataSources.espn && model.settings.provider === 'espn' ? <ESPNSetup onReady={finishSetup} /> : <SleeperSetup onReady={finishSetup} />}
         </>
       )}
 

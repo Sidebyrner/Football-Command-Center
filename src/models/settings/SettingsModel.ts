@@ -6,6 +6,7 @@
  * retypes it expects a fresh answer, not their own typo played back from a
  * cache (see `SleeperService.user`).
  */
+import { dataSources } from '../../config/dataSources'
 import { DataLayerError } from '@data/errors'
 import { ESPNLeagueService } from '@data/ESPNLeagueService'
 import { clearCredentials, ESPN_SECRET_KEY, loadCredentials, saveCredentials, swidSuffix, type ESPNCredentials } from '@data/espnCredentials'
@@ -101,7 +102,8 @@ export class SettingsModel extends Observable {
    */
   private applyLeagueSource(): void {
     if (!this.leagueSource) return
-    if (this.settings.provider === 'espn') {
+    // A build without ESPN (config/dataSources) never routes reads to it.
+    if (this.settings.provider === 'espn' && dataSources.espn) {
       const credentials = loadCredentials(this.espnSecrets)
       if (credentials && this.makeESPNSource) {
         this.espnService = this.makeESPNSource(credentials)

@@ -22,13 +22,21 @@ export interface InSeasonData {
   /** Sources asked for and not read, in words. */
   unavailable: string[]
   projectionSourceLabel?: string
+  /**
+   * A build without Rotowire (config/dataSources): the Command Center weekly
+   * projection stands in wherever a projection is asked for, under its own label.
+   */
+  commandCenterStandsIn?: boolean
 }
 
 export const EMPTY_IN_SEASON: InSeasonData = {
   projections: new Map(), weekStats: new Map(), practiceReports: new Map(), unavailable: [],
 }
 
-export const hasProjections = (d: InSeasonData) => d.projections.size > 0
+export const hasProjections = (d: InSeasonData) => d.projections.size > 0 || d.commandCenterStandsIn === true
+
+/** The label every projected number carries when the Command Center projection stands in. */
+export const COMMAND_CENTER_PROJECTION_LABEL = 'Command Center projection'
 
 export const statWeeks = (d: InSeasonData) => [...d.weekStats.keys()].sort((a, b) => a - b)
 

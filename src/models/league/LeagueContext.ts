@@ -239,7 +239,21 @@ export class LeagueContext {
   }
 
   /** Rotowire's points this week under this league's scoring; never zero-filled. */
-  projectedPoints(sleeperID: string) { return inSeasonProjected(this.inSeason, sleeperID, this.league.scoringSettings ?? {}) }
+  projectedPoints(sleeperID: string): number | undefined {
+    const rotowire = inSeasonProjected(this.inSeason, sleeperID, this.league.scoringSettings ?? {})
+    if (rotowire !== undefined || !this.inSeason.commandCenterStandsIn) return rotowire
+    return this.projectionFallback?.(sleeperID)
+  }
+
+  private projectionFallback?: (sleeperID: string) => number | undefined
+  /** Set by the loader in a build without Rotowire; see InSeasonData.commandCenterStandsIn. */
+  useProjectionFallback(project: (sleeperID: string) => number | undefined) {
+    const memo = new Map<string, number | undefined>()
+    this.projectionFallback = (id) => {
+      if (!memo.has(id)) memo.set(id, project(id))
+      return memo.get(id)
+    }
+  }
   /** Points per game from Sleeper's lines under this league's scoring. */
   sleeperPointsPerGame(sleeperID: string) { return inSeasonPPG(this.inSeason, sleeperID, this.league.scoringSettings ?? {}) }
 

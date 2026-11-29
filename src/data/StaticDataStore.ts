@@ -16,6 +16,7 @@ import { live, type Fetched } from './fetched'
 import { FetchTransport, isNotModified, isOK, type HTTPTransport } from './transport'
 import { isObject } from './decode'
 import { decodeCrosswalk, type PlayerIDCrosswalk } from './playerIdCrosswalk'
+import { weekStatsLines } from './nflverseWeekStats'
 import { WeeklyFile, type WeeklyManifest } from '@core/WeeklyStats'
 import { decodeSchedule, type ScheduleFile } from '@core/Schedule'
 import { DepthChartFile, InjuryReportFile, TeamContextFile, UsageFile } from '@core/InSeasonFiles'
@@ -50,6 +51,8 @@ export const StaticResources = {
   depthCharts: (season: number) => resource(`depth-${season}`, `depth-${season}.json`, IN_SEASON_TTL),
   usage: (season: number) => resource(`usage-${season}`, `usage-${season}.json`, IN_SEASON_TTL),
   teamContext: (season: number) => resource(`context-${season}`, `context-${season}.json`, IN_SEASON_TTL),
+  /** One week's stat lines in Sleeper's keys, built from nflverse (src/data/nflverseWeekStats.ts). */
+  weekStats: (season: number, week: number) => resource(`weekstats-${season}-wk${week}`, `weekstats/${season}-wk${week}.json`, IN_SEASON_TTL),
 } as const
 
 /** Where the refreshed copies live: the repo's `data` branch, CORS-open. */
@@ -158,7 +161,7 @@ export class StaticDataStore {
    * tools' services (plain JS, their own decoding) share this store.
    */
   async loadNamed(name: string, season?: number | string): Promise<unknown> {
-    const make = (StaticResources as Record<string, StaticResource | ((season: number) => StaticResource)>)[name]
+    const make = (StaticResources as unknown as Record<string, StaticResource | ((season: number) => StaticResource)>)[name]
     if (make === undefined) throw new DataLayerError({ kind: 'noFallbackAvailable', resource: name })
     const r = typeof make === 'function' ? make(Number(season)) : make
     return (await this.load(r)).value
@@ -199,6 +202,11 @@ export class StaticDataStore {
 
   teamContext(season: number, force = false): Promise<Fetched<TeamContextFile>> {
     return this.load(StaticResources.teamContext(season), { force, decode: (j) => new TeamContextFile(j) })
+  }
+
+  /** A week's nflverse-built stat lines, undecoded: ids still need resolving against the player list. */
+  weekStatLines(season: number, week: number, force = false): Promise<Fetched<Record<string, unknown>[]>> {
+    return this.load(StaticResources.weekStats(season, week), { force, decode: weekStatsLines })
   }
 
   playerCrosswalk(force = false): Promise<Fetched<PlayerIDCrosswalk>> {

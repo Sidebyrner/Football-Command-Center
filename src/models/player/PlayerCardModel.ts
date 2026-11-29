@@ -166,7 +166,8 @@ export class PlayerCardModel extends Observable {
       impliedTotal: team !== undefined ? lines[team]?.impliedTotal : undefined,
     }
 
-    this.rotowireThisWeek = context.projectedPoints(id)
+    // Rotowire's number only; a build without it shows the Command Center projection on its own.
+    this.rotowireThisWeek = context.inSeason.commandCenterStandsIn ? undefined : context.projectedPoints(id)
     const defense = DefenseLookup.build(context)
     this.commandCenter = new CommandCenterProjector(context, defense).project(id)
 

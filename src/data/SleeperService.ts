@@ -6,6 +6,8 @@
  * it lying about freshness. Cache keys match the phone's so the two stay
  * recognisably the same design.
  */
+import { DataLayerError } from './errors'
+import { dataSources as buildSources, type DataSources } from '../config/dataSources'
 import { Cache, CacheTTL } from './cache'
 import { live, mapFetched, type Fetched } from './fetched'
 import { fromSleeper, type SleeperScoringTranslation } from '@core/SleeperScoring'
@@ -50,7 +52,14 @@ export class SleeperService {
   constructor(
     readonly client: SleeperClient = new SleeperClient(),
     readonly cache: Cache = new Cache(),
+    /** Which undocumented routes this build may call; see config/dataSources. */
+    private readonly sources: DataSources = buildSources,
   ) {}
+
+  /** Refuses a route this build leaves out, before any cache or network read. */
+  private allowed(ok: boolean, resource: string): Promise<never> | undefined {
+    return ok ? undefined : Promise.reject(new DataLayerError({ kind: 'notInThisBuild', resource }))
+  }
 
   private async through<T>(
     key: string, ttl: number, force: boolean, validate: Validator, fetch: () => Promise<T>,
@@ -158,25 +167,35 @@ export class SleeperService {
   // MARK: - Insights
 
   async projections(season: number, week: number, force = false, maxAge: number = CacheTTL.projections): Promise<Fetched<SleeperProjection[]>> {
+    const refused = this.allowed(this.sources.licensedInsights, 'Rotowire projections via Sleeper')
+    if (refused) return refused
     const key = SleeperCacheKey.projections(season, week)
     const tooOld = await this.isTooOld(key, maxAge)
     return this.through(key, CacheTTL.projections, force || tooOld, anArray, () => this.client.projections(season, week))
   }
 
   weekStats(season: number, week: number, isCompleted: boolean, force = false): Promise<Fetched<SleeperWeekStat[]>> {
+    const refused = this.allowed(this.sources.weekStats === 'sleeper', 'Sleeper stats')
+    if (refused) return refused
     const ttl = isCompleted ? CacheTTL.completedWeek : CacheTTL.currentWeekStats
     return this.through(SleeperCacheKey.weekStats(season, week), ttl, force, anArray, () => this.client.weekStats(season, week))
   }
 
   scores(season: number, week: number, force = false): Promise<Fetched<SleeperGameScore[]>> {
+    const refused = this.allowed(this.sources.licensedInsights, 'Live game scores via Sleeper')
+    if (refused) return refused
     return this.through(SleeperCacheKey.scores(season, week), CacheTTL.liveScores, force, anArray, () => this.client.scores(season, week))
   }
 
   playerProjections(playerID: string, season: number, force = false): Promise<Fetched<Map<number, SleeperProjection>>> {
+    const refused = this.allowed(this.sources.licensedInsights, 'Rotowire projections via Sleeper')
+    if (refused) return refused
     return this.through(SleeperCacheKey.playerProjections(playerID, season), CacheTTL.projections, force, aMap, () => this.client.playerProjections(playerID, season))
   }
 
   playerNews(playerID: string, force = false): Promise<Fetched<SleeperPlayerNews[]>> {
+    const refused = this.allowed(this.sources.licensedInsights, 'Player news via Sleeper')
+    if (refused) return refused
     return this.through(SleeperCacheKey.news(playerID), CacheTTL.news, force, anArray, () => this.client.playerNews(playerID))
   }
 }

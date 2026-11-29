@@ -11,6 +11,8 @@ const UPSTREAM = 'https://lm-api-reads.fantasy.espn.com'
 const ALLOWED_PREFIX = '/apis/v3/games/ffl/seasons/'
 
 export default async (request) => {
+  // Off unless the deploy opts in: the public build doesn't offer ESPN leagues.
+  if (process.env.ENABLE_ESPN_PROXY !== 'true') return new Response('Not found', { status: 404 })
   if (request.method !== 'GET') return new Response('Method not allowed', { status: 405 })
 
   const url = new URL(request.url)

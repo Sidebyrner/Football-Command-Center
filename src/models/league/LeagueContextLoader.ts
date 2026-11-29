@@ -22,8 +22,12 @@ import { filledStarters, memberLabel, seasonYear, type SleeperRoster } from '@da
 import type { SleeperService } from '@data/SleeperService'
 import type { LeagueDataSource, LeagueProvider } from '@data/LeagueDataSource'
 import type { StaticDataStore } from '@data/StaticDataStore'
+import { nameTeamIndex, resolveWeekStats } from '@data/nflverseWeekStats'
+import { dataSources as buildSources, type DataSources } from '../../config/dataSources'
 import { playerIndexMaxAge } from './GameDayWindow'
-import type { InSeasonData } from './InSeasonData'
+import { COMMAND_CENTER_PROJECTION_LABEL, type InSeasonData } from './InSeasonData'
+import { CommandCenterProjector } from '../player/CommandCenterProjector'
+import { DefenseLookup } from '../player/DefenseLookup'
 import { LeagueContext, leagueFactsFrom, MINIMUM_WEEKS_FOR_STATS_SEASON, type Availability, type LeagueTeam } from './LeagueContext'
 
 export interface LoadRequest {
@@ -54,6 +58,8 @@ export class LeagueContextLoader {
     reuseForMs = 60_000,
     leagueSource?: LeagueDataSource,
     provider: () => LeagueProvider = () => 'sleeper',
+    /** Which stats and insight routes to use — today's by default; see config/dataSources. */
+    private readonly sources: DataSources = buildSources,
   ) {
     this.memo = new ContextMemo(reuseForMs)
     this.leagueSource = leagueSource ?? sleeper
@@ -98,12 +104,12 @@ export class LeagueContextLoader {
     const seasonProfiles = runSeasonScan(stats.weekly.value, scoring.profile)
     const baselines = seasonPaceBaselines(seasonProfiles, template, teams.length)
     // Forward-looking reads never fail the load.
-    const inSeason = await this.loadInSeason(scheduleSeason, currentWeek, force, kickoffs)
+    const inSeason = await this.loadInSeason(scheduleSeason, currentWeek, force, kickoffs, players.value)
     const userRoster = rosters.value.find((r) => r.rosterID === userRosterID)
     const sleeperProvs = [state, league, rosters, members, players].map((f) => f.provenance)
     const staticProvs = [schedule, stats.weekly, crosswalk].map((f) => f.provenance)
 
-    return new LeagueContext({
+    const context = new LeagueContext({
       league: league.value,
       provider: this.provider(),
       scheduleSeason,
@@ -132,25 +138,43 @@ export class LeagueContextLoader {
       leagueFacts: leagueFactsFrom(league.value, userRoster?.settings),
       inSeason,
     })
+    if (inSeason.commandCenterStandsIn) {
+      let projector: CommandCenterProjector | undefined
+      context.useProjectionFallback((id) => (projector ??= new CommandCenterProjector(context, DefenseLookup.build(context))).project(id)?.weekly)
+    }
+    return context
   }
 
   /** Each in-season read fails soft and names itself when missing. */
-  private async loadInSeason(season: number, currentWeek: number, force: boolean, kickoffs: KickoffCalendar): Promise<InSeasonData> {
+  /** One week's actual stat lines from whichever source this build uses. */
+  private weekStats(season: number, week: number, currentWeek: number, force: boolean, names: () => Map<string, string>): Promise<Fetched<SleeperWeekStat[]>> {
+    if (this.sources.weekStats === 'sleeper') return this.sleeper.weekStats(season, week, week < currentWeek, force && week === currentWeek)
+    return this.staticData.weekStatLines(season, week, force && week === currentWeek).then((read) => ({
+      value: resolveWeekStats(read.value, names()).lines,
+      provenance: read.provenance,
+    }))
+  }
+
+  private async loadInSeason(season: number, currentWeek: number, force: boolean, kickoffs: KickoffCalendar, players: PlayerIndex): Promise<InSeasonData> {
     const soft = <T>(p: Promise<T>) => p.catch(() => undefined)
     const onGameDay = playerIndexMaxAge(kickoffs, currentWeek, this.now()) < CacheTTL.players
     const projectionMaxAge = onGameDay ? 60 * 60 : CacheTTL.projections
     const weeks = Array.from({ length: Math.max(1, currentWeek) }, (_, i) => i + 1)
+    let names: Map<string, string> | undefined
+    const nameIndex = () => (names ??= nameTeamIndex(players))
+    const licensed = this.sources.licensedInsights
     const [projections, injuries, depth, usage, teamContext, ...statReads] = await Promise.all([
-      soft(this.sleeper.projections(season, currentWeek, force, projectionMaxAge)),
+      licensed ? soft(this.sleeper.projections(season, currentWeek, force, projectionMaxAge)) : Promise.resolve(undefined),
       soft(this.staticData.injuries(season)),
       soft(this.staticData.depthCharts(season)),
       soft(this.staticData.usage(season)),
       soft(this.staticData.teamContext(season)),
-      ...weeks.map((week) => soft(this.sleeper.weekStats(season, week, week < currentWeek, force && week === currentWeek))),
+      ...weeks.map((week) => soft(this.weekStats(season, week, currentWeek, force, nameIndex))),
     ])
 
     const unavailable: string[] = []
-    if (!projections) unavailable.push('Rotowire projections via Sleeper')
+    // A build without licensed insights doesn't fetch them, so it doesn't report them missing.
+    if (!projections && licensed) unavailable.push('Rotowire projections via Sleeper')
     if (!injuries) unavailable.push('official injury report')
     if (!depth) unavailable.push('depth charts')
     if (!usage) unavailable.push('snap counts and expected points')
@@ -167,11 +191,13 @@ export class LeagueContextLoader {
       for (const line of read.value) if (!byID.has(line.playerID)) byID.set(line.playerID, line)
       weekStats.set(week, byID)
     })
-    if (missing.length) unavailable.push(`Sleeper stats for week${missing.length === 1 ? '' : 's'} ${missing.join(', ')}`)
+    const statsSource = this.sources.weekStats === 'sleeper' ? 'Sleeper stats' : 'nflverse stats'
+    if (missing.length) unavailable.push(`${statsSource} for week${missing.length === 1 ? '' : 's'} ${missing.join(', ')}`)
 
     const projectionsByID = new Map((projections?.value ?? []).map((p) => [p.playerID, p] as const).reverse())
-    const sleeperProvs = [...(projections ? [projections.provenance] : []), ...statProvenances]
-    const fileProvs = [injuries, depth, usage, teamContext].filter((f) => f !== undefined).map((f) => f!.provenance)
+    const fromSleeper = this.sources.weekStats === 'sleeper'
+    const sleeperProvs = [...(projections ? [projections.provenance] : []), ...(fromSleeper ? statProvenances : [])]
+    const fileProvs = [...[injuries, depth, usage, teamContext].filter((f) => f !== undefined).map((f) => f!.provenance), ...(fromSleeper ? [] : statProvenances)]
     return {
       projections: projectionsByID,
       weekStats,
@@ -182,7 +208,8 @@ export class LeagueContextLoader {
       sleeperProvenance: sleeperProvs.length ? weakestProvenance(sleeperProvs) : undefined,
       filesProvenance: fileProvs.length ? weakestProvenance(fileProvs) : undefined,
       unavailable,
-      projectionSourceLabel: projections?.value[0] ? projectionSourceLabel(projections.value[0]) : undefined,
+      projectionSourceLabel: projections?.value[0] ? projectionSourceLabel(projections.value[0]) : licensed ? undefined : COMMAND_CENTER_PROJECTION_LABEL,
+      commandCenterStandsIn: !licensed,
     }
   }
 
