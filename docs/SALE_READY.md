@@ -34,11 +34,12 @@ The validation and comparison scripts measure the switch from Sleeper's stats to
   - IDP: 97.8% within 0.1 pt.
   - Both: 99.9% within 1 pt.
   - The remaining IDP gaps are mostly one tackle or one pass defensed. Sleeper's provider and the NFL gamebook disagree on these plays, so the gap isn't a mapping error.
-- `node scripts/compare-core.mjs --cache <dir>` runs the seven stream models and Sit/Start on both stat sources. Results are in `docs/CORE_COMPARISON.md`.
+- `node scripts/compare-core.mjs --cache <dir>` runs the seven stream models, Sit/Start and player grades as today's app and as the full public profile (nflverse stats, no Pro Football Reference or ESPN QBR). Results are in `docs/CORE_COMPARISON.md`.
   - Sit/Start: identical in 260 of 260 slot-weeks.
-  - Streams: the same #1 in 94% of stream-weeks, the same top-5 set in 89%, and a mean projection gap of 0.00–0.10 pts per stream.
+  - Streams: the same #1 in 94.3% of stream-weeks, the same top-5 set in 94.3%, and a mean projection gap of 0.00–0.12 pts per stream.
+  - Grades: a mean change of 1.7 points on the 0–100 scale, with the same tier 93% of the time. Without the contact stats, some running backs move up a tier.
   - Every remaining difference is a swap at #5 between players within a few tenths of a point.
-- The plan set the comparison gate at 95% identical top-5 sets. It currently fails. Accepting the remaining near-tie swaps is your call.
+- The plan set the comparison gate at 95% identical top-5 sets. At 94.3% it narrowly fails. Accepting the remaining near-tie swaps at #5 is your call.
 
 Both scripts call Sleeper's stats route for comparison. They are development checks, not part of the app.
 

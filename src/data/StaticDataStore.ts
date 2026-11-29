@@ -88,6 +88,8 @@ export interface StaticDataStoreOptions {
   /** `null` runs bundle-only, which is legitimate and what some tests use. */
   baseURL?: string | null
   bundled?: BundledSource
+  /** Read the restricted PFR/QBR columns (config/dataSources); defaults to this build's setting. */
+  restrictedData?: boolean
 }
 
 export class StaticDataStore {
@@ -95,12 +97,14 @@ export class StaticDataStore {
   private readonly transport: HTTPTransport
   private readonly baseURL: string | null
   private readonly bundled: BundledSource
+  private readonly restrictedData: boolean
 
   constructor(options: StaticDataStoreOptions = {}) {
     this.cache = options.cache ?? new Cache()
     this.transport = options.transport ?? new FetchTransport()
     this.baseURL = options.baseURL === undefined ? DEFAULT_STATIC_BASE_URL : options.baseURL
     this.bundled = options.bundled ?? siteBundle(this.transport)
+    this.restrictedData = options.restrictedData ?? dataSources.restrictedData
   }
 
   async load<T = unknown>(r: StaticResource, options: { force?: boolean; decode?: (json: unknown) => T } = {}): Promise<Fetched<T>> {
@@ -198,11 +202,11 @@ export class StaticDataStore {
   }
 
   usage(season: number, force = false): Promise<Fetched<UsageFile>> {
-    return this.load(StaticResources.usage(season), { force, decode: (j) => new UsageFile(j, { restricted: dataSources.restrictedData }) })
+    return this.load(StaticResources.usage(season), { force, decode: (j) => new UsageFile(j, { restricted: this.restrictedData }) })
   }
 
   teamContext(season: number, force = false): Promise<Fetched<TeamContextFile>> {
-    return this.load(StaticResources.teamContext(season), { force, decode: (j) => new TeamContextFile(j, { restricted: dataSources.restrictedData }) })
+    return this.load(StaticResources.teamContext(season), { force, decode: (j) => new TeamContextFile(j, { restricted: this.restrictedData }) })
   }
 
   /** A week's nflverse-built stat lines, undecoded: ids still need resolving against the player list. */

@@ -26,7 +26,9 @@ import { TEStreamScreenModel } from '@models/streams/TEStreamKind'
 import { KStreamScreenModel } from '@models/streams/KStreamKind'
 import { DSTStreamScreenModel } from '@models/streams/DSTStreamKind'
 import { MemoryStreamStorage, StreamStore } from '@models/streams/StreamStore'
-import { CURRENT_SOURCES, type DataSources } from '../../src/config/dataSources'
+import { CURRENT_SOURCES, PUBLIC_SOURCES, type DataSources } from '../../src/config/dataSources'
+import { GradeContext } from '@models/player/GradeContext'
+import { gradeTier } from '@core/PlayerGrade'
 import { makeHarness, standardTransport, TestClock } from '../appHarness'
 import type { StubTransport } from '../stubTransport'
 
@@ -35,9 +37,14 @@ const CACHE = process.env.COMPARE_CACHE ?? ''
 const [LO = 3, HI = LO] = (process.env.COMPARE_WEEKS ?? '3-12').split('-').map(Number)
 const SEASON = 2026
 
-/** Sleeper-shaped lines vs nflverse: the only difference between the two runs. */
+/**
+ * Today's app against the full public profile. Rotowire is off in both runs so
+ * streams and Sit/Start compare like for like (the public build has no Rotowire
+ * to compare against); the public run also drops the restricted PFR/QBR columns,
+ * which only the grades read.
+ */
 const SLEEPER: DataSources = { ...CURRENT_SOURCES, licensedInsights: false }
-const NFLVERSE: DataSources = { ...SLEEPER, weekStats: 'nflverse' }
+const NFLVERSE: DataSources = { ...PUBLIC_SOURCES }
 
 /** Half-PPR offense, standard K and DEF, a common IDP set — every key family the models read. */
 const SCORING = {
@@ -101,7 +108,7 @@ async function siteFiles(r: StaticResource): Promise<unknown | undefined> {
 
 function loader(t: StubTransport, sources: DataSources): LeagueContextLoader {
   const { sleeper } = makeHarness(t)
-  const staticData = new StaticDataStore({ cache: new Cache(new MemoryStore()), transport: t, baseURL: null, bundled: siteFiles })
+  const staticData = new StaticDataStore({ cache: new Cache(new MemoryStore()), transport: t, baseURL: null, bundled: siteFiles, restrictedData: sources.restrictedData })
   return new LeagueContextLoader(sleeper, staticData, TestClock.beforeKickoffs, 60_000, undefined, undefined, sources)
 }
 
@@ -128,17 +135,31 @@ async function lineup(l: LeagueContextLoader, basis: LineupBasis): Promise<{ slo
 
 const f1 = (v: number) => v.toFixed(1)
 
+/** Grades for the roster's offensive players (the grades that read PFR/QBR). */
+async function grades(l: LeagueContextLoader, ids: string[]): Promise<Map<string, { score?: number; tier?: string; name: string }>> {
+  const context = await l.load({ leagueID: 'L1', userRosterID: 1 })
+  const g = GradeContext.build(context)
+  const out = new Map<string, { score?: number; tier?: string; name: string }>()
+  for (const id of ids) {
+    const grade = g.grade(id)
+    if (grade) out.set(id, { score: grade.score, tier: gradeTier(grade), name: context.playerName(id) ?? id })
+  }
+  return out
+}
+
 describe.skipIf(!CACHE)('core decisions: Sleeper stats vs nflverse lines', () => {
   it(`weeks ${LO}-${HI}`, async () => {
     const playersJSON = readFileSync(join(CACHE, 'players.json'), 'utf8')
     const roster = pickRoster(JSON.parse(playersJSON) as Record<string, SleeperPlayer>)
     const out: string[] = [
       '# Core decisions: Sleeper stats vs nflverse lines', '',
-      `Season ${SEASON}, decision weeks ${LO}–${HI} (stats through the week before). One league: half-PPR, standard K/DEF, common IDP scoring, a ${roster.length}-player roster of top-ranked players. Each row compares the same model run on Sleeper's stats route and on the published nflverse weekstats files; nothing else differs.`, '',
+      `Season ${SEASON}, decision weeks ${LO}–${HI} (stats through the week before). One league: half-PPR, standard K/DEF, common IDP scoring, a ${roster.length}-player roster of top-ranked players. Each row compares today's app (Sleeper's stats route, all data) with the public build (published nflverse weekstats files, no Pro Football Reference or ESPN QBR). Rotowire is off in both, since the public build has none to compare.`, '',
     ]
     const tally = { streamWeeks: 0, top5Same: 0, top1Same: 0, slotWeeks: 0, slotSame: 0 }
     const streamDiffs: string[] = []
     const slotDiffs: string[] = []
+    const gradeTally = { n: 0, gap: 0, sameTier: 0 }
+    const gradeDiffs: string[] = []
     const perKind: Record<string, { weeks: number; top5: number; top1: number; projGap: number; n: number }> = {}
 
     for (let week = LO; week <= HI; week++) {
@@ -161,6 +182,15 @@ describe.skipIf(!CACHE)('core decisions: Sleeper stats vs nflverse lines', () =>
           streamDiffs.push(`- Week ${week} ${kind}: Sleeper top 5 ${x.slice(0, 5).map((r) => `${r.name} ${f1(r.exp)}`).join(', ')} · nflverse top 5 ${y.slice(0, 5).map((r) => `${r.name} ${f1(r.exp)}`).join(', ')}`)
         }
       }
+      const [ga, gb] = await Promise.all([grades(a, roster), grades(b, roster)])
+      for (const [id, x] of ga) {
+        const y = gb.get(id)
+        if (x.score === undefined || y?.score === undefined) continue
+        gradeTally.n++
+        gradeTally.gap += Math.abs(x.score - y.score)
+        if (x.tier === y.tier) gradeTally.sameTier++
+        else gradeDiffs.push(`- Week ${week} ${x.name}: ${f1(x.score)} (${x.tier ?? '—'}) → ${f1(y.score)} (${y.tier ?? '—'})`)
+      }
       for (const basis of ['thisSeason', 'commandCenter'] as LineupBasis[]) {
         const [x, y] = await Promise.all([lineup(a, basis), lineup(b, basis)])
         for (const s of x) {
@@ -177,9 +207,12 @@ describe.skipIf(!CACHE)('core decisions: Sleeper stats vs nflverse lines', () =>
     for (const [kind, k] of Object.entries(perKind)) out.push(`| ${kind} | ${k.weeks} | ${pct(k.top5, k.weeks)} | ${pct(k.top1, k.weeks)} | ${k.n ? (k.projGap / k.n).toFixed(2) : '—'} |`)
     out.push('', `**All streams:** same top-5 set in ${pct(tally.top5Same, tally.streamWeeks)} of stream-weeks; same #1 in ${pct(tally.top1Same, tally.streamWeeks)}.`)
     out.push('', '## Sit/Start', '', `Same player in ${pct(tally.slotSame, tally.slotWeeks)} of ${tally.slotWeeks} slot-weeks (bases: this season's points per game, Command Center projection).`)
+    out.push('', '## Player grades', '', gradeTally.n
+      ? `${gradeTally.n} player-weeks graded on both. Mean change ${(gradeTally.gap / gradeTally.n).toFixed(1)} points (0–100 scale); same tier in ${pct(gradeTally.sameTier, gradeTally.n)}. The public run drops Pro Football Reference and ESPN QBR inputs, so running back and quarterback grades rest on fewer metrics.`
+      : 'No grades to compare.')
     const gate = tally.top5Same / tally.streamWeeks >= 0.95 && tally.slotSame / tally.slotWeeks >= 0.95
     out.push('', `**Gate (95% same top-5 and same Sit/Start picks): ${gate ? 'PASS' : 'FAIL'}**`)
-    out.push('', '## Every difference', '', '### Streams', '', ...(streamDiffs.length ? streamDiffs : ['None.']), '', '### Sit/Start', '', ...(slotDiffs.length ? slotDiffs : ['None.']))
+    out.push('', '## Every difference', '', '### Streams', '', ...(streamDiffs.length ? streamDiffs : ['None.']), '', '### Sit/Start', '', ...(slotDiffs.length ? slotDiffs : ['None.']), '', '### Grade tier changes', '', ...(gradeDiffs.length ? gradeDiffs : ['None.']))
     writeFileSync(join(ROOT, 'docs', 'CORE_COMPARISON.md'), out.join('\n') + '\n')
     console.log(out.slice(0, 30).join('\n'))
   }, 600_000)

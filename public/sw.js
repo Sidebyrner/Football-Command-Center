@@ -1,11 +1,12 @@
 /*
  * Offline support. Built assets are content-hashed, so they're cached for
- * good; pages come from the network with the last copy as the fallback; the
- * shipped data files are served from cache and refreshed behind. Sleeper and
+ * good; pages and the shipped data files come from the network with the last
+ * copy as the offline fallback; the demo's files are served from cache and
+ * refreshed behind. Sleeper and
  * the data branch are never cached here — the app's own IndexedDB cache owns
  * those, with their freshness labels.
  */
-const VERSION = 'fcc-v1'
+const VERSION = 'fcc-v2'
 const SHELL = `${VERSION}-shell`
 const DATA = `${VERSION}-data`
 const scope = new URL(self.registration.scope)
@@ -48,7 +49,19 @@ self.addEventListener('fetch', (event) => {
     })))
     return
   }
-  if (path.startsWith('data/') || path.startsWith('demo/')) {
+  if (path.startsWith('data/')) {
+    // Network first: a build that reads its stats from its own data/ (the
+    // public preview) must never show the last snapshot after a rebuild. The
+    // cached copy is only for offline.
+    event.respondWith(caches.open(DATA).then((cache) =>
+      fetch(request)
+        .then((response) => { if (response.ok) cache.put(request, response.clone()); return response })
+        .catch(async () => (await cache.match(request)) ?? Response.error()),
+    ))
+    return
+  }
+  if (path.startsWith('demo/')) {
+    // The demo's files only change with a deploy: served from cache, refreshed behind.
     event.respondWith(caches.open(DATA).then(async (cache) => {
       const hit = await cache.match(request)
       const fresh = fetch(request).then((response) => { if (response.ok) cache.put(request, response.clone()); return response }).catch(() => hit)

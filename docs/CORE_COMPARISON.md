@@ -1,24 +1,28 @@
 # Core decisions: Sleeper stats vs nflverse lines
 
-Season 2026, decision weeks 3–12 (stats through the week before). One league: half-PPR, standard K/DEF, common IDP scoring, a 21-player roster of top-ranked players. Each row compares the same model run on Sleeper's stats route and on the published nflverse weekstats files; nothing else differs.
+Season 2026, decision weeks 3–12 (stats through the week before). One league: half-PPR, standard K/DEF, common IDP scoring, a 21-player roster of top-ranked players. Each row compares today's app (Sleeper's stats route, all data) with the public build (published nflverse weekstats files, no Pro Football Reference or ESPN QBR). Rotowire is off in both, since the public build has none to compare.
 
 ## Streams
 
 | Stream | Weeks | Same top-5 set | Same #1 | Mean projection gap (pts) |
 |---|---|---|---|---|
-| QB | 10 | 100.0% | 100.0% | 0.01 |
-| RB | 10 | 80.0% | 90.0% | 0.10 |
-| WR | 10 | 90.0% | 100.0% | 0.08 |
-| TE | 10 | 80.0% | 100.0% | 0.09 |
+| QB | 10 | 100.0% | 100.0% | 0.00 |
+| RB | 10 | 100.0% | 100.0% | 0.12 |
+| WR | 10 | 90.0% | 100.0% | 0.09 |
+| TE | 10 | 90.0% | 100.0% | 0.11 |
 | K | 10 | 100.0% | 100.0% | 0.00 |
-| DST | 10 | 90.0% | 100.0% | 0.02 |
-| IDP | 10 | 80.0% | 70.0% | 0.04 |
+| DST | 10 | 80.0% | 90.0% | 0.02 |
+| IDP | 10 | 100.0% | 70.0% | 0.04 |
 
-**All streams:** same top-5 set in 88.6% of stream-weeks; same #1 in 94.3%.
+**All streams:** same top-5 set in 94.3% of stream-weeks; same #1 in 94.3%.
 
 ## Sit/Start
 
 Same player in 100.0% of 260 slot-weeks (bases: this season's points per game, Command Center projection).
+
+## Player grades
+
+200 player-weeks graded on both. Mean change 1.7 points (0–100 scale); same tier in 93.0%. The public run drops Pro Football Reference and ESPN QBR inputs, so running back and quarterback grades rest on fewer metrics.
 
 **Gate (95% same top-5 and same Sit/Start picks): FAIL**
 
@@ -26,15 +30,28 @@ Same player in 100.0% of 260 slot-weeks (bases: this season's points per game, C
 
 ### Streams
 
-- Week 3 DST: Sleeper top 5 CIN D/ST 11.0, MIN D/ST 11.1, CAR D/ST 9.1, LV D/ST 9.2, KC D/ST 9.2 · nflverse top 5 CIN D/ST 11.0, MIN D/ST 11.1, CAR D/ST 9.1, LV D/ST 9.2, JAX D/ST 9.3
-- Week 5 RB: Sleeper top 5 Jahmyr Gibbs 23.2, Kyren Williams 22.1, Derrick Henry 18.6, Jonathan Taylor 17.7, Jaylen Warren 16.8 · nflverse top 5 Jahmyr Gibbs 23.2, Kyren Williams 22.4, Derrick Henry 18.7, Aaron Jones Sr. 17.5, Jonathan Taylor 17.7
-- Week 5 TE: Sleeper top 5 Trey McBride 20.1, Isaiah Likely 18.8, T.J. Hockenson 16.6, Sam LaPorta 13.3, George Kittle 10.2 · nflverse top 5 Trey McBride 20.1, Isaiah Likely 18.8, T.J. Hockenson 16.7, Sam LaPorta 13.3, Mark Andrews 10.5
-- Week 5 IDP: Sleeper top 5 Nakobe Dean 10.1, Alex Singleton 9.9, Fred Warner 9.8, Greg Rousseau 9.9, Jacob Rodriguez 9.2 · nflverse top 5 Nakobe Dean 10.2, Alex Singleton 9.8, Fred Warner 9.8, Greg Rousseau 9.9, Demario Davis 9.2
-- Week 6 TE: Sleeper top 5 Isaiah Likely 16.0, George Kittle 13.7, Brock Bowers 13.3, Pat Freiermuth 10.9, Tyler Warren 9.9 · nflverse top 5 Isaiah Likely 16.1, George Kittle 13.7, Brock Bowers 13.4, Pat Freiermuth 11.0, Mark Andrews 9.8
-- Week 7 RB: Sleeper top 5 Jahmyr Gibbs 27.2, Christian McCaffrey 19.7, Kyren Williams 17.5, Bijan Robinson 17.3, Jaylen Warren 15.1 · nflverse top 5 Jahmyr Gibbs 27.2, Christian McCaffrey 19.7, Kyren Williams 17.7, Bijan Robinson 17.2, Aaron Jones Sr. 15.7
-- Week 7 WR: Sleeper top 5 CeeDee Lamb 22.5, Malik Nabers 18.9, Jaxon Smith-Njigba 18.5, Matthew Golden 18.1, Amon-Ra St. Brown 17.1 · nflverse top 5 CeeDee Lamb 22.5, Malik Nabers 18.9, Jaxon Smith-Njigba 18.5, Matthew Golden 18.1, Zay Flowers 17.4
-- Week 9 IDP: Sleeper top 5 Pete Werner 10.1, Ernest Jones IV 10.0, Nakobe Dean 10.0, Alex Singleton 9.9, Fred Warner 9.4 · nflverse top 5 Nakobe Dean 10.1, Pete Werner 10.1, Ernest Jones IV 10.0, Alex Singleton 9.8, Arvell Reese 9.3
+- Week 3 DST: Sleeper top 5 CIN D/ST 11.0, MIN D/ST 11.1, CAR D/ST 9.2, LV D/ST 9.2, KC D/ST 9.1 · nflverse top 5 CIN D/ST 11.0, MIN D/ST 11.1, CAR D/ST 9.2, LV D/ST 9.2, JAX D/ST 9.2
+- Week 6 WR: Sleeper top 5 Tetairoa McMillan 21.2, Garrett Wilson 17.2, Malik Nabers 17.1, Jaxon Smith-Njigba 16.5, Nico Collins 13.7 · nflverse top 5 Tetairoa McMillan 21.2, Garrett Wilson 17.2, Malik Nabers 17.1, Jaxon Smith-Njigba 16.5, Zay Flowers 14.1
+- Week 6 TE: Sleeper top 5 Brock Bowers 19.4, Isaiah Likely 15.6, George Kittle 13.4, Mark Andrews 8.6, Tucker Kraft 7.6 · nflverse top 5 Brock Bowers 19.5, Isaiah Likely 15.7, George Kittle 13.4, Mark Andrews 8.9, Pat Freiermuth 7.5
+- Week 11 DST: Sleeper top 5 HOU D/ST 9.6, JAX D/ST 9.5, PIT D/ST 9.1, SF D/ST 7.9, DEN D/ST 7.9 · nflverse top 5 HOU D/ST 9.6, JAX D/ST 9.4, PIT D/ST 9.1, DEN D/ST 7.9, CHI D/ST 9.9
 
 ### Sit/Start
 
 None.
+
+### Grade tier changes
+
+- Week 6 Christian McCaffrey: 77.0 (Tier 2 — Strong) → 84.0 (Tier 1 — Elite)
+- Week 7 Christian McCaffrey: 76.0 (Tier 2 — Strong) → 83.0 (Tier 1 — Elite)
+- Week 7 Roquan Smith: 82.0 (Tier 1 — Elite) → 79.0 (Tier 2 — Strong)
+- Week 8 Christian McCaffrey: 76.0 (Tier 2 — Strong) → 82.0 (Tier 1 — Elite)
+- Week 8 Jonathan Taylor: 81.0 (Tier 2 — Strong) → 90.0 (Tier 1 — Elite)
+- Week 9 Christian McCaffrey: 80.0 (Tier 2 — Strong) → 87.0 (Tier 1 — Elite)
+- Week 9 Jonathan Taylor: 81.0 (Tier 2 — Strong) → 91.0 (Tier 1 — Elite)
+- Week 9 Roquan Smith: 82.0 (Tier 1 — Elite) → 80.0 (Tier 2 — Strong)
+- Week 10 Christian McCaffrey: 79.0 (Tier 2 — Strong) → 87.0 (Tier 1 — Elite)
+- Week 10 Jonathan Taylor: 81.0 (Tier 2 — Strong) → 90.0 (Tier 1 — Elite)
+- Week 11 Christian McCaffrey: 79.0 (Tier 2 — Strong) → 87.0 (Tier 1 — Elite)
+- Week 11 Jonathan Taylor: 81.0 (Tier 2 — Strong) → 90.0 (Tier 1 — Elite)
+- Week 12 Christian McCaffrey: 79.0 (Tier 2 — Strong) → 87.0 (Tier 1 — Elite)
+- Week 12 Jonathan Taylor: 81.0 (Tier 2 — Strong) → 90.0 (Tier 1 — Elite)
