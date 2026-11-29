@@ -55,7 +55,10 @@ export async function createServices(): Promise<CreatedServices> {
     return { services, demo: true }
   }
   const cache = new Cache(defaultCacheStore())
-  const staticData = new StaticDataStore({ cache })
+  // VITE_STATIC_DATA_URL points a preview at another copy of the data branch
+  // (e.g. `/data/` for this build's own files); unset, it reads the data branch.
+  const staticBase = (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_STATIC_DATA_URL
+  const staticData = new StaticDataStore(staticBase ? { cache, baseURL: staticBase } : { cache })
   // The original tools' services read through the same store, so they get the
   // refreshed in-season files rather than the copy bundled at build time.
   setStaticLoader((name: string, season?: number | string) => staticData.loadNamed(name, season))

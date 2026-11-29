@@ -1,0 +1,27 @@
+/* The public landing page: one centred column on the app's own tokens. */
+.landing { min-height: 100vh; background: var(--page); color: var(--text); font-family: var(--font-ui); }
+.landing-body { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: var(--space-tier);
+  padding-block: var(--space-tier) 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.landing-hero { display: flex; flex-direction: column; gap: var(--space-m); }
+.landing-hero h1 { margin: 0; text-wrap: balance; }
+.landing-eyebrow { color: var(--accent); letter-spacing: 0.04em; text-transform: uppercase; margin: 0; }
+.landing-lede { max-width: 62ch; margin: 0; color: var(--text-2); }
+.landing-actions { display: flex; flex-wrap: wrap; gap: var(--space-s); }
+.landing-actions .button { text-decoration: none; }
+.landing-points { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: var(--space-l); }
+.landing-point { min-width: 0; }
+.landing-point h2 { margin: 0 0 var(--space-xs); }
+.landing-point p { margin: 0; color: var(--text-2); }
+.landing-waitlist { display: flex; flex-direction: column; gap: var(--space-s); padding: var(--space-xl); border-radius: var(--radius-card); background: var(--card); box-shadow: var(--shadow); }
+.landing-waitlist h2, .landing-waitlist p { margin: 0; }
+.landing-form { display: flex; flex-direction: column; gap: var(--space-l); margin-top: var(--space-s); }
+.landing-field { display: flex; flex-direction: column; gap: var(--space-xs); border: 0; padding: 0; margin: 0; min-width: 0; }
+.landing-field input[type='email'], .landing-field select { font: inherit; padding: 10px 12px; border-radius: var(--radius-small); border: 1px solid var(--stroke); background: var(--page); color: var(--text); max-width: 360px; }
+.landing-field input[type='email']:focus-visible, .landing-field select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.landing-choices { display: flex; flex-wrap: wrap; gap: var(--space-l); }
+.landing-choices label { display: inline-flex; gap: 6px; align-items: center; }
+.landing-form .button { align-self: flex-start; }
+.landing-error { color: var(--sit); }
+.landing-footer { display: flex; flex-wrap: wrap; gap: var(--space-l); color: var(--text-2); }
+.landing-footer a, .landing-waitlist a { color: var(--accent); }

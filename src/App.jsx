@@ -10,6 +10,10 @@ import { REDIRECTS } from '@models/navigation/redirects'
 import { PrivacyPage } from './screens/privacy/PrivacyPage'
 import { CreditsPage } from './screens/privacy/CreditsPage'
 import { TermsPage } from './screens/privacy/TermsPage'
+import { LandingPage } from './screens/landing/LandingPage'
+import { KeyValueSettingsStore, isConfigured } from '@models/settings/AppSettings'
+import { isDemoMode } from '@ui/app/createServices'
+import { dataSources } from './config/dataSources'
 import '@ui/tokens.css'
 import '@ui/components/components.css'
 import { usePlanSync } from './hooks/usePlanSync'
@@ -33,8 +37,13 @@ function NewShell() {
   )
 }
 
-/** Board on a phone, My Team on a wider screen — as on the native app. */
+/**
+ * Board on a phone, My Team on a wider screen — as on the native app. The
+ * public site shows its landing page instead to a visitor with no league set
+ * up (and not in the demo).
+ */
 function Launch() {
+  if (dataSources.publicSite && !isDemoMode() && !isConfigured(new KeyValueSettingsStore().load())) return <LandingPage />
   const isPhone = window.matchMedia?.('(max-width: 899px)').matches ?? true
   return <Navigate to={pathFor(launchScreen(isPhone))} replace />
 }

@@ -3,7 +3,8 @@
  * screen not built yet shows its placeholder; every league screen asks for
  * setup first.
  */
-import type { ComponentType } from 'react'
+import { useEffect, type ComponentType } from 'react'
+import { track } from '@ui/app/analytics'
 import { isConfigured } from '@models/settings/AppSettings'
 import type { Screen } from '@models/navigation/screens'
 import { useApp, useModel } from '@ui/app/AppContext'
@@ -52,6 +53,8 @@ export const screens: Partial<Record<Screen, ComponentType>> = {
 
 export function ScreenView({ screen }: { screen: Screen }) {
   const { services } = useApp()
+  // Counted only when the build names an analytics endpoint (ui/app/analytics).
+  useEffect(() => { track(screen.endsWith('Stream') ? 'stream_view' : 'pageview', { screen }) }, [screen])
   const settings = useModel(services.settingsModel).settings
   if (screen !== 'settings' && !isConfigured(settings)) return <NeedsSetup />
   const Component = screens[screen]

@@ -26,6 +26,8 @@ export interface DataSources {
    * (via DynastyProcess).
    */
   restrictedData: boolean
+  /** The public site's front door: a landing page and waitlist at `/` for first-time visitors. */
+  publicSite: boolean
 }
 
 /** The app as it runs today. */
@@ -35,6 +37,7 @@ export const CURRENT_SOURCES: DataSources = {
   espn: true,
   teamAndPlayerImages: true,
   restrictedData: true,
+  publicSite: false,
 }
 
 /** The public build: documented Sleeper routes and openly licensed data only. */
@@ -44,6 +47,7 @@ export const PUBLIC_SOURCES: DataSources = {
   espn: false,
   teamAndPlayerImages: false,
   restrictedData: false,
+  publicSite: true,
 }
 
 type Env = Record<string, string | boolean | undefined>
@@ -64,6 +68,7 @@ export function dataSourcesFromEnv(env: Env): DataSources {
     espn: flag(env.VITE_ENABLE_ESPN) ?? base.espn,
     teamAndPlayerImages: flag(env.VITE_TEAM_AND_PLAYER_IMAGES) ?? base.teamAndPlayerImages,
     restrictedData: flag(env.VITE_RESTRICTED_DATA) ?? base.restrictedData,
+    publicSite: flag(env.VITE_PUBLIC_SITE) ?? base.publicSite,
   }
 }
 

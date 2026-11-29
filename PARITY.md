@@ -71,6 +71,22 @@ Legend: ✅ ported with its Swift tests · 🟡 ported, tests partial · ⬜ not
 | Web-only tools on the new design: Draft, Draft Plan, Research, Power Rankings, Odds (Tools sidebar; Team › Season on phones) | — web only |
 | Legacy dark-only app retired; old URLs redirect to their new screens | ✅ Phase 4 |
 
+## Owed to Swift: the sale-ready branch (web first)
+
+The web app gained a public build (`VITE_DATA_PROFILE=public`, see `src/config/dataSources.ts` and `docs/SALE_READY.md`). Today's behaviour is the default on both platforms; the native app still runs it. Before an App Store release of the public build, port:
+
+| Web change | Web location | Native counterpart to change |
+|---|---|---|
+| Data-source flags (stats source, licensed insights, ESPN, images, restricted data) | `src/config/dataSources.ts` | a build-setting equivalent in `FCData` / `FCApp` |
+| Week stats from published nflverse lines, crosswalk-less players matched by name and team, Sleeper position labels applied | `src/data/nflverseWeekStats.ts`, `LeagueContextLoader.weekStats` | `FCData/SleeperService`, `FCApp/LeagueContextLoader` |
+| Undocumented routes refused when a build leaves them out (`notInThisBuild`) | `src/data/SleeperService.ts`, `src/data/errors.ts` | `FCData/SleeperService.swift`, `DataLayerError` |
+| Command Center projection stands in for Rotowire (`commandCenterStandsIn`) | `LeagueContext.projectedPoints`, `InSeasonData`, `PlayerCardModel` | `FCApp/LeagueContext`, `PlayerCardModel.swift` |
+| Restricted PFR/QBR columns withheld | `src/core/InSeasonFiles.ts` | `FCCore/InSeasonFiles.swift` |
+| Initials and team-code badges in place of Sleeper CDN images | `src/ui/components/Player.tsx` | `FCApp/Views/PlayerAvatar.swift` |
+| ESPN hidden and the league source pinned to Sleeper | `SettingsScreen.tsx`, `SettingsModel.ts`, `AppServices.ts` | `SettingsView.swift`, `SettingsModel.swift`, `AppServices.swift` |
+
+Web-only, nothing to port: the landing page and waitlist, analytics, `/credits` and `/terms`.
+
 ## Known platform differences
 
 - **Storage:** the phone keeps its cache in Application Support and secrets in the Keychain; the web uses IndexedDB and `localStorage`.

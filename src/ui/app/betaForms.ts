@@ -1,11 +1,11 @@
 /**
- * Beta signup and feedback go to Netlify Forms: no server of our own. Netlify
+ * Beta signup, feedback and the public site's waitlist go to Netlify Forms: no server of our own. Netlify
  * learns each form's fields from the hidden copies in index.html at deploy
  * time, then accepts url-encoded posts carrying the matching `form-name`.
  * Submissions show under the site's Forms tab in Netlify.
  */
 
-export type BetaForm = 'beta-signup' | 'beta-feedback'
+export type BetaForm = 'beta-signup' | 'beta-feedback' | 'waitlist'
 
 /** The same loose check the browser's `type="email"` makes: something@something.something. */
 export function looksLikeEmail(text: string): boolean {
