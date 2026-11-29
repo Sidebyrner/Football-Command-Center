@@ -1,0 +1,8 @@
+schemaVersion: 1
+enabledWorkflows: [simulator, ui-automation, debugging, logging, macos]
+sentryDisabled: true
+sessionDefaults:
+  projectPath: ./apple/FantasyCommandCenter.xcodeproj
+  scheme: FantasyCommandCenter
+  platform: iOS
+  useLatestOS: true
