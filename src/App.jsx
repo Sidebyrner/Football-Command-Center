@@ -8,6 +8,8 @@ import { LoadingPlaceholder } from '@ui/components/State'
 import { launchScreen, pathFor } from '@models/navigation/screens'
 import { REDIRECTS } from '@models/navigation/redirects'
 import { PrivacyPage } from './screens/privacy/PrivacyPage'
+import { CreditsPage } from './screens/privacy/CreditsPage'
+import { TermsPage } from './screens/privacy/TermsPage'
 import '@ui/tokens.css'
 import '@ui/components/components.css'
 import { usePlanSync } from './hooks/usePlanSync'
@@ -47,6 +49,8 @@ export default function App() {
       <Routes>
         <Route path="/" element={<Launch />} />
         <Route path="/privacy" element={<PrivacyPage />} />
+        <Route path="/credits" element={<CreditsPage />} />
+        <Route path="/terms" element={<TermsPage />} />
         {['/board', '/team', '/settings', '/lineup/*', '/market/*', '/streams/*', '/tools/*', '/workspaces/:id'].map((path) => (
           <Route key={path} path={path} element={<NewApp />} />
         ))}

@@ -188,15 +188,32 @@ export interface UsagePlayerMeta {
   team?: string
 }
 
+/**
+ * Columns whose licence for a paid product hasn't been cleared: Pro Football
+ * Reference advanced stats and ESPN QBR, both via nflverse. A build that opts
+ * out (config/dataSources `restrictedData`) reads them as absent, so every
+ * consumer takes its existing no-data path.
+ */
+export const RESTRICTED_USAGE_FIELDS = ['ybc_avg', 'yac_avg', 'broken_tackles', 'drops'] as const
+export const RESTRICTED_CONTEXT_FIELDS = ['pressure_pct', 'sacks', 'ybc_avg', 'qbr'] as const
+
+export interface InSeasonDecodeOptions {
+  /** False drops the restricted columns. Defaults to true. */
+  restricted?: boolean
+}
+
+const withheld = (fields: string[], drop: readonly string[], restricted: boolean) =>
+  restricted ? fields : fields.map((f) => (drop.includes(f) ? `withheld:${f}` : f))
+
 export class UsageFile {
   readonly fileMeta?: InSeasonFileMeta
   readonly fields: string[]
   readonly meta: Record<string, UsagePlayerMeta> = {}
   private readonly players: Record<string, Raw[][]>
 
-  constructor(json: unknown) {
+  constructor(json: unknown, { restricted = true }: InSeasonDecodeOptions = {}) {
     const o = asObject(json, 'usage')
-    this.fields = fieldsOf(o, 'usage')
+    this.fields = withheld(fieldsOf(o, 'usage'), RESTRICTED_USAGE_FIELDS, restricted)
     for (const [id, m] of Object.entries(asObject(o.meta, 'usage.meta') as Record<string, { n?: unknown; p?: unknown; t?: unknown }>)) {
       if (typeof m?.n !== 'string') throw new Error(`usage: bad meta for ${id}`)
       this.meta[id] = { name: m.n, positionCode: typeof m.p === 'string' ? m.p : undefined, team: typeof m.t === 'string' ? m.t : undefined }
@@ -266,9 +283,9 @@ export class TeamContextFile {
   readonly fields: string[]
   private readonly teams: Record<string, Raw[][]>
 
-  constructor(json: unknown) {
+  constructor(json: unknown, { restricted = true }: InSeasonDecodeOptions = {}) {
     const o = asObject(json, 'context')
-    this.fields = fieldsOf(o, 'context')
+    this.fields = withheld(fieldsOf(o, 'context'), RESTRICTED_CONTEXT_FIELDS, restricted)
     this.teams = asObject(o.teams, 'context.teams') as Record<string, Raw[][]>
     this.fileMeta = metaOf(o)
   }

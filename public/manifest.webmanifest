@@ -1,5 +1,5 @@
 {
-  "name": "Football Command Center",
+  "name": "Fantasy Command Center",
   "short_name": "Command Center",
   "description": "Your fantasy football league, decided on data: lineup, matchup, injuries, waivers, trades and streams.",
   "start_url": "./board",

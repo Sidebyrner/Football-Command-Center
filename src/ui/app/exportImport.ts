@@ -75,10 +75,10 @@ export function buildExport(storage: Storage = localStorage, now = new Date()): 
 /** Writes an export back; returns how many items were restored. Throws on a file that isn't one. */
 export function applyImport(text: string, storage: Storage = localStorage): number {
   let parsed: unknown
-  try { parsed = JSON.parse(text) } catch { throw new Error('That file isn’t a Football Command Center export.') }
+  try { parsed = JSON.parse(text) } catch { throw new Error('That file isn’t a Fantasy Command Center export.') }
   const file = parsed as Partial<ExportFile>
   if (file?.format !== EXPORT_FORMAT || typeof file.items !== 'object' || file.items === null) {
-    throw new Error('That file isn’t a Football Command Center export.')
+    throw new Error('That file isn’t a Fantasy Command Center export.')
   }
   let count = 0
   for (const [key, value] of Object.entries(file.items)) {

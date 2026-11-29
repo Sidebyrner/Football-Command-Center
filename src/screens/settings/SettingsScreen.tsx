@@ -66,6 +66,8 @@ export function SettingsScreen() {
 
       <div className="settings-footer">
         <Link to="/privacy" className="t-meta privacy-link"><Shield size={13} aria-hidden /> Privacy — what this app keeps and sends</Link>
+        <Link to="/credits" className="t-meta privacy-link">Credits and data sources</Link>
+        <Link to="/terms" className="t-meta privacy-link">Terms of use</Link>
         {!demo && configured && (
           <button type="button" className="button danger" onClick={() => { if (confirmSwitchLeague()) model.changeLeague() }}>Switch league</button>
         )}

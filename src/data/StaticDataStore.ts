@@ -17,6 +17,7 @@ import { FetchTransport, isNotModified, isOK, type HTTPTransport } from './trans
 import { isObject } from './decode'
 import { decodeCrosswalk, type PlayerIDCrosswalk } from './playerIdCrosswalk'
 import { weekStatsLines } from './nflverseWeekStats'
+import { dataSources } from '../config/dataSources'
 import { WeeklyFile, type WeeklyManifest } from '@core/WeeklyStats'
 import { decodeSchedule, type ScheduleFile } from '@core/Schedule'
 import { DepthChartFile, InjuryReportFile, TeamContextFile, UsageFile } from '@core/InSeasonFiles'
@@ -197,11 +198,11 @@ export class StaticDataStore {
   }
 
   usage(season: number, force = false): Promise<Fetched<UsageFile>> {
-    return this.load(StaticResources.usage(season), { force, decode: (j) => new UsageFile(j) })
+    return this.load(StaticResources.usage(season), { force, decode: (j) => new UsageFile(j, { restricted: dataSources.restrictedData }) })
   }
 
   teamContext(season: number, force = false): Promise<Fetched<TeamContextFile>> {
-    return this.load(StaticResources.teamContext(season), { force, decode: (j) => new TeamContextFile(j) })
+    return this.load(StaticResources.teamContext(season), { force, decode: (j) => new TeamContextFile(j, { restricted: dataSources.restrictedData }) })
   }
 
   /** A week's nflverse-built stat lines, undecoded: ids still need resolving against the player list. */

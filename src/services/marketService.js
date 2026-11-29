@@ -8,6 +8,7 @@
 //   player-ids.json  { players: { [sleeper_id]: { gsisId, fantasyprosId, ... } } }
 //   adp.json         { players: { [fantasypros_id]: { ecr, sd, bye, ... } } }
 
+import { dataSources } from '../config/dataSources'
 import { loadStatic } from './staticSource.js'
 
 let _cache = null
@@ -21,9 +22,11 @@ export async function loadMarketData() {
   if (_cache) return _cache
   if (_loadPromise) return _loadPromise
 
+  // FantasyPros ECR (via DynastyProcess) isn't cleared for a paid build;
+  // without it the draft tools show no ADP column values.
   _loadPromise = Promise.all([
     loadStatic('playerIDs', 'The player id list'),
-    loadStatic('adp', 'Draft rankings (ADP)'),
+    dataSources.restrictedData ? loadStatic('adp', 'Draft rankings (ADP)') : Promise.resolve({ players: {}, _meta: null }),
   ])
     .then(([ids, adp]) => {
       _cache = {

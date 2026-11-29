@@ -1,0 +1,21 @@
+Fantasy Command Center
+Copyright (c) 2026 Connor.co. The app's own code is under the MIT licence (LICENSE).
+
+The data it reads and republishes keeps its own terms:
+
+- nflverse (https://github.com/nflverse/nflverse-data): weekly player and team
+  stats, play-by-play, snap counts, injury reports, depth charts. CC BY 4.0.
+  The weekly stat lines in the published `weekstats/` files are adapted from it.
+- ffopportunity (https://github.com/ffverse/ffopportunity): expected fantasy
+  points. Models and data CC BY-SA 4.0; the xFP figures the app publishes are
+  shared under the same licence. Package code GPL-3.0.
+- DynastyProcess (https://github.com/dynastyprocess/data): player ID crosswalk
+  and FantasyPros ECR. GPL-3.0.
+- nfldata (https://github.com/nflverse/nfldata): schedules, final scores, recorded
+  closing lines. No licence is declared in that repository.
+- Sleeper (https://docs.sleeper.com/): league, roster, matchup, transaction,
+  draft, player and trending data, read live from its public API, which Sleeper
+  makes available free for non-commercial use.
+
+Fantasy Command Center is not affiliated with or endorsed by Sleeper, the NFL,
+its clubs or players, or any source above. See /credits in the app.

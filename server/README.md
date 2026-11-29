@@ -1,6 +1,6 @@
 # fcc-server
 
-API proxy for Football Command Center — see `/root/.claude/plans/...` (B1-B3)
+API proxy for Fantasy Command Center — see `/root/.claude/plans/...` (B1-B3)
 for the full design rationale. Deliberately minimal: no ORM, no relational
 database. An in-memory `Map` with TTL handles odds/news caching; the draft
 plan is a single JSON file on disk (see "Why not SQLite" below).

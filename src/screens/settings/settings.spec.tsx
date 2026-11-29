@@ -56,7 +56,7 @@ describe('First run', () => {
   /** A new visitor sees what the app does and all three ways in, not a bare "go to Settings". */
   it('the empty state welcomes and offers Sleeper, ESPN and the demo', async () => {
     const html = await renderOwnLeague(<NeedsSetup />, '/board')
-    expect(html).toContain('Welcome to Football Command Center')
+    expect(html).toContain('Welcome to Fantasy Command Center')
     expect(html).toContain('who to start')
     for (const label of ['Connect Sleeper', 'Connect ESPN', 'Try the demo']) expect(html).toContain(label)
   })

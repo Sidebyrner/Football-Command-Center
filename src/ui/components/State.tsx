@@ -85,7 +85,7 @@ export function NeedsSetup() {
   return (
     <div className="card empty-state welcome">
       <Link2 size={28} color="var(--accent)" aria-hidden />
-      <div className="t-title">Welcome to Football Command Center</div>
+      <div className="t-title">Welcome to Fantasy Command Center</div>
       <div className="t-body muted">Your fantasy league in one place — who to start, who to pick up, and which trades help, from public stats and projections.</div>
       <div className="row welcome-actions">
         <button type="button" className="button primary" onClick={() => connect('sleeper')}>Connect Sleeper</button>
