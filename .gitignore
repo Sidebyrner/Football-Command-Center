@@ -22,3 +22,6 @@ xcuserdata/
 # XcodeGen build state
 apple/**/*.xcodeproj/project.xcworkspace/xcuserdata/
 apple/**/*.xcodeproj/xcuserdata/
+
+# Built by scripts/preprocess-nflverse.mjs and published on the data branch, not committed.
+public/data/weekstats/

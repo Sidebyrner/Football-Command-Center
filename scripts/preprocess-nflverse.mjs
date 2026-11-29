@@ -42,6 +42,9 @@ import { fileURLToPath } from 'url'
 import { tmpdir } from 'os'
 import { createReadStream } from 'fs'
 import { createInterface } from 'readline'
+import { createGunzip } from 'zlib'
+import { buildWeekStatLines } from './lib/sleeperStatLines.mjs'
+import { createPbpAggregator } from './lib/pbpSplits.mjs'
 
 // The SAME scorer the browser uses. Importing it here (rather than
 // reimplementing the arithmetic in this script) is what makes the self-check at
@@ -86,6 +89,8 @@ const DEPTH_URL = (y) => `${NFLVERSE_RELEASE}/depth_charts/depth_charts_${y}.csv
 const SNAPS_URL = (y) => `${NFLVERSE_RELEASE}/snap_counts/snap_counts_${y}.csv`
 const PFR_URL = (kind, y) => `${NFLVERSE_RELEASE}/pfr_advstats/advstats_week_${kind}_${y}.csv`
 const QBR_URL = `${NFLVERSE_RELEASE}/espn_data/qbr_week_level.csv`
+const TEAM_STATS_URL = (y) => `${NFLVERSE_RELEASE}/stats_team/stats_team_week_${y}.csv`
+const PBP_URL = (y) => `${NFLVERSE_RELEASE}/pbp/play_by_play_${y}.csv.gz`
 const EP_URL = (y) => `https://github.com/ffverse/ffopportunity/releases/download/latest-data/ep_weekly_${y}.csv`
 
 // Positions we keep. The unified stats file also carries IDP and returners;
@@ -458,6 +463,27 @@ async function streamCsv(url, label, onRow) {
   return n
 }
 
+// Streams a gzipped play-by-play file through the aggregator one line at a
+// time — a season is ~12 MB compressed and several hundred columns wide.
+async function aggregatePbp(url, label) {
+  const tmp = join(tmpdir(), `fcc-${label}-${Date.now()}.csv.gz`)
+  console.log(`  ↓ ${url}`)
+  await download(url, tmp)
+  let agg = null
+  let plays = 0
+  const rl = createInterface({ input: createReadStream(tmp).pipe(createGunzip()), crlfDelay: Infinity })
+  for await (const raw of rl) {
+    const line = raw.replace(/\r$/, '')
+    if (!line) continue
+    const fields = parseCSVLine(line)
+    if (!agg) { agg = createPbpAggregator(fields); continue }
+    agg.add(fields)
+    plays++
+  }
+  try { unlinkSync(tmp) } catch {}
+  return { result: agg ? agg.result() : undefined, plays }
+}
+
 function writeOut(filename, payload) {
   const path = join(OUT_DIR, filename)
   mkdirSync(dirname(path), { recursive: true })
@@ -773,6 +799,26 @@ async function writeInSeasonFiles({ season, generated, statRows, idRows, schedul
   console.log(`  ✓ context: ${cm.teams} teams, ${cm.teamWeeks} team-weeks, weeks ${cm.weeks.join(',') || '—'} ` +
     `(pfr pass rows for ${cm.pfrPassTeamWeeks}, qbr for ${cm.qbrTeamWeeks})`)
   writeOut(`context-${season}.json`, stamp(context))
+
+  // Weekly stat lines in Sleeper's keys — what the app scores leagues with in
+  // place of Sleeper's undocumented stats route. scripts/validate-weekstats.mjs
+  // measures them against Sleeper's own lines.
+  const teamRows = await fetchCsv(TEAM_STATS_URL(season), `team-${season}`)
+  const gameRows = await fetchCsv(GAMES_URL, `games-weekstats-${season}`)
+  const pbp = await aggregatePbp(PBP_URL(season), `pbp-${season}`)
+  const built = buildWeekStatLines({ statRows, teamRows, snapRows, gameRows, pfrToGsis, gsisInfo, pbp: pbp.result }, season)
+  const bm = built.meta
+  console.log(`  ✓ week stat lines: ${bm.playerLines} player, ${bm.snapOnly} snaps-only, ${bm.defLines} DEF lines ` +
+    `(${bm.noSleeperId} without a Sleeper id, left for name matching; ${pbp.plays} plays)`)
+  if (!pbp.result) throw new Error('play-by-play: no plays parsed')
+  const weeks = [...built.weeks.keys()].sort((a, b) => a - b)
+  for (const week of weeks) {
+    writeOut(`weekstats/${season}-wk${week}.json`, {
+      _meta: { generated, season, week, source: 'nflverse stats_player_week, stats_team_week, snap_counts, pbp; nfldata games' },
+      lines: built.weeks.get(week),
+    })
+  }
+  writeOut(`weekstats/${season}-index.json`, { _meta: { generated, season }, weeks })
 
   if (diag.unknownTeams.size) {
     console.warn(`  ⚠ team codes that did not normalize to the schedule's 32: ${[...diag.unknownTeams].sort().join(', ')}`)
