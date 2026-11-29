@@ -4,6 +4,7 @@
  * candidate meets every other on each named signal, and the one who wins the
  * most head-to-heads starts. Pure, so the rules are tested on plain inputs.
  */
+import { labels } from '../../config/sourceLabels'
 import type { PracticeStatus } from '@core/InSeasonFiles'
 import { formatNumber } from '@core/numeric'
 import type { Position } from '@core/Position'
@@ -37,9 +38,9 @@ export const START_SIGNAL_LABEL: Readonly<Record<StartSignal, string>> = {
 }
 
 export const START_SIGNAL_SOURCE: Readonly<Record<StartSignal, string>> = {
-  projected: "Rotowire's line via Sleeper, in your scoring",
+  projected: labels.ownProjection ? 'the Command Center projection, in your scoring' : "Rotowire's line via Sleeper, in your scoring",
   commandCenter: 'our own: regressed production, usage trend and the matchup',
-  thisSeason: "Sleeper's lines this season, else last season's average",
+  thisSeason: `${labels.linesOwner} lines this season, else last season's average`,
   form: 'points per game over his last 4',
   usage: 'ffopportunity expected points, last 4',
   environment: "his team's implied total, from the schedule file's lines",

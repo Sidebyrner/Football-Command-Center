@@ -2,6 +2,7 @@
  * D/ST Stream's part of the shared stream screen — a port of FCApp
  * `DSTStreamKind.swift`.
  */
+import { labels } from '../../config/sourceLabels'
 import { nflverseTeam } from '@core/NFLTeams'
 import { weekLines } from '@core/Schedule'
 import {
@@ -273,7 +274,7 @@ export const DSTStreamKind: StreamKind<DSTStreamTypes> = {
   },
 
   sourceNotes: () => [
-    "Sacks, interceptions and fumbles blend each defense's rate with the opposing offense's giveaway rate, from Sleeper's lines. Points allowed are scored as an expected value around the opponent's implied total from the recorded closing line.",
+    `Sacks, interceptions and fumbles blend each defense's rate with the opposing offense's giveaway rate, from ${labels.linesOwner} lines. Points allowed are scored as an expected value around the opponent's implied total from the recorded closing line.`,
     "An offense's generosity to D/STs is the points defenses have scored against it in your scoring. Rest of season adds how many points the remaining offenses score. All heuristic until backtested.",
   ],
 

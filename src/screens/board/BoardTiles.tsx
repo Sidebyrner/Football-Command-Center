@@ -189,7 +189,7 @@ function GamesTile() {
           <ul className="bt-game-list">
             {shown.map((item) => <GameRow key={item.id} item={item} />)}
           </ul>
-          <span className="bt-t-micro-num faint">{GameDayModel.source}</span>
+          <span className="bt-t-micro-num faint">{gameDay.sourceLabel}</span>
         </>
       )}
     </BoardTileCard>

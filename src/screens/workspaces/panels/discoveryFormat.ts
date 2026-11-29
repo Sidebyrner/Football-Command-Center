@@ -3,6 +3,7 @@
  * `DiscoveryPanels.swift`, plus `WaiverTargetsPanel.badge` (MarketPanels.swift)
  * and the relative date Swift's `.relative(presentation: .named)` gives.
  */
+import { labels } from '../../../config/sourceLabels'
 import { formatNumber } from '@core/numeric'
 import { PRACTICE_PHRASE } from '@core/InSeasonFiles'
 import { heightLabel, type IndexedPlayer } from '@data/playerIndex'
@@ -106,4 +107,4 @@ export function scheduleFootnote(schedule: Schedule): string {
   return parts.join('. ') + '.'
 }
 
-export const GAME_LOG_FOOTNOTE = "Points in your scoring from Sleeper's lines; projections Rotowire via Sleeper; xFP ffopportunity."
+export const GAME_LOG_FOOTNOTE = `Points in your scoring from ${labels.linesOwner} lines; projections ${labels.projectedShort}; xFP ffopportunity.`

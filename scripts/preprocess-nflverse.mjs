@@ -639,6 +639,10 @@ async function main() {
           // client converts; do not "fix" the sign here.
           spreadLine: g.spread_line === '' || g.spread_line == null ? null : num(g.spread_line),
           totalLine: g.total_line === '' || g.total_line == null ? null : num(g.total_line),
+          // Final scores once played (null before): Game Day's schedule view in
+          // builds without live scores. Older readers ignore the fields.
+          homeScore: g.home_score === '' || g.home_score == null || g.home_score === 'NA' ? null : num(g.home_score),
+          awayScore: g.away_score === '' || g.away_score == null || g.away_score === 'NA' ? null : num(g.away_score),
         })
         games++
       }
@@ -747,9 +751,17 @@ async function main() {
   }
 
   // ── 5. Weekly stat lines, every loaded season ───────────────────────────────
+  // A failure here never fails the run: injuries, depth and the rest still
+  // publish, and the season's last published week files are carried forward
+  // so the data branch (replaced whole on each publish) doesn't lose them.
   for (const [season, statRows] of [...statRowsBySeason.entries()].sort((a, b) => b[0] - a[0])) {
     console.log(`\n[5/5] week stat lines — ${season}`)
-    await writeWeekStatFiles({ season, generated, statRows, idRows })
+    try {
+      await writeWeekStatFiles({ season, generated, statRows, idRows })
+    } catch (err) {
+      console.warn(`  ⚠ week stat lines for ${season} failed: ${err.message}`)
+      await carryForwardWeekStats(season)
+    }
   }
 
   console.log('\nDone.')
@@ -841,6 +853,25 @@ async function writeWeekStatFiles({ season, generated, statRows, idRows }) {
     })
   }
   writeOut(`weekstats/${season}-index.json`, { _meta: { generated, season }, weeks })
+}
+
+// Re-writes a season's currently published week files unchanged, read from
+// the data branch, when this run couldn't rebuild them.
+const PUBLISHED_WEEKSTATS = 'https://raw.githubusercontent.com/Sidebyrner/Football-Command-Center/data/weekstats'
+async function carryForwardWeekStats(season) {
+  try {
+    const get = async (name) => {
+      const res = await fetch(`${PUBLISHED_WEEKSTATS}/${name}`)
+      if (!res.ok) throw new Error(`${name}: HTTP ${res.status}`)
+      return res.json()
+    }
+    const index = await get(`${season}-index.json`)
+    for (const week of index.weeks ?? []) writeOut(`weekstats/${season}-wk${week}.json`, await get(`${season}-wk${week}.json`))
+    writeOut(`weekstats/${season}-index.json`, index)
+    console.warn(`  ↺ kept the published ${season} week files (${(index.weeks ?? []).length} weeks)`)
+  } catch (err) {
+    console.warn(`  ⚠ no published ${season} week files to keep (${err.message}); they are absent from this publish`)
+  }
 }
 
 main().catch((err) => {

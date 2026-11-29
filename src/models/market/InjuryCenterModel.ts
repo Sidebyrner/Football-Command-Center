@@ -3,6 +3,7 @@
  * your roster, who steps into the vacated roles league-wide, and the best fill
  * for each hole. `InjurySeverity` lives here and the Waiver Board imports it.
  */
+import { labels } from '../../config/sourceLabels'
 import { PRACTICE_PHRASE, type PracticeReport } from '@core/InSeasonFiles'
 import { optimizeLineup } from '@core/LineupOptimizer'
 import type { Position } from '@core/Position'
@@ -166,7 +167,7 @@ export const REPLACEMENT_BASIS_LABEL: Readonly<Record<ReplacementBasis, string>>
 }
 
 export const REPLACEMENT_BASIS_HINT: Readonly<Record<ReplacementBasis, string>> = {
-  projected: "Rotowire's stat line via Sleeper, in your scoring",
+  projected: `${labels.projectedLine}, in your scoring`,
   expectedPoints: 'what his usage should have scored (ffopportunity), not his scoring',
   sleeperPointsPerGame: 'what he has scored this season, in your scoring',
 }

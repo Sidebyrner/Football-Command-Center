@@ -2,6 +2,7 @@
  * Every player's weekly metrics for one league context, with leaderboards
  * built on first use — a port of FCApp `PlayerMetrics`.
  */
+import { labels } from '../../config/sourceLabels'
 import { nflverseTeam } from '@core/NFLTeams'
 import { IDP, type Position } from '@core/Position'
 import type { UsageWeek } from '@core/InSeasonFiles'
@@ -31,7 +32,7 @@ interface MetricInfo {
 const RECEIVERS: ReadonlySet<Position> = new Set(['RB', 'WR', 'TE'])
 const LINES = "Sleeper's weekly lines"
 export const METRIC: Readonly<Record<PlayerMetric, MetricInfo>> = {
-  fantasyPoints: { label: 'Fantasy points', unit: 'pts', source: "Sleeper's lines in your scoring" },
+  fantasyPoints: { label: 'Fantasy points', unit: 'pts', source: `${labels.linesOwner} lines in your scoring` },
   snapShare: { label: 'Snap share', unit: '', source: LINES, isPercent: true },
   targets: { label: 'Targets', unit: 'tgt', positions: RECEIVERS, source: LINES, zeroWhenAbsent: true },
   targetShare: { label: 'Target share', unit: '', positions: RECEIVERS, source: LINES, isPercent: true },

@@ -6,7 +6,7 @@
  * retypes it expects a fresh answer, not their own typo played back from a
  * cache (see `SleeperService.user`).
  */
-import { dataSources } from '../../config/dataSources'
+import { dataSources, type DataSources } from '../../config/dataSources'
 import { DataLayerError } from '@data/errors'
 import { ESPNLeagueService } from '@data/ESPNLeagueService'
 import { clearCredentials, ESPN_SECRET_KEY, loadCredentials, saveCredentials, swidSuffix, type ESPNCredentials } from '@data/espnCredentials'
@@ -31,6 +31,8 @@ export interface SettingsModelOptions {
   espnSecrets?: SecretStore
   leagueSource?: SwitchableLeagueSource
   makeESPNSource?: (credentials: ESPNCredentials) => ESPNLeagueService
+  /** Which sources this build allows; defaults to config/dataSources. */
+  sources?: DataSources
 }
 
 export interface SettingsTeam {
@@ -62,6 +64,7 @@ export class SettingsModel extends Observable {
   private readonly espnSecrets: SecretStore
   private readonly leagueSource?: SwitchableLeagueSource
   private readonly makeESPNSource?: (credentials: ESPNCredentials) => ESPNLeagueService
+  private readonly espnAllowed: boolean
   private espnService?: ESPNLeagueService
 
   constructor(
@@ -75,7 +78,14 @@ export class SettingsModel extends Observable {
     this.leagueSource = options.leagueSource
     this.makeESPNSource = options.makeESPNSource
     this.hasRelayToken = secrets.load() !== undefined
-    const loaded = store.load()
+    this.espnAllowed = (options.sources ?? dataSources).espn
+    let loaded = store.load()
+    if (!this.espnAllowed && loaded.provider === 'espn') {
+      // A build without ESPN can't open an ESPN league: move the saved setup to
+      // Sleeper and ask for a league again, keeping everything else.
+      loaded = { ...loaded, provider: 'sleeper', leagueID: undefined, rosterID: undefined }
+      store.save(loaded)
+    }
     this.settings = loaded
     this.usernameValue = loaded.sleeperUsername ?? ''
     const credentials = loadCredentials(this.espnSecrets)
@@ -103,7 +113,7 @@ export class SettingsModel extends Observable {
   private applyLeagueSource(): void {
     if (!this.leagueSource) return
     // A build without ESPN (config/dataSources) never routes reads to it.
-    if (this.settings.provider === 'espn' && dataSources.espn) {
+    if (this.settings.provider === 'espn' && this.espnAllowed) {
       const credentials = loadCredentials(this.espnSecrets)
       if (credentials && this.makeESPNSource) {
         this.espnService = this.makeESPNSource(credentials)

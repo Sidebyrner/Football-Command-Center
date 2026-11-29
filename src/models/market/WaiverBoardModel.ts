@@ -3,6 +3,7 @@
  * every free agent with what he has actually been doing and what he is
  * projected to do, ranked on one named column at a time.
  */
+import { labels } from '../../config/sourceLabels'
 import { acquisitionSignals, type SignalHit } from '@core/AcquisitionSignals'
 import { baselineLines, type Baselines } from '@core/Baselines'
 import { crunchOutlook, neededPositions } from '@core/ByeCrunch'
@@ -56,12 +57,12 @@ export const WAIVER_SORT_LABEL: Readonly<Record<WaiverSort, string>> = {
 }
 
 export const WAIVER_SORT_SOURCE: Readonly<Record<WaiverSort, string>> = {
-  projectedOverLine: 'Rotowire via Sleeper, in your scoring',
-  projected: 'Rotowire via Sleeper, in your scoring',
+  projectedOverLine: `${labels.projectedShort}, in your scoring`,
+  projected: `${labels.projectedShort}, in your scoring`,
   expectedPoints: 'ffopportunity expected fantasy points, a usage measure',
-  snapShare: 'Sleeper weekly stat lines',
-  targetShare: 'Sleeper weekly stat lines',
-  redZone: 'Sleeper weekly stat lines',
+  snapShare: labels.weeklyLines,
+  targetShare: labels.weeklyLines,
+  redZone: labels.weeklyLines,
   sleeperPointsPerGame: 'Sleeper weekly stat lines, in your scoring',
   seasonPointsPerGame: 'nflverse weekly file, in your scoring',
   trending: 'Sleeper league-wide add counts — popularity, not production',

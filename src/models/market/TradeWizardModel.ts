@@ -7,6 +7,7 @@
  * Sleeper's API is read-only, so the desk ends with a message to send and a
  * link into Sleeper, never with a trade proposed on anyone's behalf.
  */
+import { labels } from '../../config/sourceLabels'
 import { baselineLines, MINIMUM_GAMES_FOR_LINE, observedFlexDemand, type Baselines } from '@core/Baselines'
 import { crunchOutlook, shortDedicatedPositions, type CrunchReport, type RosterEntry } from '@core/ByeCrunch'
 import { fuzzyScore } from '@core/FuzzyNameMatch'
@@ -476,9 +477,11 @@ export class TradeWizardModel extends Observable {
         const weeks = TradeWizardModel.completedWeeks(this.context)
         const span = weeks.length === 0 ? 'no completed weeks yet'
           : weeks.length === 1 ? `week ${weeks[0]}` : `weeks ${weeks[0]}–${weeks[weeks.length - 1]}`
-        return `Sleeper's own ${this.context.scheduleSeason} lines in your scoring, ${span} — covers DEF and IDP`
+        return `${labels.linesOwner} ${this.context.scheduleSeason} lines in your scoring, ${span} — covers DEF and IDP`
       }
-      case 'projectedWeek': return `Rotowire's week ${this.context.currentWeek} stat line via Sleeper, in your scoring`
+      case 'projectedWeek': return labels.ownProjection
+        ? `the Command Center projection for week ${this.context.currentWeek}, in your scoring`
+        : `Rotowire's week ${this.context.currentWeek} stat line via Sleeper, in your scoring`
       case 'restOfSeason':
         return this.restOfSeasonReady
           ? 'our own: this season regressed toward last, usage, and the remaining schedule'

@@ -2,6 +2,7 @@
  * K Stream's part of the shared stream screen — a port of FCApp
  * `KStreamKind.swift`.
  */
+import { labels } from '../../config/sourceLabels'
 import { nflverseTeam } from '@core/NFLTeams'
 import { weekLines } from '@core/Schedule'
 import { intKeyed, isStreamPractice, type StreamPractice } from '@core/Stream'
@@ -277,7 +278,7 @@ export const KStreamKind: StreamKind<KStreamTypes> = {
   },
 
   sourceNotes: () => [
-    "Field-goal attempts follow the implied team total and how often the offense stalls into kicks; distances and make rates are shrunk to league norms from Sleeper's lines.",
+    `Field-goal attempts follow the implied team total and how often the offense stalls into kicks; distances and make rates are shrunk to league norms from ${labels.linesOwner} lines.`,
     "There's no weather feed: wind and rain are calm and dry unless you enter them in Game context. Domes and Denver's altitude are set from the stadium.",
     "Rest of season scores the remaining schedule against each defense's generosity to kickers, with domes (+3%) and late-season cold outdoors (−6%).",
   ],

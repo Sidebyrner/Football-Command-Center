@@ -1,7 +1,6 @@
 // node --test scripts/idp-accuracy.test.mjs
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { parseCSV } from './lib/csv.mjs'
 import { extractSnapshots, pickSnapshots, actualPoints, indexStats, scoreSnapshot, summarize, formatReport } from './lib/idpAccuracy.mjs'
 
 const scoring = { solo: 1, ast: 0.5, sack: 4, tfl: 1, pd: 1, int: 3, ff: 3, fr: 2, td: 6, qbHit: 0.5 }
@@ -41,24 +40,23 @@ test('a pinned snapshot beats a later auto-save; otherwise the latest wins', () 
   assert.deepEqual(pickSnapshots([b, a, c, d]), [a, d])
 })
 
-test('actual points follow the league scoring, assisted tackles and all', () => {
-  const row = { def_tackles_solo: '5', def_tackle_assists: '2', def_sacks: '1.5', def_tackles_for_loss: '1', def_pass_defended: '0', def_interceptions: '', def_fumbles_forced: '1', fumble_recovery_opp: '0', def_tds: '0', def_qb_hits: '2' }
+test('actual points use the app\'s own lines and keys: special-teams tackles never count', () => {
+  // idp_tkl_solo is defensive plays only; st_tkl_solo is ignored.
+  const stats = { idp_tkl_solo: 5, idp_tkl_ast: 2, st_tkl_solo: 2, idp_sack: 1.5, idp_tkl_loss: 1, idp_ff: 1, idp_qb_hit: 2 }
   // 5 + 1 + 6 + 1 + 3 + 1
-  assert.equal(actualPoints(row, scoring), 17)
+  assert.equal(actualPoints(stats, scoring), 17)
 })
 
 test('grades a week: error, band rate, top pick against the median, missing lines counted', () => {
-  const csv = [
-    'player_id,season,week,season_type,def_tackles_solo,def_tackle_assists,def_sacks',
-    'g1,2026,13,REG,10,0,0',
-    'g2,2026,13,REG,4,0,0',
-    'g3,2026,13,REG,6,0,0',
-    'g1,2026,13,POST,99,0,0',
-  ].join('\n')
-  const stats = indexStats(parseCSV(csv))
-  const ids = new Map([['s1', 'g1'], ['s2', 'g2'], ['s3', 'g3'], ['s4', 'g4']])
-  const entry = extractSnapshots(snapshot(13, [proj('a', 's1', 8, 6, 10), proj('b', 's2', 7, 5, 9), proj('c', 's4', 6, 4, 8), proj('d', 'nobody', 5, 3, 7)], { incumbent: proj('i', 's3', 5, 4, 6) }))[0]
-  const r = scoreSnapshot(entry, stats, ids)
+  const lines = [
+    { player_id: 's1', team: 'KC', stats: { idp_tkl_solo: 10 } },
+    { player_id: 's2', team: 'KC', stats: { idp_tkl_solo: 4 } },
+    { player_id: 'gsis:00-9', team: 'BUF', stats: { idp_tkl_solo: 6 }, player: { first_name: 'Rookie', last_name: 'Backer Jr.' } },
+  ]
+  const stats = indexStats(new Map([['2026|13', lines]]))
+  const rookie = { ...proj('i', 's3', 5, 4, 6), name: 'Rookie Backer', team: 'BUF' }
+  const entry = extractSnapshots(snapshot(13, [proj('a', 's1', 8, 6, 10), proj('b', 's2', 7, 5, 9), proj('c', 's4', 6, 4, 8), { ...proj('d', undefined, 5, 3, 7) }], { incumbent: rookie }))[0]
+  const r = scoreSnapshot(entry, stats)
   assert.equal(r.graded, 3)
   assert.equal(r.noStatLine, 1)
   assert.equal(r.unmatched, 1)

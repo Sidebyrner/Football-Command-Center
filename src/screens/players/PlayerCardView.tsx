@@ -5,6 +5,7 @@
  * The header carries the context-menu actions the phone offers on a player:
  * "Trade for…" / "Offer in trade" and "Copy name".
  */
+import { labels } from '../../config/sourceLabels'
 import { teamLink } from '@models/league/GameDayWindow'
 import { providerLabel } from '@data/LeagueDataSource'
 import { useMemo, useState, type CSSProperties } from 'react'
@@ -324,7 +325,7 @@ function scheduleFootnote(schedule: Schedule): string {
 function LogSection({ model }: { model: PlayerCardModel }) {
   return (
     <div className="card pc-card">
-      <ScreenSection title="This season" subtitle="Points in your scoring from Sleeper's lines; snaps and expected points from nflverse.">
+      <ScreenSection title="This season" subtitle={`Points in your scoring from ${labels.linesOwner} lines; snaps and expected points from nflverse.`}>
         {model.log.length === 0 && <p className="t-meta muted pc-p">No games recorded this season.</p>}
         {model.log.length > 0 && <LogChart log={model.log} />}
         <ul className="pc-list">
@@ -388,7 +389,7 @@ function LogChart({ log }: { log: PlayerLogWeek[] }) {
       </svg>
       <figcaption className="pc-caption2 muted pc-chart-legend">
         <span><i className="pc-key pc-key-bar" aria-hidden /> points</span>
-        <span><i className="pc-key pc-key-proj" aria-hidden /> Rotowire projection</span>
+        {!labels.ownProjection && <span><i className="pc-key pc-key-proj" aria-hidden /> Rotowire projection</span>}
       </figcaption>
     </figure>
   )
@@ -411,9 +412,9 @@ function ProjectionsSection({ model }: { model: PlayerCardModel }) {
   return (
     <>
       <div className="card pc-card">
-        <ScreenSection title="This week" subtitle="Two separate projections. Neither is blended into the other.">
+        <ScreenSection title="This week" subtitle={labels.ownProjection ? undefined : 'Two separate projections. Neither is blended into the other.'}>
           <div className="pc-stats">
-            <StatPill label={model.context.inSeason.projectionSourceLabel ?? 'Rotowire via Sleeper'} value={fmtOpt(model.rotowireThisWeek)} />
+            {!labels.ownProjection && <StatPill label={model.context.inSeason.projectionSourceLabel ?? 'Rotowire via Sleeper'} value={fmtOpt(model.rotowireThisWeek)} />}
             <StatPill label={PROJECTION_SOURCE_LABEL} value={fmtOpt(projection?.weekly)} tint={ACCENT} />
             {projection?.restOfSeasonPerGame !== undefined && (
               <StatPill label="rest of season /gm" value={fmt(projection.restOfSeasonPerGame)} tint={ACCENT} />
@@ -444,7 +445,7 @@ function ProjectionsSection({ model }: { model: PlayerCardModel }) {
             <>
               {summary && (
                 <div className="pc-stats">
-                  <StatPill label="Rotowire avg miss" value={fmtOpt(summary.rotowireError)} />
+                  {!labels.ownProjection && <StatPill label="Rotowire avg miss" value={fmtOpt(summary.rotowireError)} />}
                   <StatPill label="Command Center avg miss" value={fmtOpt(summary.commandCenterError)} tint={ACCENT} />
                   <StatPill label="games" value={String(summary.weeks)} tint={SECONDARY} />
                 </div>
@@ -454,7 +455,7 @@ function ProjectionsSection({ model }: { model: PlayerCardModel }) {
                   <li className="pc-log-row" key={week.week}>
                     <span className="pc-week">W{week.week}</span>
                     <span className="pc-pills">
-                      <Mini label="Rotowire" value={fmtOpt(week.rotowire)} tint={SECONDARY} />
+                      {!labels.ownProjection && <Mini label="Rotowire" value={fmtOpt(week.rotowire)} tint={SECONDARY} />}
                       <Mini label="CC" value={fmtOpt(week.commandCenter)} tint={SECONDARY} />
                       <Mini label="actual" value={fmt(week.actual)} />
                     </span>

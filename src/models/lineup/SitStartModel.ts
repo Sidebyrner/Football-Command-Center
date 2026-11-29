@@ -3,6 +3,7 @@
  * with its `LineupBasis`, `UnrankedBreakdown`, `SwapRow`, `LineupChange`,
  * `SlotMove`, `ProposedSlot` and `NextLock`.
  */
+import { labels } from '../../config/sourceLabels'
 import type { CommandCenterProjection } from '@core/CommandCenterProjection'
 import { optimizeLineup, type LineupProposal } from '@core/LineupOptimizer'
 import { accepts } from '@core/RosterSlots'
@@ -68,8 +69,10 @@ export const LINEUP_BASIS_HINT: Readonly<Record<LineupBasis, string>> = {
   floor: 'his bad week — protect a lead',
   ceiling: 'his big week — you need a blowup',
   environment: "his team's implied total — nothing about him",
-  projected: "Rotowire's stat line via Sleeper, in your scoring — covers DEF and IDP",
-  thisSeason: "Sleeper's own weekly lines this season, in your scoring — covers DEF and IDP",
+  projected: labels.ownProjection
+    ? 'the Command Center projection, in your scoring'
+    : "Rotowire's stat line via Sleeper, in your scoring — covers DEF and IDP",
+  thisSeason: `${labels.linesOwner} weekly lines this season, in your scoring — covers DEF and IDP`,
   commandCenter: 'our own: this season regressed toward last, his usage trend, and the matchup',
 }
 

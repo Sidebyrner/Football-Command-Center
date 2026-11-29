@@ -71,9 +71,10 @@ describe('nflverse week stats', () => {
     expect(paths.some((p) => p.includes('/projections/nfl'))).toBe(false)
   })
 
-  it('a missing week is named with its source', async () => {
+  it('a missing past week is named with its source; the unpublished current week is not', async () => {
     const context = await loader(transport(), PUBLIC_SOURCES).load({ leagueID: 'L1', userRosterID: 1 })
-    expect(context.inSeason.unavailable.some((u) => u.startsWith('nflverse stats for week'))).toBe(true)
+    // State week 3: week 1 has no file (missing), week 3 isn't published yet (not missing).
+    expect(context.inSeason.unavailable).toContain('nflverse stats for week 1')
   })
 
   it('today\'s build still reads Sleeper', async () => {

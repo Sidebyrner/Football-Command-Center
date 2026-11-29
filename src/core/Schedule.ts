@@ -15,6 +15,9 @@ export interface ScheduledGame {
   time?: string
   spreadLine?: number
   totalLine?: number
+  /** Final score once the game is played; null or absent before. */
+  homeScore?: number | null
+  awayScore?: number | null
 }
 
 export const gameOpponent = (g: ScheduledGame, team: string) =>

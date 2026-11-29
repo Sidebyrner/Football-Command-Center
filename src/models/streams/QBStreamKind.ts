@@ -4,6 +4,7 @@
  * kind itself, and the shared `StreamImport` reader the QB, D/ST and K
  * streams use.
  */
+import { labels } from '../../config/sourceLabels'
 import { DEFAULT_MINIMUM_GAMES, dvpCell } from '@core/DefenseVsPosition'
 import { nflverseTeam } from '@core/NFLTeams'
 import { weekLines } from '@core/Schedule'
@@ -391,7 +392,7 @@ export const QBStreamKind: StreamKind<QBStreamTypes> = {
     if (!Object.values(teams).some((t) => t.dvpSource === 'sleeperDvP')) {
       notes.push(`QB matchup needs ${DEFAULT_MINIMUM_GAMES} games per defense before it is used, so it is neutral for now unless edited or imported.`)
     }
-    notes.push("Completion, sack and INT rates each defense allows are summed from Sleeper's lines of the quarterbacks it has faced. Spread and total are recorded closing lines, not live odds.")
+    notes.push(`Completion, sack and INT rates each defense allows are summed from ${labels.linesOwner} lines of the quarterbacks it has faced. Spread and total are recorded closing lines, not live odds.`)
     notes.push('Rest of season scores his remaining schedule against each defense\'s generosity to QBs; the horizon decides how much it counts. Roles and starter confidence are inferred from usage — all heuristic until backtested.')
     return notes
   },

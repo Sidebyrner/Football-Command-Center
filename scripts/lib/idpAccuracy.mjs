@@ -54,26 +54,40 @@ const num = (v) => {
   return Number.isFinite(n) ? n : 0
 }
 
-/** Actual IDP fantasy points for one nflverse stats_player_week row under IDPScoring. */
-export function actualPoints(row, s) {
-  return num(row.def_tackles_solo) * num(s.solo)
-    + num(row.def_tackle_assists) * num(s.ast)
-    + num(row.def_sacks) * num(s.sack)
-    + num(row.def_tackles_for_loss) * num(s.tfl)
-    + num(row.def_pass_defended) * num(s.pd)
-    + num(row.def_interceptions) * num(s.int)
-    + num(row.def_fumbles_forced) * num(s.ff)
-    + num(row.fumble_recovery_opp) * num(s.fr)
-    + num(row.def_tds) * num(s.td)
-    + num(row.def_qb_hits) * num(s.qbHit)
+/** IDPScoring field → the Sleeper stat key the app scores it from. */
+const IDP_KEYS = {
+  solo: 'idp_tkl_solo', ast: 'idp_tkl_ast', sack: 'idp_sack', tfl: 'idp_tkl_loss', pd: 'idp_pass_def',
+  int: 'idp_int', ff: 'idp_ff', fr: 'idp_fum_rec', td: 'idp_def_td', qbHit: 'idp_qb_hit',
 }
 
-/** Index regular-season rows by `season|week|gsisId`. */
-export function indexStats(rows) {
+/**
+ * Actual IDP fantasy points for one week stat line (the published `weekstats`
+ * files, Sleeper's keys) under the snapshot's IDPScoring — the same lines and
+ * keys the app scores, so special-teams tackles don't count here either.
+ */
+export function actualPoints(stats, s) {
+  let total = 0
+  for (const [field, key] of Object.entries(IDP_KEYS)) total += num(stats?.[key]) * num(s?.[field])
+  return total
+}
+
+const normName = (n) => String(n ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  .replace(/[.'’-]/g, '').replace(/\b(jr|sr|ii|iii|iv|v)\b/g, '').replace(/\s+/g, ' ').trim()
+
+/**
+ * Index one week's lines (a weekstats file's `lines`) by `season|week|sleeperID`,
+ * and lines the crosswalk couldn't key (rookies, `gsis:`/`pfr:`) by name and team.
+ */
+export function indexStats(filesBySeasonWeek) {
   const out = new Map()
-  for (const r of rows) {
-    if (r.season_type && r.season_type !== 'REG') continue
-    out.set(`${r.season}|${r.week}|${r.player_id}`, r)
+  for (const [seasonWeek, lines] of filesBySeasonWeek) {
+    for (const l of lines) {
+      const id = String(l.player_id)
+      if (/^(gsis|pfr):/.test(id)) {
+        const name = normName(`${l.player?.first_name ?? ''} ${l.player?.last_name ?? ''}`)
+        out.set(`${seasonWeek}|name:${name}|${l.team}`, l)
+      } else out.set(`${seasonWeek}|${id}`, l)
+    }
   }
   return out
 }
@@ -86,12 +100,12 @@ const median = (xs) => {
 }
 
 /**
- * Grades one snapshot. `gsisBySleeper` maps Sleeper player id → nflverse gsis id.
+ * Grades one snapshot against the week's stat lines (see indexStats).
  * Rows with no stat line are counted as `noStatLine` and left out of the error
  * figures: nflverse omits a defender who recorded nothing, and that can't be
  * told apart from one who didn't dress.
  */
-export function scoreSnapshot(entry, statsIndex, gsisBySleeper, { top = 10 } = {}) {
+export function scoreSnapshot(entry, statsIndex, { top = 10 } = {}) {
   const { snapshot } = entry
   const rows = [...(snapshot.report?.ranked ?? [])]
   if (snapshot.report?.incumbent) rows.push(snapshot.report.incumbent)
@@ -99,11 +113,11 @@ export function scoreSnapshot(entry, statsIndex, gsisBySleeper, { top = 10 } = {
   let noStatLine = 0
   let unmatched = 0
   for (const p of rows) {
-    const gsis = p.playerID ? gsisBySleeper.get(String(p.playerID)) : undefined
-    if (!gsis) { unmatched++; continue }
-    const row = statsIndex.get(`${entry.season}|${entry.week}|${gsis}`)
-    if (!row) { noStatLine++; continue }
-    const actual = actualPoints(row, snapshot.scoring ?? {})
+    if (!p.playerID) { unmatched++; continue }
+    const sw = `${entry.season}|${entry.week}`
+    const line = statsIndex.get(`${sw}|${p.playerID}`) ?? statsIndex.get(`${sw}|name:${normName(p.name)}|${p.team}`)
+    if (!line) { noStatLine++; continue }
+    const actual = actualPoints(line.stats, snapshot.scoring ?? {})
     graded.push({ id: p.id, name: p.name, rank: rows.indexOf(p) + 1, expPts: num(p.expPts), floor: num(p.floorP25), ceiling: num(p.ceilingP75), actual })
   }
   const n = graded.length
@@ -146,7 +160,7 @@ export function formatReport(results) {
   const lines = [
     '# IDP stream accuracy',
     '',
-    'Each week\'s frozen IDP stream (pinned before kickoff where there is one) graded against nflverse weekly stats, in the league\'s own IDP scoring. "In band" is the share of defenders whose actual score landed between the P25 floor and the P75 ceiling: a calibrated band catches about half.',
+    'Each week\'s frozen IDP stream (pinned before kickoff where there is one) graded against the published nflverse week stat lines the app itself scores (defensive plays only), in the league\'s own IDP scoring. "In band" is the share of defenders whose actual score landed between the P25 floor and the P75 ceiling: a calibrated band catches about half.',
     '',
     '| League | Season | Week | Snapshot | Graded | No stat line | Mean abs. error | In band | Top pick (proj → actual) | Top pick beat top-10 median |',
     '|---|---|---|---|---|---|---|---|---|---|',

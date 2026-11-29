@@ -185,7 +185,10 @@ export class LeagueContextLoader {
     const missing: number[] = []
     ;(statReads as (Fetched<SleeperWeekStat[]> | undefined)[]).forEach((read, i) => {
       const week = weeks[i]!
-      if (!read) { missing.push(week); return }
+      // The nflverse file for the week in progress appears with its first
+      // finished game; until then there is simply nothing to read, as Sleeper's
+      // route would have returned an empty list. Only past weeks count as missing.
+      if (!read) { if (!(this.sources.weekStats === 'nflverse' && week >= currentWeek)) missing.push(week); return }
       statProvenances.push(read.provenance)
       const byID = new Map<string, SleeperWeekStat>()
       for (const line of read.value) if (!byID.has(line.playerID)) byID.set(line.playerID, line)

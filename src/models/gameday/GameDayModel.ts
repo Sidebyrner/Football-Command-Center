@@ -5,6 +5,9 @@
  * read it; the shared live poller ticks it during games.
  */
 import { NFLVERSE_ALIASES } from '@core/NFLTeams'
+import { KickoffCalendar } from '@core/GameClock'
+import { gamesInWeek } from '@core/Schedule'
+import { DataLayerError } from '@data/errors'
 import type { GameStatus, SleeperGameScore } from '@data/gameScore'
 import type { SleeperService } from '@data/SleeperService'
 import type { LeagueContext } from '@models/league/LeagueContext'
@@ -25,6 +28,11 @@ export class GameDayModel extends Observable {
 
   /** Said wherever these numbers are shown. */
   static readonly source = 'Sleeper scores (undocumented)'
+  /** The schedule stand-in's label, in a build without live scores. */
+  static readonly scheduleSource = 'nflverse schedule and final scores'
+  /** True when the games come from the schedule rather than live scores. */
+  fromSchedule = false
+  get sourceLabel(): string { return this.fromSchedule ? GameDayModel.scheduleSource : GameDayModel.source }
 
   private lastRequest?: { leagueID: string; rosterID: number }
 
@@ -66,8 +74,17 @@ export class GameDayModel extends Observable {
       if (!deepEqual(this.games, fetched.value)) this.games = fetched.value
       this.unavailable = false
       this.lastUpdate = context.now()
-    } catch {
-      this.unavailable = this.games.length === 0
+    } catch (error) {
+      if (error instanceof DataLayerError && error.detail.kind === 'notInThisBuild') {
+        // A build without live scores: the week's schedule, with finals once played.
+        const games = scheduleGames(context)
+        if (!deepEqual(this.games, games)) this.games = games
+        this.fromSchedule = true
+        this.unavailable = false
+        this.lastUpdate = context.now()
+      } else {
+        this.unavailable = this.games.length === 0
+      }
     }
     this.changed()
   }
@@ -75,6 +92,34 @@ export class GameDayModel extends Observable {
   get anyLive(): boolean {
     return this.games.some((g) => g.status === 'inProgress')
   }
+}
+
+/**
+ * This week's games from the schedule file, for a build without Sleeper's live
+ * scores: under way (no clock) from kickoff to the end of the live window;
+ * final after that once nflverse has the score; otherwise the kickoff time.
+ */
+export function scheduleGames(context: LeagueContext): SleeperGameScore[] {
+  const week = context.currentWeek
+  const now = context.now()
+  return gamesInWeek(context.schedule, week).flatMap((g): SleeperGameScore[] => {
+    if (!g.home || !g.away) return []
+    const startTime = context.kickoffs.kickoff(g.home, week)
+    const started = startTime !== undefined && now >= startTime
+    const windowOver = startTime !== undefined && now >= startTime + KickoffCalendar.LIVE_WINDOW_MS
+    // A score shows only once the game's window has passed on this clock (the
+    // demo runs on a frozen clock against a season whose finals are all known).
+    const final = typeof g.homeScore === 'number' && typeof g.awayScore === 'number' && (startTime === undefined || windowOver)
+    const live = !final && started && !windowOver
+    return [{
+      gameID: `${week}-${g.away}@${g.home}`, week,
+      status: final ? 'complete' : live ? 'inProgress' : 'pregame',
+      startTime, home: g.home, away: g.away,
+      homeScore: final ? g.homeScore! : undefined, awayScore: final ? g.awayScore! : undefined,
+      quarter: live ? 'In progress' : undefined,
+      isRedZone: false, spread: {}, winChance: {},
+    }]
+  })
 }
 
 /** One NFL game and the fantasy starters in it, from both sides of the matchup. */

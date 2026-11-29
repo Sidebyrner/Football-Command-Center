@@ -112,9 +112,9 @@ export class AppServices {
       crosswalk: async () => { try { return (await staticData.playerCrosswalk()).value } catch { return undefined } },
       bundledCrosswalk: () => staticData.bundledPlayerCrosswalk(),
     }))
-    this.settingsModel = new SettingsModel(sleeper, settingsStore, secrets, { espnSecrets, leagueSource, makeESPNSource: makeESPN })
+    this.settingsModel = new SettingsModel(sleeper, settingsStore, secrets, { espnSecrets, leagueSource, makeESPNSource: makeESPN, sources })
     // A build without ESPN always loads Sleeper, whatever an older session saved.
-    const provider = () => (dataSources.espn ? settingsStore.load().provider : 'sleeper')
+    const provider = () => (sources.espn ? settingsStore.load().provider : 'sleeper')
     const loader = new LeagueContextLoader(sleeper, staticData, now, 60_000, leagueSource, provider, sources)
     this.loader = loader
     // The relay is optional and fails soft; an address that can't work isn't used.
