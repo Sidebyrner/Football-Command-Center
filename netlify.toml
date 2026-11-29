@@ -12,3 +12,14 @@
   from = "/*"
   to = "/index.html"
   status = 200
+
+# The sale-ready branch deploy previews the public build (docs/SALE_READY.md).
+# Its stats aren't on the data branch yet, so the build makes its own copy of
+# the data (including weekstats/) and the app reads it from the deploy itself.
+# Rebuild the branch deploy to refresh it. Production is unaffected.
+[context.sale-ready]
+  command = "node scripts/preprocess-nflverse.mjs && npm run build"
+
+[context.sale-ready.environment]
+  VITE_DATA_PROFILE = "public"
+  VITE_STATIC_DATA_URL = "/data/"
