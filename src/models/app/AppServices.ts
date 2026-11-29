@@ -36,7 +36,7 @@ import { StorageWorkspacePersistence, WorkspaceStore, type WorkspacePersistence 
 import type { SecretStore } from '@data/secretStore'
 import type { Cache } from '@data/cache'
 import { ESPNClient, ESPN_PROXY_PATH } from '@data/ESPNClient'
-import { dataSources } from '../../config/dataSources'
+import { dataSources, type DataSources } from '../../config/dataSources'
 import { ESPNLeagueService } from '@data/ESPNLeagueService'
 import type { ESPNCredentials } from '@data/espnCredentials'
 import { SwitchableLeagueSource } from '@data/LeagueDataSource'
@@ -57,6 +57,8 @@ export interface AppServicesInit {
   /** Overrides how an ESPN service is built, for tests. */
   makeESPNSource?: (credentials: ESPNCredentials) => ESPNLeagueService
   now?: () => number
+  /** Which stats and insight routes the league loader uses; defaults to this build's (config/dataSources). */
+  sources?: DataSources
 }
 
 export class AppServices {
@@ -90,7 +92,7 @@ export class AppServices {
   readonly playerCards = new PlayerCardCache()
   private hasLoaded = false
 
-  constructor({ sleeper, staticData, settingsStore, workspacePersistence, secrets, espnSecrets, cache, espnProxyURL = ESPN_PROXY_PATH, makeESPNSource, now = Date.now }: AppServicesInit) {
+  constructor({ sleeper, staticData, settingsStore, workspacePersistence, secrets, espnSecrets, cache, espnProxyURL = ESPN_PROXY_PATH, makeESPNSource, now = Date.now, sources = dataSources }: AppServicesInit) {
     this.sleeper = sleeper
     this.settingsStore = settingsStore
     const leagueSource = new SwitchableLeagueSource(sleeper)
@@ -113,7 +115,7 @@ export class AppServices {
     this.settingsModel = new SettingsModel(sleeper, settingsStore, secrets, { espnSecrets, leagueSource, makeESPNSource: makeESPN })
     // A build without ESPN always loads Sleeper, whatever an older session saved.
     const provider = () => (dataSources.espn ? settingsStore.load().provider : 'sleeper')
-    const loader = new LeagueContextLoader(sleeper, staticData, now, 60_000, leagueSource, provider)
+    const loader = new LeagueContextLoader(sleeper, staticData, now, 60_000, leagueSource, provider, sources)
     this.loader = loader
     // The relay is optional and fails soft; an address that can't work isn't used.
     const saved = settingsStore.load().relayBaseURL

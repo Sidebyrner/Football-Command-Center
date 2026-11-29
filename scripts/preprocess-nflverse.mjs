@@ -507,6 +507,8 @@ async function main() {
   // plays need every player's attempts, and target shares need every target.
   let currentSeason = null
   let currentStatRows = null
+  // Every loaded season's REG rows (ALL positions), for the weekly stat lines.
+  const statRowsBySeason = new Map()
 
   for (const season of SEASONS) {
     let rows
@@ -518,6 +520,7 @@ async function main() {
     }
 
     const regAll = rows.filter((r) => r.season_type === 'REG')
+    if (regAll.length) statRowsBySeason.set(season, regAll)
     if (currentSeason == null && regAll.length) {
       currentSeason = season
       currentStatRows = regAll
@@ -743,6 +746,12 @@ async function main() {
     })
   }
 
+  // ── 5. Weekly stat lines, every loaded season ───────────────────────────────
+  for (const [season, statRows] of [...statRowsBySeason.entries()].sort((a, b) => b[0] - a[0])) {
+    console.log(`\n[5/5] week stat lines — ${season}`)
+    await writeWeekStatFiles({ season, generated, statRows, idRows })
+  }
+
   console.log('\nDone.')
 }
 
@@ -800,9 +809,22 @@ async function writeInSeasonFiles({ season, generated, statRows, idRows, schedul
     `(pfr pass rows for ${cm.pfrPassTeamWeeks}, qbr for ${cm.qbrTeamWeeks})`)
   writeOut(`context-${season}.json`, stamp(context))
 
-  // Weekly stat lines in Sleeper's keys — what the app scores leagues with in
-  // place of Sleeper's undocumented stats route. scripts/validate-weekstats.mjs
-  // measures them against Sleeper's own lines.
+
+  if (diag.unknownTeams.size) {
+    console.warn(`  ⚠ team codes that did not normalize to the schedule's 32: ${[...diag.unknownTeams].sort().join(', ')}`)
+  } else {
+    console.log('  ✓ every team code normalized to nflverse spelling')
+  }
+}
+
+
+// Weekly stat lines in Sleeper's keys for one season — what the app scores
+// leagues with in place of Sleeper's undocumented stats route (and what the
+// demo league, set in a past season, reads). scripts/validate-weekstats.mjs
+// measures them against Sleeper's own lines.
+async function writeWeekStatFiles({ season, generated, statRows, idRows }) {
+  const { pfrToGsis, gsisInfo } = crosswalkMaps(idRows)
+  const snapRows = await fetchCsv(SNAPS_URL(season), `snaps-weekstats-${season}`)
   const teamRows = await fetchCsv(TEAM_STATS_URL(season), `team-${season}`)
   const gameRows = await fetchCsv(GAMES_URL, `games-weekstats-${season}`)
   const pbp = await aggregatePbp(PBP_URL(season), `pbp-${season}`)
@@ -819,12 +841,6 @@ async function writeInSeasonFiles({ season, generated, statRows, idRows, schedul
     })
   }
   writeOut(`weekstats/${season}-index.json`, { _meta: { generated, season }, weeks })
-
-  if (diag.unknownTeams.size) {
-    console.warn(`  ⚠ team codes that did not normalize to the schedule's 32: ${[...diag.unknownTeams].sort().join(', ')}`)
-  } else {
-    console.log('  ✓ every team code normalized to nflverse spelling')
-  }
 }
 
 main().catch((err) => {

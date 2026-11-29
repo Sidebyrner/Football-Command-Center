@@ -24,6 +24,21 @@ for (const match of source.matchAll(entry)) {
 const count = Object.keys(routes).length
 if (count === 0) throw new Error('no routes found in DemoLeagueData.swift — has its format changed?')
 
+// The demo league starts two IDP_FLEX slots but the recording pays nothing for
+// IDP stats, so every defender scored 0. Give it a common IDP set (web first;
+// owed to DemoLeagueData.swift, see PARITY.md). Only keys the league lacks are added.
+const IDP_SCORING = {
+  idp_tkl_solo: 1, idp_tkl_ast: 0.5, idp_sack: 4, idp_tkl_loss: 1, idp_qb_hit: 0.5, idp_int: 3,
+  idp_pass_def: 1, idp_ff: 3, idp_fum_rec: 2, idp_def_td: 6, idp_safe: 2, idp_blk_kick: 2,
+}
+for (const path of Object.keys(routes)) {
+  if (!/^\/v1\/league\/[^/]+$/.test(path)) continue
+  const league = JSON.parse(routes[path])
+  if (!(league.roster_positions ?? []).some((slot) => /^(IDP_FLEX|DL|LB|DB|DE|DT|CB|S)$/.test(slot))) continue
+  league.scoring_settings = { ...IDP_SCORING, ...(league.scoring_settings ?? {}) }
+  routes[path] = JSON.stringify(league)
+}
+
 mkdirSync(`${root}public/demo`, { recursive: true })
 writeFileSync(`${root}public/demo/routes.json`, JSON.stringify(routes))
 console.log(`public/demo/routes.json: ${count} routes`)

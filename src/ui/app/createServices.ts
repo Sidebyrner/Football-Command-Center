@@ -51,6 +51,7 @@ export async function createServices(): Promise<CreatedServices> {
       secrets: new InMemorySecretStore(),
       espnSecrets: new InMemorySecretStore(),
       now: demo.now,
+      sources: demo.sources,
     })
     return { services, demo: true }
   }

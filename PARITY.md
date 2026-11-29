@@ -84,6 +84,8 @@ The web app gained a public build (`VITE_DATA_PROFILE=public`, see `src/config/d
 | Restricted PFR/QBR columns withheld | `src/core/InSeasonFiles.ts` | `FCCore/InSeasonFiles.swift` |
 | Initials and team-code badges in place of Sleeper CDN images | `src/ui/components/Player.tsx` | `FCApp/Views/PlayerAvatar.swift` |
 | ESPN hidden and the league source pinned to Sleeper | `SettingsScreen.tsx`, `SettingsModel.ts`, `AppServices.ts` | `SettingsView.swift`, `SettingsModel.swift`, `AppServices.swift` |
+| Demo league pays for IDP stats (it starts two IDP_FLEX slots) | `scripts/export-demo-league.mjs` → `public/demo/routes.json` | `apple/Tools/make-demo-league.py`, `DemoLeagueData.swift` |
+| Demo league scores from shipped nflverse week lines (2025 weeks 1–6, week 7 before its frozen Sunday) | `src/data/demo.ts`, `public/demo/weekstats/` | the native demo services and bundle |
 
 Web-only, nothing to port: the landing page and waitlist, analytics, `/credits` and `/terms`.
 

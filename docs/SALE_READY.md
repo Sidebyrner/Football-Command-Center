@@ -52,6 +52,15 @@ Both scripts call Sleeper's stats route for comparison. They are development che
 - PFR and QBR inputs to grades. Grades skip a missing input rather than defaulting it.
 - ADP in the draft tools.
 
+## Seasons and the demo league
+
+`scripts/preprocess-nflverse.mjs` writes `weekstats/{season}-wk{n}.json` for every season it loads: the current one and the one before, by default. So 2025's 18 weeks are published next to this season's.
+
+Before this branch, the demo league showed 0.0 for every IDP. It started two IDP flex slots but paid nothing for IDP stats, and it had no weekly stat lines. Now:
+- **Scoring:** `scripts/export-demo-league.mjs` adds a common IDP scoring set to the demo league. The same change is owed to the native demo, listed in PARITY.md.
+- **Stats:** the demo always scores from nflverse lines, whichever profile the site is built with. `scripts/export-demo-weekstats.mjs` copies the slice it needs into `public/demo/weekstats/`: 2025 weeks 1–6 whole, plus only the week-7 games played before the demo's frozen Sunday. That's about 2 MB, roughly 200 KB compressed.
+- **Refreshing:** rerun both export scripts after changing the stat-line builder.
+
 ## Track record
 
 `node scripts/idp-accuracy.mjs <export.json>` grades saved IDP stream snapshots against actual stats. It reports mean error, how often the actual score landed inside the floor-to-ceiling band, and how often the top pick beat the top-10 median.

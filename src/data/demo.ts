@@ -9,7 +9,8 @@
 import { Cache, MemoryStore } from './cache'
 import { SleeperClient } from './SleeperClient'
 import { SleeperService } from './SleeperService'
-import { StaticDataStore, siteBundle } from './StaticDataStore'
+import { StaticDataStore, siteBundle, type BundledSource } from './StaticDataStore'
+import { dataSources, type DataSources } from '../config/dataSources'
 import { FetchTransport, makeResponse, type HTTPRequest, type HTTPResponse, type HTTPTransport } from './transport'
 
 /** Sunday 2025-10-19 2:30pm ET: the London and 1pm games are on, the late ones aren't. */
@@ -42,14 +43,36 @@ export async function loadDemoRoutes(base: string = import.meta.env?.BASE_URL ??
 }
 
 /** The demo's services: no network beyond the site itself. */
+/**
+ * The demo's week stat lines ship with the site under `demo/weekstats/` (made by
+ * scripts/export-demo-weekstats.mjs from the nflverse build); every other
+ * static file comes from the site's `data/` as before.
+ */
+export function demoBundle(transport: HTTPTransport, base: string = import.meta.env?.BASE_URL ?? '/'): BundledSource {
+  const site = siteBundle(transport, base)
+  return async (r) => {
+    if (!r.remotePath.startsWith('weekstats/')) return site(r)
+    try {
+      const response = await transport.send({ url: `${base}demo/${r.remotePath}` })
+      return response.status >= 200 && response.status < 300 ? JSON.parse(response.body) : undefined
+    } catch {
+      return undefined
+    }
+  }
+}
+
 export function makeDemoServices(routes: Readonly<Record<string, string>>, latencyMs = 250) {
   const transport = new DemoTransport(routes, latencyMs)
   const cache = new Cache(new MemoryStore())
+  // The recording has no Sleeper stats route; the demo always scores from the
+  // nflverse lines, whichever profile the site is built with.
+  const sources: DataSources = { ...dataSources, weekStats: 'nflverse' }
   return {
-    sleeper: new SleeperService(new SleeperClient({ transport, retries: 0 }), cache),
-    staticData: new StaticDataStore({ cache, transport, baseURL: null, bundled: siteBundle(new FetchTransport()) }),
+    sleeper: new SleeperService(new SleeperClient({ transport, retries: 0 }), cache, sources),
+    staticData: new StaticDataStore({ cache, transport, baseURL: null, bundled: demoBundle(new FetchTransport()) }),
     now: () => DEMO_NOW,
     settings: DEMO_SETTINGS,
+    sources,
   }
 }
 
