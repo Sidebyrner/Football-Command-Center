@@ -147,10 +147,10 @@ export class LeagueContextLoader {
 
   /** Each in-season read fails soft and names itself when missing. */
   /** One week's actual stat lines from whichever source this build uses. */
-  private weekStats(season: number, week: number, currentWeek: number, force: boolean, names: () => Map<string, string>): Promise<Fetched<SleeperWeekStat[]>> {
+  private weekStats(season: number, week: number, currentWeek: number, force: boolean, names: () => Map<string, string>, players: PlayerIndex): Promise<Fetched<SleeperWeekStat[]>> {
     if (this.sources.weekStats === 'sleeper') return this.sleeper.weekStats(season, week, week < currentWeek, force && week === currentWeek)
     return this.staticData.weekStatLines(season, week, force && week === currentWeek).then((read) => ({
-      value: resolveWeekStats(read.value, names()).lines,
+      value: resolveWeekStats(read.value, names(), players).lines,
       provenance: read.provenance,
     }))
   }
@@ -169,7 +169,7 @@ export class LeagueContextLoader {
       soft(this.staticData.depthCharts(season)),
       soft(this.staticData.usage(season)),
       soft(this.staticData.teamContext(season)),
-      ...weeks.map((week) => soft(this.weekStats(season, week, currentWeek, force, nameIndex))),
+      ...weeks.map((week) => soft(this.weekStats(season, week, currentWeek, force, nameIndex, players))),
     ])
 
     const unavailable: string[] = []

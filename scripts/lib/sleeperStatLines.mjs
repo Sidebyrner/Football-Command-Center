@@ -18,7 +18,7 @@
 // def_3_and_out / def_4_and_stop / def_forced_punts. scripts/validate-weekstats.mjs
 // lists how often a league's scoring touches them.
 
-import { pbpPlayerKeys, PBP_OWNED_KEYS } from './pbpSplits.mjs'
+import { pbpPlayerKeys, pbpBlockedKicks, PBP_OWNED_KEYS } from './pbpSplits.mjs'
 
 const num = (v) => {
   if (v === undefined || v === null || v === '' || v === 'NA') return 0
@@ -26,6 +26,13 @@ const num = (v) => {
   return Number.isFinite(n) ? n : 0
 }
 const round2 = (v) => Math.round(v * 100) / 100
+
+/** Roster position codes (dynastyprocess, snap counts) → the codes Sleeper's lines use. */
+const POSITION_CODES = { PK: 'K', PN: 'P', SAF: 'S', OT: 'OL', T: 'OL', G: 'OL', C: 'OL', OG: 'OL', ILB: 'LB', OLB: 'LB', MLB: 'LB' }
+export const sleeperPosition = (code) => {
+  const c = String(code ?? '').toUpperCase()
+  return POSITION_CODES[c] ?? (c || undefined)
+}
 
 /** nflverse team codes → Sleeper's. Only the Rams differ. */
 export const SLEEPER_TEAM = { LA: 'LAR' }
@@ -190,6 +197,9 @@ export function playerStats(row, snaps, position, pbp) {
     // Play-by-play splits defense from special teams; it replaces the weekly totals.
     for (const k of PBP_OWNED_KEYS) delete stats[k]
     Object.assign(stats, pbpPlayerKeys(pbp))
+    for (const [k, v] of Object.entries(pbpBlockedKicks(pbp))) stats[k] = k === 'fg_blkd' ? v : (stats[k] ?? 0) + v
+    const missFiftyPlus = (stats.fgmiss_50_59 ?? 0) + (stats.fgmiss_60p ?? 0)
+    if (missFiftyPlus) stats.fgmiss_50p = missFiftyPlus
   }
   if (row || pbp) Object.assign(stats, bonuses(stats, position))
   if (snaps) {
@@ -315,9 +325,10 @@ export function defenseStats(team, opp, pointsAllowed, pbpTeam, pbpOpp) {
   put('def_pr', num(team.punt_returns))
   put('def_pr_yd', num(team.punt_return_yards))
   if (pointsAllowed !== undefined) {
-    // Points the defense gave up: the opponent's score less touchdowns its own
-    // defense and special teams scored.
-    const returned = pbpOpp ? 6 * ((pbpOpp.def_td ?? 0) + (pbpOpp.st_td ?? 0)) : opp ? 6 * (num(opp.def_tds) + num(opp.special_teams_tds)) : 0
+    // Points the defense gave up: the opponent's score less what the opponent's
+    // own defense scored (return touchdowns and safeties). Special-teams return
+    // touchdowns still count against the defense, as Sleeper scores it.
+    const returned = pbpOpp ? 6 * (pbpOpp.def_td ?? 0) + 2 * (pbpOpp.def_safety ?? 0) : opp ? 6 * (num(opp.def_tds) + num(opp.special_teams_tds)) : 0
     pointsAllowed = Math.max(0, pointsAllowed - returned)
     s.pts_allow = pointsAllowed
     const pb = bucket(PTS_BUCKETS, pointsAllowed)
@@ -384,7 +395,7 @@ export function buildWeekStatLines({ statRows = [], teamRows = [], snapRows = []
     const info = gsisInfo[gsis]?.sleeperId ? gsisInfo[gsis] : { sleeperId: `gsis:${gsis}`, name: r.player_display_name || r.player_name, position: r.position }
     if (info.sleeperId.startsWith('gsis:')) meta.noSleeperId++
     seen.add(`${week}|${gsis}`)
-    const position = info.position || r.position
+    const position = sleeperPosition(info.position || r.position)
     const pbpWeek = pbp?.players.get(week)
     const stats = playerStats(r, snaps.get(week)?.get(gsis), position, pbpWeek ? (pbpWeek.get(gsis) ?? {}) : undefined)
     const game = games.get(`${week}|${r.team}`)
@@ -408,8 +419,8 @@ export function buildWeekStatLines({ statRows = [], teamRows = [], snapRows = []
       const game = games.get(`${week}|${s.team}`)
       push(week, line({
         playerID: info.sleeperId, season, week, team: sleeperTeam(s.team), opponent: game ? sleeperTeam(game.opp) : undefined,
-        stats: playerStats(undefined, s, info.position, pbp?.players.get(week)?.get(gsis)), date: game?.date,
-        player: { first_name: info.name?.split(' ')[0], last_name: info.name?.split(' ').slice(1).join(' '), position: info.position, team: sleeperTeam(s.team) },
+        stats: playerStats(undefined, s, sleeperPosition(info.position), pbp?.players.get(week)?.get(gsis)), date: game?.date,
+        player: { first_name: info.name?.split(' ')[0], last_name: info.name?.split(' ').slice(1).join(' '), position: sleeperPosition(info.position), team: sleeperTeam(s.team) },
       }))
       meta.snapOnly++
     }

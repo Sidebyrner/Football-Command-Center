@@ -61,7 +61,7 @@ export interface ResolvedWeekStats {
  * Resolves `gsis:`/`pfr:` ids against the player list, merges a rookie's
  * stats line with his snaps-only line, and decodes everything.
  */
-export function resolveWeekStats(raw: readonly RawLine[], names: Map<string, string>): ResolvedWeekStats {
+export function resolveWeekStats(raw: readonly RawLine[], names: Map<string, string>, index?: PlayerIndex): ResolvedWeekStats {
   const byID = new Map<string, RawLine>()
   let matched = 0
   let unmatched = 0
@@ -75,7 +75,10 @@ export function resolveWeekStats(raw: readonly RawLine[], names: Map<string, str
       matched++
       id = found
     }
-    const line: RawLine = { ...original, player_id: id, stats: { ...(original.stats ?? {}) } }
+    // Sleeper's own position label, as its lines carry it: the models group by it (DvP, streams).
+    const known = index?.players[id]
+    const player = known?.positionCode ? { ...(original.player ?? {}), position: known.positionCode } : original.player
+    const line: RawLine = { ...original, player_id: id, player, stats: { ...(original.stats ?? {}) } }
     const prev = byID.get(id)
     if (!prev) { byID.set(id, line); continue }
     for (const [k, v] of Object.entries(line.stats ?? {})) if (prev.stats![k] === undefined) prev.stats![k] = v

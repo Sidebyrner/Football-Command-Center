@@ -52,6 +52,13 @@ export function createPbpAggregator(header) {
     w.set(gsis, c)
     players.set(week, w)
   }
+  const atLeast = (week, gsis, key, v) => {
+    const w = players.get(week) ?? new Map()
+    const c = w.get(gsis) ?? {}
+    if (c[key] === undefined || v > c[key]) c[key] = v
+    w.set(gsis, c)
+    players.set(week, w)
+  }
   const bumpTeam = (week, team, key, by = 1) => {
     if (!team) return
     const w = teams.get(week) ?? new Map()
@@ -103,6 +110,9 @@ export function createPbpAggregator(header) {
       bumpTeam(week, team, st ? 'st_fr' : 'def_fr')
     }
 
+    // Safeties scored by the defense (not by the offense's own mistake on special teams).
+    if (get(f, 'safety') === '1' && !st && posteam && get(f, 'defteam')) bumpTeam(week, get(f, 'defteam'), 'def_safety')
+
     // Touchdowns not scored by the offense: returns on defense or special teams.
     const tdTeam = get(f, 'td_team')
     const scorer = ID(get(f, 'td_player_id'))
@@ -112,14 +122,45 @@ export function createPbpAggregator(header) {
         if (scorer) bump(week, scorer, st ? 'st_td' : 'def_td')
         bumpTeam(week, tdTeam, st ? 'st_td' : 'def_td')
       }
+      // A pick-six goes on the passer's line too.
+      const passer = ID(get(f, 'passer_player_id'))
+      if (!st && tdTeam !== posteam && passer && get(f, 'interception') === '1') bump(week, passer, 'pass_int_td')
     }
 
+    // Blocked kicks: Sleeper scores them as misses (fgmiss, xpmiss); the weekly file doesn't.
+    const kicker = ID(get(f, 'kicker_player_id'))
+    if (kicker && playType === 'field_goal' && get(f, 'field_goal_result') === 'blocked') {
+      const d = n(get(f, 'kick_distance'))
+      bump(week, kicker, 'fg_blkd')
+      bump(week, kicker, d < 20 ? 'fgmiss_0_19' : d < 30 ? 'fgmiss_20_29' : d < 40 ? 'fgmiss_30_39' : d < 50 ? 'fgmiss_40_49' : d < 60 ? 'fgmiss_50_59' : 'fgmiss_60p')
+    }
+    if (kicker && playType === 'extra_point' && get(f, 'extra_point_result') === 'blocked') bump(week, kicker, 'xp_blkd')
+
     if (get(f, 'two_point_attempt') === '1') return
+
+    // Red-zone looks: inside the opponent's 20 at the snap. Targets and pass
+    // attempts count incompletions; sacks and spikes don't.
+    const redZone = n(get(f, 'yardline_100')) > 0 && n(get(f, 'yardline_100')) < 20 && get(f, 'play_deleted') !== '1'
+    if (redZone && playType === 'pass' && get(f, 'sack') !== '1' && get(f, 'qb_spike') !== '1') {
+      const receiver = ID(get(f, 'receiver_player_id'))
+      const passer = ID(get(f, 'passer_player_id'))
+      if (receiver) bump(week, receiver, 'rec_rz_tgt')
+      if (passer && get(f, 'pass_attempt') === '1') bump(week, passer, 'pass_rz_att')
+    }
+    if (redZone && playType === 'run') {
+      const rusher = ID(get(f, 'rusher_player_id'))
+      if (rusher) bump(week, rusher, 'rush_rz_att')
+    }
+
     const yards = n(get(f, 'yards_gained'))
     const td = get(f, 'touchdown') === '1' && get(f, 'td_team') === posteam
     if (playType === 'pass' && get(f, 'complete_pass') === '1') {
       const receiver = ID(get(f, 'receiver_player_id'))
       const passer = ID(get(f, 'passer_player_id'))
+      // Sleeper's air yards count completions only; longest plays are per week.
+      const air = n(get(f, 'air_yards'))
+      if (receiver) { bump(week, receiver, 'rec_air_yd', air); atLeast(week, receiver, 'rec_lng', yards) }
+      if (passer) { bump(week, passer, 'pass_air_yd', air); atLeast(week, passer, 'pass_lng', yards) }
       if (receiver) {
         bump(week, receiver, recBucket(yards))
         if (td && yards >= 40) bump(week, receiver, 'rec_td_40p')
@@ -134,6 +175,7 @@ export function createPbpAggregator(header) {
     if (playType === 'run') {
       const rusher = ID(get(f, 'rusher_player_id'))
       if (rusher) {
+        atLeast(week, rusher, 'rush_lng', yards)
         if (yards >= 40) bump(week, rusher, 'rush_40p')
         if (td && yards >= 40) bump(week, rusher, 'rush_td_40p')
         if (td && yards >= 50) bump(week, rusher, 'rush_td_50p')
@@ -165,9 +207,27 @@ export function pbpPlayerKeys(c) {
   put('st_fum_rec', c.st_fr ?? 0)
   put('idp_def_td', c.def_td ?? 0)
   for (const k of ['rec_0_4', 'rec_5_9', 'rec_10_19', 'rec_20_29', 'rec_30_39', 'rec_40p', 'rec_td_40p', 'rec_td_50p',
-    'pass_cmp_40p', 'pass_td_40p', 'pass_td_50p', 'rush_40p', 'rush_td_40p', 'rush_td_50p']) put(k, c[k] ?? 0)
+    'pass_cmp_40p', 'pass_td_40p', 'pass_td_50p', 'rush_40p', 'rush_td_40p', 'rush_td_50p',
+    'rec_rz_tgt', 'pass_rz_att', 'rush_rz_att', 'pass_int_td', 'rec_air_yd', 'pass_air_yd', 'rec_lng', 'pass_lng', 'rush_lng']) put(k, c[k] ?? 0)
+  return out
+}
+
+/**
+ * Blocked kicks to add on top of the weekly file's misses. Kept apart from
+ * pbpPlayerKeys because they add to weekly totals rather than replacing them.
+ */
+export function pbpBlockedKicks(c) {
+  if (!c) return {}
+  const out = {}
+  const fg = c.fg_blkd ?? 0
+  if (fg) {
+    out.fg_blkd = fg
+    out.fgmiss = fg
+    for (const k of ['fgmiss_0_19', 'fgmiss_20_29', 'fgmiss_30_39', 'fgmiss_40_49', 'fgmiss_50_59', 'fgmiss_60p']) if (c[k]) out[k] = c[k]
+  }
+  if (c.xp_blkd) out.xpmiss = c.xp_blkd
   return out
 }
 
 /** Keys the play-by-play owns: cleared from the weekly line before pbpPlayerKeys fills them. */
-export const PBP_OWNED_KEYS = ['idp_tkl_solo', 'idp_tkl_ast', 'idp_tkl', 'idp_ff', 'idp_fum_rec', 'idp_def_td', 'fum', 'fum_lost']
+export const PBP_OWNED_KEYS = ['idp_tkl_solo', 'idp_tkl_ast', 'idp_tkl', 'idp_ff', 'idp_fum_rec', 'idp_def_td', 'fum', 'fum_lost', 'rec_air_yd', 'pass_air_yd']
