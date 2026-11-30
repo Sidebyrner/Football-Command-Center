@@ -9,7 +9,7 @@
  * ratios *measured* on the validation season, to see whether Sleeper's
  * bias is the same year to year.
  */
-import { DEFAULT_TUNING, type ProjectionTuning } from '@core/CommandCenterProjection'
+import { LEGACY_TUNING, type ProjectionTuning } from '@core/CommandCenterProjection'
 import type { Position } from '@core/Position'
 import { accuracy, collectPlayerWeeks, inPool, type AccuracyBlock } from './evaluate'
 import { closeCalls, simulateLineups, summariseLineups, type CloseCallResult, type LineupSummary } from './decisions'
@@ -131,14 +131,14 @@ export function validate(snap: Snapshot, frozen: Frozen, weeks: number[], commit
 function ablation(bt: Backtest, tuned: ProjectionTuning, weeks: number[]): Validation['ablation'] {
   const variants: [string, ProjectionTuning][] = [
     ['All tuned settings', tuned],
-    ['Without betting lines', { ...tuned, teamTotalWeight: DEFAULT_TUNING.teamTotalWeight, defenseVegasWeight: DEFAULT_TUNING.defenseVegasWeight }],
-    ['Without the smaller no-history prior', { ...tuned, replacementPriorScale: DEFAULT_TUNING.replacementPriorScale }],
-    ['Without last season as a prior', { ...tuned, inSeasonLastSeasonPrior: DEFAULT_TUNING.inSeasonLastSeasonPrior }],
-    ['Without the defense prior', { ...tuned, positionMeanPrior: DEFAULT_TUNING.positionMeanPrior }],
-    ['Without the injury report', { ...tuned, availability: DEFAULT_TUNING.availability }],
-    ['Without the expected-points blend', { ...tuned, xfpBlend: DEFAULT_TUNING.xfpBlend }],
-    ['Without the longer regression', { ...tuned, regressionGames: DEFAULT_TUNING.regressionGames, qbRegressionGames: DEFAULT_TUNING.qbRegressionGames }],
-    ['Shipping settings', DEFAULT_TUNING],
+    ['Without betting lines', { ...tuned, teamTotalWeight: LEGACY_TUNING.teamTotalWeight, defenseVegasWeight: LEGACY_TUNING.defenseVegasWeight }],
+    ['Without the smaller no-history prior', { ...tuned, replacementPriorScale: LEGACY_TUNING.replacementPriorScale }],
+    ['Without last season as a prior', { ...tuned, inSeasonLastSeasonPrior: LEGACY_TUNING.inSeasonLastSeasonPrior }],
+    ['Without the defense prior', { ...tuned, positionMeanPrior: LEGACY_TUNING.positionMeanPrior }],
+    ['Without the injury report', { ...tuned, availability: LEGACY_TUNING.availability }],
+    ['Without the expected-points blend', { ...tuned, xfpBlend: LEGACY_TUNING.xfpBlend }],
+    ['Without the longer regression', { ...tuned, regressionGames: LEGACY_TUNING.regressionGames, qbRegressionGames: LEGACY_TUNING.qbRegressionGames }],
+    ['Shipping settings', LEGACY_TUNING],
   ]
   const skill = decisionPool(bt, weeks)
   const defense = decisionPool(bt, weeks, ['DEF'])

@@ -123,6 +123,7 @@ export class CommandCenterProjector {
       opponentAllowedPerGame: cell?.perGame,
       leagueAverageAllowed: cell?.perGame !== undefined ? average : undefined,
       remainingOpponents: remaining,
+      usageLoaded: context.inSeason.usage !== undefined,
     }
   }
 

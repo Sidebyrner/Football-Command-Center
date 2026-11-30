@@ -106,4 +106,4 @@ export function scheduleFootnote(schedule: Schedule): string {
   return parts.join('. ') + '.'
 }
 
-export const GAME_LOG_FOOTNOTE = "Points in your scoring from Sleeper's lines; projections Rotowire via Sleeper; xFP ffopportunity."
+export const GAME_LOG_FOOTNOTE = "Points in your scoring from Sleeper's lines; projections Rotowire via Sleeper, corrected; xFP ffopportunity."

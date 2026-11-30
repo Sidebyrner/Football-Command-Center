@@ -20,6 +20,7 @@ import type { SleeperService } from '@data/SleeperService'
 import type { Availability, LeagueContext } from '../league/LeagueContext'
 import { Observable } from '../Observable'
 import { CommandCenterProjector } from './CommandCenterProjector'
+import { scoreProjection } from '../league/InSeasonData'
 import { DefenseLookup } from './DefenseLookup'
 import { GradeContext } from './GradeContext'
 
@@ -204,7 +205,7 @@ export class PlayerCardModel extends Observable {
         targets: line ? targets(line) : undefined,
         rushAttempts: line?.stats.rush_att,
         expectedPoints: usageByWeek.get(week)?.expectedPoints,
-        projected: projection ? scoreLine(projection, scoring).points : undefined,
+        projected: projection ? scoreProjection(projection, scoring) : undefined,
       }
     })
   }
@@ -260,7 +261,7 @@ export class PlayerCardModel extends Observable {
       out.push({
         week,
         actual,
-        rotowire: projection ? scoreLine(projection, scoring).points : undefined,
+        rotowire: projection ? scoreProjection(projection, scoring) : undefined,
         commandCenter: projectCommandCenter(inputs).weekly,
       })
     }

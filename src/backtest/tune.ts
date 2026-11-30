@@ -5,7 +5,7 @@
  * pregame-active (Sleeper > 0), rostered in the league or projected 3+, with
  * a week he didn't play scored as zero.
  */
-import { DEFAULT_TUNING, type ProjectionTuning } from '@core/CommandCenterProjection'
+import { LEGACY_TUNING, type ProjectionTuning } from '@core/CommandCenterProjection'
 import type { Position } from '@core/Position'
 import { playerPosition } from '@data/playerIndex'
 import { pregameActive, SKILL_POSITIONS } from './evaluate'
@@ -150,8 +150,8 @@ export function tune(backtests: readonly Backtest[], trainWeeks: number[], maxPa
 
   const skillPools = backtests.map((bt) => decisionPool(bt, trainWeeks))
   const skill = scorer(skillPools)
-  const shipping = skill(DEFAULT_TUNING)
-  const skillResult = search(DEFAULT_TUNING, SKILL_KNOBS, skill)
+  const shipping = skill(LEGACY_TUNING)
+  const skillResult = search(LEGACY_TUNING, SKILL_KNOBS, skill)
 
   const defensePools = backtests.map((bt) => decisionPool(bt, trainWeeks, ['DEF']))
   const defense = scorer(defensePools)
@@ -160,7 +160,7 @@ export function tune(backtests: readonly Backtest[], trainWeeks: number[], maxPa
   return {
     best,
     train: { shipping, tuned: skill(best), sleeper: sleeperOn(skillPools) },
-    trainDefense: { shipping: defense(DEFAULT_TUNING), tuned: defenseResult.bestScore, sleeper: sleeperOn(defensePools) },
+    trainDefense: { shipping: defense(LEGACY_TUNING), tuned: defenseResult.bestScore, sleeper: sleeperOn(defensePools) },
     tried,
     passes,
   }

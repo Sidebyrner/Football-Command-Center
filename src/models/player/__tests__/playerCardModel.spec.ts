@@ -104,7 +104,8 @@ describe('PlayerCardModel', () => {
     const week2 = model.calibration[0]!
     // 155 yards, 3 touchdowns, 5 first downs under the fixture's rules.
     expect(Math.abs(week2.actual - 38.5)).toBeLessThanOrEqual(0.01)
-    expect(Math.abs(week2.rotowire! - (8 + 3.6 + 4))).toBeLessThanOrEqual(0.01)
+    // Rotowire's 80 yards, 0.6 TD, 4 first downs, each corrected (SleeperStatCorrection) before scoring.
+    expect(Math.abs(week2.rotowire! - (80 * 1.0277 * 0.1 + 0.6 * 0.9722 * 6 + 4 * 0.4272))).toBeLessThanOrEqual(0.01)
     expect(week2.commandCenter).toBeDefined()
     const summary = model.calibrationSummary!
     expect(summary.weeks).toBe(2)

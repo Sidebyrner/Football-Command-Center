@@ -455,7 +455,7 @@ struct GameLogPanel: View {
                     table(wide: true)
                     table(wide: false)
                 }
-                PanelFootnote(text: "Points in your scoring from Sleeper's lines; projections Rotowire via Sleeper; xFP ffopportunity.")
+                PanelFootnote(text: "Points in your scoring from Sleeper's lines; projections Rotowire via Sleeper, corrected; xFP ffopportunity.")
             }
         }
     }

@@ -2,7 +2,7 @@
  * The whole backtest, end to end, from the snapshot to one results object.
  * Deterministic: the same snapshot gives byte-identical results.
  */
-import { DEFAULT_TUNING, projectCommandCenter, type ProjectionTuning } from '@core/CommandCenterProjection'
+import { LEGACY_TUNING, projectCommandCenter, type ProjectionTuning } from '@core/CommandCenterProjection'
 import { playerPosition } from '@data/playerIndex'
 import { accuracy, collectPlayerWeeks, inPool, weekByWeek, type AccuracyBlock, type WeekRow } from './evaluate'
 import { closeCalls, simulateLineups, summariseLineups, waiverPicks, type CloseCallResult, type LineupSummary, type WaiverResult } from './decisions'
@@ -133,7 +133,7 @@ export function runBacktest(snap: Snapshot, commit: string): Results {
     for (const r of decisionPool(bts.league, [week])) {
       const inputs = bts.league.inputs(r.id, week)
       if (!inputs || inputs.thisSeasonGames > 0 || inputs.lastSeasonPointsPerGame !== undefined) continue
-      const shipping = projectCommandCenter(inputs, 'xfp', DEFAULT_TUNING).weekly
+      const shipping = projectCommandCenter(inputs, 'xfp', LEGACY_TUNING).weekly
       const tuned = projectCommandCenter(inputs, 'xfp', tuning.best).weekly
       if (shipping === undefined || tuned === undefined || shipping - r.sleeper < 8) continue
       noHistory.push({ week, name: nameOf(snap, r.id), position: r.position, shipping, tuned, sleeper: r.sleeper, actual: r.actual })
@@ -156,7 +156,7 @@ export function runBacktest(snap: Snapshot, commit: string): Results {
       excludedWeeks: 'Week 1 (no in-season history for the naive baselines) and week 12 (only partly played when snapshotted).',
       commit, sourceLabels: { ...SOURCE_LABEL, setLineup: 'Lineup the manager set', hindsight: 'Perfect hindsight' },
     },
-    tuning: { shipping: DEFAULT_TUNING, tuned: tuning.best, tried: tuning.tried, grid: { ...TUNING_GRID, ...DEFENSE_GRID }, result: { train: tuning.train, trainDefense: tuning.trainDefense, passes: tuning.passes } },
+    tuning: { shipping: LEGACY_TUNING, tuned: tuning.best, tried: tuning.tried, grid: { ...TUNING_GRID, ...DEFENSE_GRID }, result: { train: tuning.train, trainDefense: tuning.trainDefense, passes: tuning.passes } },
     hybrid: bts.league.hybridChoice,
     test: {
       ranking: { ppr: ranking(bts.ppr), league: ranking(bts.league) },
@@ -186,15 +186,15 @@ export function runBacktest(snap: Snapshot, commit: string): Results {
 function ablation(bt: Backtest, tuned: ProjectionTuning): Results['test']['ablation'] {
   const variants: [string, ProjectionTuning][] = [
     ['All tuned settings', tuned],
-    ['Without betting lines', { ...tuned, teamTotalWeight: DEFAULT_TUNING.teamTotalWeight, defenseVegasWeight: DEFAULT_TUNING.defenseVegasWeight }],
-    ['Without the smaller no-history prior', { ...tuned, replacementPriorScale: DEFAULT_TUNING.replacementPriorScale }],
-    ['Without last season as a prior', { ...tuned, inSeasonLastSeasonPrior: DEFAULT_TUNING.inSeasonLastSeasonPrior }],
-    ['Without the defense prior', { ...tuned, positionMeanPrior: DEFAULT_TUNING.positionMeanPrior }],
-    ['Without the injury report', { ...tuned, availability: DEFAULT_TUNING.availability }],
-    ['Without the expected-points blend', { ...tuned, xfpBlend: DEFAULT_TUNING.xfpBlend }],
+    ['Without betting lines', { ...tuned, teamTotalWeight: LEGACY_TUNING.teamTotalWeight, defenseVegasWeight: LEGACY_TUNING.defenseVegasWeight }],
+    ['Without the smaller no-history prior', { ...tuned, replacementPriorScale: LEGACY_TUNING.replacementPriorScale }],
+    ['Without last season as a prior', { ...tuned, inSeasonLastSeasonPrior: LEGACY_TUNING.inSeasonLastSeasonPrior }],
+    ['Without the defense prior', { ...tuned, positionMeanPrior: LEGACY_TUNING.positionMeanPrior }],
+    ['Without the injury report', { ...tuned, availability: LEGACY_TUNING.availability }],
+    ['Without the expected-points blend', { ...tuned, xfpBlend: LEGACY_TUNING.xfpBlend }],
     ['Also dropping the usage factor', { ...tuned, usageFactor: false }],
     ['Also a separate QB regression (20 games)', { ...tuned, qbRegressionGames: 20 }],
-    ['Shipping settings', DEFAULT_TUNING],
+    ['Shipping settings', LEGACY_TUNING],
   ]
   const skill = decisionPool(bt, TEST_WEEKS)
   const defense = decisionPool(bt, TEST_WEEKS, ['DEF'])

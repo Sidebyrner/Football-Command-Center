@@ -80,7 +80,7 @@ export function SitStartScreen() {
               <CoverageNote text="Projections are unavailable right now, so this basis values nobody." />
             )}
             {model.basis === 'commandCenter' && (
-              <CoverageNote text="Command Center: this season regressed toward last season (4 games to even), times a usage trend from expected points, times the matchup from defense-vs-position. Its own number, never blended with Rotowire's." />
+              <CoverageNote text="Command Center: this season regressed toward last season or his expected points (8 games to even), times a usage trend from expected points, the matchup from defense-vs-position, the team total from the betting lines and the injury report. Its own number, never blended with Rotowire's." />
             )}
             <CoverageNote text={SitStartModel.modelBasisNote} />
           </AboutThisData>
@@ -277,7 +277,9 @@ function LineupSection({ model, context, decide, onDecide }: {
           </div>
         )}
         {model.lineup.some((s) => s.availability.kind === 'questionable') && (
-          <p className="lineup-note">Q players are started on their full value. Most Questionable players play — check inactives about 90 minutes before kickoff.</p>
+          <p className="lineup-note">{model.basis === 'commandCenter'
+            ? 'Command Center takes 10% off a player listed Questionable on the injury report. Most Questionable players play — check inactives about 90 minutes before kickoff.'
+            : 'Q players are started on their full value. Most Questionable players play — check inactives about 90 minutes before kickoff.'}</p>
         )}
         {model.lineup.some((s) => s.keptBecauseUnvalued) && (
           <p className="lineup-note">"Kept" slots have no value on this basis, so your current starter stays.</p>

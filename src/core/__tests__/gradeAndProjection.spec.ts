@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { percentileRank } from '@core/Percentile'
 import { applyScoringProfile, computePlayerGrade, computeWeightedGrade, gradeTier, isThin, topFactors, weeklyGradeWeights } from '@core/PlayerGrade'
-import { projectCommandCenter, isValued, type CommandCenterInputs } from '@core/CommandCenterProjection'
+import { LEGACY_TUNING, projectCommandCenter as projectWith, type PriorSource, isValued, type CommandCenterInputs } from '@core/CommandCenterProjection'
+
+// These pin the formula's mechanics with the settings they were written for;
+// the shipping settings have their own tests (shippingProjection.spec.ts).
+const projectCommandCenter = (i: CommandCenterInputs, p?: PriorSource) => projectWith(i, p, LEGACY_TUNING)
 import { baselineLines, MINIMUM_GAMES_FOR_LINE, seasonPaceBaselines } from '@core/Baselines'
 import { runSeasonScan } from '@core/SeasonProfile'
 import { parseSlots } from '@core/RosterSlots'

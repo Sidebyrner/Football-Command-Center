@@ -191,9 +191,9 @@ public struct InSeasonData: Sendable {
         }
     }
 
-    /// Projected points this week under the league's rules, `nil` when there is
-    /// no projection for the player.
+    /// Projected points this week under the league's rules, corrected
+    /// (`SleeperStatCorrection`); `nil` when there is no projection for the player.
     public func projectedPoints(sleeperID: String, scoring: [String: Double]) -> Double? {
-        projections[sleeperID].map { $0.score(scoring: scoring).points }
+        projections[sleeperID].map { $0.correctedPoints(scoring: scoring) }
     }
 }

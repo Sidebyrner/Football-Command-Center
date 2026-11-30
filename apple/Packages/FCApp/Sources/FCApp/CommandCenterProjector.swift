@@ -5,7 +5,8 @@ import FCData
 /// Assembles `CommandCenterInputs` for a rostered player from a league context
 /// and runs the projection. Every input's source is the context's own: Sleeper
 /// lines this season, the nflverse profile for last season, the usage file for
-/// expected points, and the defense lookup for matchups.
+/// expected points, the defense lookup for matchups, the schedule's betting
+/// lines for game environment, and the official injury report.
 public struct CommandCenterProjector: Sendable {
     public let context: LeagueContext
     public let defense: DefenseLookup
@@ -14,6 +15,7 @@ public struct CommandCenterProjector: Sendable {
     private let profilesBySleeper: [String: SeasonProfile]
     private let gsisBySleeper: [String: String]
     private let thisWeekLines: [String: TeamGameLine]
+    private let averageImplied: Double?
 
     /// `leagueScale` defaults to one built from the context, once per projector.
     public init(context: LeagueContext, defense: DefenseLookup, leagueScale: LeagueScale? = nil) {
@@ -26,6 +28,8 @@ public struct CommandCenterProjector: Sendable {
         }
         gsisBySleeper = context.gsisIDsBySleeper
         thisWeekLines = GameLines.week(context.schedule, week: context.currentWeek)
+        let implied = thisWeekLines.values.compactMap(\.impliedTotal)
+        averageImplied = implied.isEmpty ? nil : implied.reduce(0, +) / Double(implied.count)
     }
 
     /// The inputs, or `nil` when the player is unknown to the pool.
@@ -93,14 +97,22 @@ public struct CommandCenterProjector: Sendable {
             leagueScale: leagueScale.scale(position),
             opponentAllowedPerGame: cell?.perGame,
             leagueAverageAllowed: cell?.perGame != nil ? average : nil,
-            remainingOpponents: remaining
+            remainingOpponents: remaining,
+            designation: context.practiceReport(sleeperID: id)?.designation,
+            teamImpliedPoints: team.flatMap { thisWeekLines[$0]?.impliedTotal },
+            opponentImpliedPoints: opponent.flatMap { thisWeekLines[$0]?.impliedTotal },
+            averageImpliedPoints: averageImplied,
+            defenseMatchup: position == .def ? defense.defenseAgainst(offense: opponent) : nil,
+            positionAverage: position == .def ? defense.defenseByOffense.leagueAverage[.def] : nil,
+            usageLoaded: context.inSeason.usage != nil
         )
     }
 
     public func project(
         _ id: String,
-        priorSource: CommandCenterProjection.PriorSource = CommandCenterProjection.priorSource
+        priorSource: CommandCenterProjection.PriorSource = CommandCenterProjection.priorSource,
+        tuning: ProjectionTuning = .shipping
     ) -> CommandCenterProjection? {
-        inputs(for: id).map { CommandCenterProjection.project($0, priorSource: priorSource) }
+        inputs(for: id).map { CommandCenterProjection.project($0, priorSource: priorSource, tuning: tuning) }
     }
 }

@@ -13,6 +13,11 @@ public struct DefenseLookup: Sendable {
     /// schedule season.
     public let nflverseSeason: Int
     public let sleeperSeason: Int
+    /// Team defenses' points keyed by the *offense* they faced — "what do
+    /// defenses score against this opponent". The projection reads its DEF
+    /// league average as a team defense's prior; the matchup cell only with
+    /// `ProjectionTuning.defenseMatchup`.
+    public let defenseByOffense: DefenseVsPositionTable
 
     public enum Source: Hashable, Sendable {
         case nflverse(season: Int)
@@ -26,11 +31,22 @@ public struct DefenseLookup: Sendable {
         }
     }
 
-    public init(nflverse: DefenseVsPositionTable, sleeper: DefenseVsPositionTable, nflverseSeason: Int, sleeperSeason: Int) {
+    public init(
+        nflverse: DefenseVsPositionTable, sleeper: DefenseVsPositionTable, nflverseSeason: Int, sleeperSeason: Int,
+        defenseByOffense: DefenseVsPositionTable = .empty
+    ) {
         self.nflverse = nflverse
         self.sleeper = sleeper
         self.nflverseSeason = nflverseSeason
         self.sleeperSeason = sleeperSeason
+        self.defenseByOffense = defenseByOffense
+    }
+
+    /// Points team defenses have scored against `offense`, with the league average.
+    public func defenseAgainst(offense: String?) -> (allowed: Double, average: Double)? {
+        guard let allowed = defenseByOffense.cell(defense: offense, position: .def)?.perGame,
+              let average = defenseByOffense.leagueAverage[.def] else { return nil }
+        return (allowed, average)
     }
 
     public static let empty = DefenseLookup(nflverse: .empty, sleeper: .empty, nflverseSeason: 0, sleeperSeason: 0)
@@ -66,23 +82,27 @@ public struct DefenseLookup: Sendable {
         let nflverse = DefenseVsPosition.compute(file: context.weekly, profile: context.scoring.profile)
         let scoring = context.league.scoringSettings ?? [:]
         var facing: [DefenseFacing] = []
+        var defenseFacing: [DefenseFacing] = []
         for (week, lines) in context.inSeason.weekStats {
             for line in lines.values {
-                guard line.played, let position = line.position, position != .def,
+                guard line.played, let position = line.position,
                       let opponent = line.opponent, !opponent.isEmpty else { continue }
-                facing.append(DefenseFacing(
+                let row = DefenseFacing(
                     week: week, position: position, defense: opponent,
                     points: line.score(scoring: scoring).points
-                ))
+                )
+                if position == .def { defenseFacing.append(row) } else { facing.append(row) }
             }
         }
         let sleeper = DefenseVsPosition.compute(
             facing: facing,
             positions: Set(Position.allCases).subtracting([.def])
         )
+        let defenseByOffense = DefenseVsPosition.compute(facing: defenseFacing, positions: [.def])
         return DefenseLookup(
             nflverse: nflverse, sleeper: sleeper,
-            nflverseSeason: context.statsSeason, sleeperSeason: context.scheduleSeason
+            nflverseSeason: context.statsSeason, sleeperSeason: context.scheduleSeason,
+            defenseByOffense: defenseByOffense
         )
     }
 }

@@ -33,7 +33,7 @@ public enum WaiverSort: String, CaseIterable, Hashable, Sendable, Identifiable {
 
     public var source: String {
         switch self {
-        case .projectedOverLine, .projected: return "Rotowire via Sleeper, in your scoring"
+        case .projectedOverLine, .projected: return "Rotowire via Sleeper, corrected, in your scoring"
         case .expectedPoints: return "ffopportunity expected fantasy points, a usage measure"
         case .snapShare, .targetShare, .redZone: return "Sleeper weekly stat lines"
         case .sleeperPointsPerGame: return "Sleeper weekly stat lines, in your scoring"
@@ -448,7 +448,7 @@ struct RowBuilder {
         var projectedByPosition: [Position: [Double]] = [:]
         for projection in context.inSeason.projections.values {
             guard let position = projection.position else { continue }
-            projectedByPosition[position, default: []].append(projection.score(scoring: scoring).points)
+            projectedByPosition[position, default: []].append(projection.correctedPoints(scoring: scoring))
         }
         projectedLines = Baselines.lines(
             byPosition: projectedByPosition, template: context.template, teamCount: context.teams.count

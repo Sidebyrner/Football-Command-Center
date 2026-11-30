@@ -68,9 +68,9 @@ export const LINEUP_BASIS_HINT: Readonly<Record<LineupBasis, string>> = {
   floor: 'his bad week — protect a lead',
   ceiling: 'his big week — you need a blowup',
   environment: "his team's implied total — nothing about him",
-  projected: "Rotowire's stat line via Sleeper, in your scoring — covers DEF and IDP",
+  projected: "Rotowire's stat line via Sleeper, corrected for what players record, in your scoring — covers DEF and IDP",
   thisSeason: "Sleeper's own weekly lines this season, in your scoring — covers DEF and IDP",
-  commandCenter: 'our own: this season regressed toward last, his usage trend, and the matchup',
+  commandCenter: 'our own: this season regressed toward last season or his usage, his usage trend, the matchup, the betting lines and the injury report',
 }
 
 /** Whether this basis reads the weekly production file, and so cannot value DEF or IDP at all. */

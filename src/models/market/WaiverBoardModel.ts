@@ -18,7 +18,7 @@ import {
 import { activePlayers, hasInjuryDesignation, playerPosition, type IndexedPlayer } from '@data/playerIndex'
 import type { SleeperService } from '@data/SleeperService'
 import { isDegraded } from '../league/Freshness'
-import { hasProjections, statLines } from '../league/InSeasonData'
+import { hasProjections, scoreProjection, statLines } from '../league/InSeasonData'
 import {
   availabilityLabel, benchIDs, blocksStart, faabRemaining, startAvailability,
   type Availability, type LeagueContext, type WaiverSystem,
@@ -56,8 +56,8 @@ export const WAIVER_SORT_LABEL: Readonly<Record<WaiverSort, string>> = {
 }
 
 export const WAIVER_SORT_SOURCE: Readonly<Record<WaiverSort, string>> = {
-  projectedOverLine: 'Rotowire via Sleeper, in your scoring',
-  projected: 'Rotowire via Sleeper, in your scoring',
+  projectedOverLine: 'Rotowire via Sleeper, corrected, in your scoring',
+  projected: 'Rotowire via Sleeper, corrected, in your scoring',
   expectedPoints: 'ffopportunity expected fantasy points, a usage measure',
   snapShare: 'Sleeper weekly stat lines',
   targetShare: 'Sleeper weekly stat lines',
@@ -476,7 +476,7 @@ export class RowBuilder {
     for (const projection of context.inSeason.projections.values()) {
       const position = linePosition(projection)
       if (position === undefined) continue
-      ;(projectedByPosition[position] ??= []).push(scoreLine(projection, this.scoring).points)
+      ;(projectedByPosition[position] ??= []).push(scoreProjection(projection, this.scoring))
     }
     this.projectedLines = baselineLines(projectedByPosition, context.template, context.teams.length)
   }

@@ -24,7 +24,7 @@ public enum StartSignal: String, CaseIterable, Hashable, Sendable, Identifiable 
 
     public var source: String {
         switch self {
-        case .projected: return "Rotowire's line via Sleeper, in your scoring"
+        case .projected: return "Rotowire's line via Sleeper, corrected, in your scoring"
         case .commandCenter: return "our own: regressed production, usage trend and the matchup"
         case .thisSeason: return "Sleeper's lines this season, else last season's average"
         case .form: return "points per game over his last 4"

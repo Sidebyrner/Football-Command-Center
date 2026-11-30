@@ -1,17 +1,25 @@
 /**
  * The Command Center's own projection — a port of FCCore
  * `CommandCenterProjection`. A separate, named number that never blends with
- * Rotowire's. The formula, so it can be argued with:
+ * Rotowire's. The formula (`DEFAULT_TUNING`), so it can be argued with:
  *
- *     pace     = w × robust + (1 − w) × prior,  w = games / (games + 4)
+ *     pace     = w × robust + (1 − w) × prior,  w = games / (games + 8)
  *     robust   = mean(clamp(week, median ± max(|median|, 10)))   (3+ games; else the plain mean)
- *     prior    = last season's pts/gm, else
+ *     prior    = last season's pts/gm (before this season is the stats season), else
  *                xFP/gm × leagueScale(pos)   (priorSource 'xfp', 3+ weeks of xFP), else
- *                the replacement line
+ *                0.2 × the replacement line (kickers, or no usage file: the whole line), else
+ *                the position's league average (team defenses)
+ *     pace     = 0.75 × pace + 0.25 × xFP/gm × leagueScale(pos)   (when he has xFP)
  *     usage    = clamp(recent xFP / season xFP, 0.8 … 1.2)
  *     schedule = clamp(1 + 0.5 × (allowed − average) / average, 0.75 … 1.25)
- *     weekly   = pace × usage × schedule(this opponent)
+ *     game     = clamp(1 + (team implied − average) / average, 0.75 … 1.25)        (QB RB WR TE …)
+ *              = clamp(1 + (average − opponent implied) / average, 0.75 … 1.25)   (team defenses)
+ *     status   = 0 when Out, 0.9 when Questionable on the injury report, else 1
+ *     weekly   = pace × usage × schedule(this opponent) × game × status
  *     ROS/gm   = pace × usage × mean(schedule(each remaining opponent))
+ *
+ * The settings were tuned on 2026 weeks 2–7 and validated on 2025 weeks 2–17
+ * (`npm run backtest:validate`); `LEGACY_TUNING` is the formula before them.
  */
 import type { InjuryDesignation } from './InSeasonFiles'
 import type { Position } from './Position'
@@ -50,6 +58,12 @@ export interface CommandCenterInputs {
   averageImpliedPoints?: number
   /** The position's league-wide points per game this season, a last-resort prior. */
   positionAverage?: number
+  /**
+   * Whether the league has an expected-points (usage) file at all. Without
+   * one, no xFP is no evidence he's a backup, so the replacement line is
+   * used whole. `undefined` counts as loaded.
+   */
+  usageLoaded?: boolean
   /** The official injury report's game designation this week, when there is one. */
   designation?: InjuryDesignation
   opponentAllowedPerGame?: number
@@ -81,6 +95,7 @@ export const DEFAULT_PRIOR_SOURCE: PriorSource = 'xfp'
 export const XFP_PRIOR_MIN_WEEKS = 3
 
 
+/** `LEGACY_TUNING`'s regression; the shipping value is `DEFAULT_TUNING.regressionGames`. */
 export const REGRESSION_GAMES = 4
 export const USAGE_BOUNDS: [number, number] = [0.8, 1.2]
 export const SCHEDULE_BOUNDS: [number, number] = [0.75, 1.25]
@@ -88,13 +103,18 @@ export const SCHEDULE_WEIGHT = 0.5
 export const PROJECTION_SOURCE_LABEL = 'Command Center projection'
 
 /**
- * Knobs the season backtest tunes. `DEFAULT_TUNING` reproduces the shipping
- * formula exactly (and FCCore's); a different set is an experiment until it
- * is validated out of sample and ported to Swift.
+ * Knobs the season backtest tunes. `DEFAULT_TUNING` is the shipping formula,
+ * matching FCCore's; any other set is an experiment until it is validated out
+ * of sample and ported to Swift.
  */
 export interface ProjectionTuning {
   /** Multiplier on the replacement line when it is the prior (no last season, no xFP prior). */
   replacementPriorScale: number
+  /**
+   * The same for kickers and team defenses, which have no xFP prior to fall
+   * back on; `undefined` = `replacementPriorScale`.
+   */
+  specialistReplacementPriorScale?: number
   /** Weeks of xFP needed before his own expected points can be the prior. */
   xfpPriorMinWeeks: number
   /** Games of evidence at which this season and the prior weigh equally. */
@@ -119,7 +139,8 @@ export interface ProjectionTuning {
   usageFactor: boolean
 }
 
-export const DEFAULT_TUNING: ProjectionTuning = {
+/** The formula before the 2026 tuning — the backtest's "shipping" baseline, so its reports reproduce. */
+export const LEGACY_TUNING: ProjectionTuning = {
   replacementPriorScale: 1,
   xfpPriorMinWeeks: XFP_PRIOR_MIN_WEEKS,
   regressionGames: REGRESSION_GAMES,
@@ -129,6 +150,32 @@ export const DEFAULT_TUNING: ProjectionTuning = {
   positionMeanPrior: false,
   teamTotalWeight: 0,
   defenseVegasWeight: 0,
+  inSeasonLastSeasonPrior: false,
+  qbRegressionGames: undefined,
+  usageFactor: true,
+}
+
+/**
+ * Tuned on 2026 weeks 2–7, then frozen and checked on all of 2025 (weeks
+ * 2–17), which it never saw: better same-position ranking (0.38 → 0.44),
+ * team defenses (0.11 → 0.25) and lineups (+4.3 points a week) than
+ * `LEGACY_TUNING`, at about the same average miss. The tuned set's
+ * in-season last-season prior is left off: it lost a little in both seasons.
+ * Kickers keep the full replacement line: the smaller prior was tuned on QB,
+ * RB, WR and TE only, and on 2026's training weeks it left kickers 15 points
+ * a week low (average miss 14.8 → 18.7).
+ */
+export const DEFAULT_TUNING: ProjectionTuning = {
+  replacementPriorScale: 0.2,
+  specialistReplacementPriorScale: 1,
+  xfpPriorMinWeeks: XFP_PRIOR_MIN_WEEKS,
+  regressionGames: 8,
+  xfpBlend: 0.25,
+  availability: { Out: 0, Doubtful: 1, Questionable: 0.9 },
+  defenseMatchup: false,
+  positionMeanPrior: true,
+  teamTotalWeight: 1,
+  defenseVegasWeight: 1,
   inSeasonLastSeasonPrior: false,
   qbRegressionGames: undefined,
   usageFactor: true,
@@ -162,12 +209,17 @@ export function projectCommandCenter(
     && (inputs.expectedPointsWeeks ?? 0) >= tuning.xfpPriorMinWeeks
     && xfpSeason !== undefined && scale !== undefined && scale > 0
     ? { prior: xfpSeason * scale, xfp: xfpSeason, scale } : undefined
-  const replacementPrior = inputs.replacementLine !== undefined ? inputs.replacementLine * tuning.replacementPriorScale : undefined
+  const replacementScale = inputs.usageLoaded === false ? 1
+    : inputs.position === 'K' || inputs.position === 'DEF'
+      ? tuning.specialistReplacementPriorScale ?? tuning.replacementPriorScale : tuning.replacementPriorScale
+  const replacementPrior = inputs.replacementLine !== undefined ? inputs.replacementLine * replacementScale : undefined
+  const replacementName = replacementScale === 1
+    ? 'the replacement line' : `${(replacementScale * 100).toFixed(0)}% of the replacement line`
   const meanPrior = tuning.positionMeanPrior ? inputs.positionAverage : undefined
   const prior = lastSeason ?? xfpPrior?.prior ?? replacementPrior ?? meanPrior
   const priorName = lastSeason !== undefined ? 'last season'
     : xfpPrior ? `his expected points, ${f1(xfpPrior.xfp)} × league scale ${xfpPrior.scale.toFixed(2)}`
-    : replacementPrior !== undefined ? 'the replacement line'
+    : replacementPrior !== undefined ? replacementName
     : 'the position average'
   const thisSeason = inputs.thisSeasonPointsPerGame
 
@@ -203,7 +255,7 @@ export function projectCommandCenter(
       detail: lastSeason !== undefined
         ? `no games yet this season — last season's ${f1(prior)}`
         : xfpPrior ? `no games yet this season — ${f1(prior)} (${priorName})`
-        : replacementPrior !== undefined ? `no line either season — the replacement line, ${f1(prior)}`
+        : replacementPrior !== undefined ? `no line either season — ${replacementName}, ${f1(prior)}`
         : `no line either season — the position average, ${f1(prior)}`,
     })
   } else {

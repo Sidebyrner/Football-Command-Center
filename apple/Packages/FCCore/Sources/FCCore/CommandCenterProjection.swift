@@ -38,6 +38,27 @@ public struct CommandCenterInputs: Hashable, Sendable {
     /// The same pair for every remaining week with a game, for the rest of
     /// the season.
     public let remainingOpponents: [(allowed: Double, average: Double)]
+    /// Last season's points per game in league scoring, offered even once this
+    /// season is the stats season (when `lastSeasonPointsPerGame` goes blank).
+    /// Read only with `ProjectionTuning.inSeasonLastSeasonPrior`.
+    public let priorSeasonPointsPerGame: Double?
+    /// The official injury report's game designation this week, when there is one.
+    public let designation: InjuryDesignation?
+    /// Implied points from the betting lines: his team, its opponent, and the
+    /// mean over the week's teams.
+    public let teamImpliedPoints: Double?
+    public let opponentImpliedPoints: Double?
+    public let averageImpliedPoints: Double?
+    /// For a team defense: what defenses score against this week's opponent,
+    /// and the average. Read only with `ProjectionTuning.defenseMatchup`.
+    public let defenseMatchup: (allowed: Double, average: Double)?
+    /// The position's league-wide points per game this season — the prior of
+    /// last resort (team defenses, which have no replacement line).
+    public let positionAverage: Double?
+    /// Whether the league has an expected-points (usage) file at all. Without
+    /// one, no xFP is no evidence he's a backup, so the replacement line is
+    /// used whole.
+    public let usageLoaded: Bool
 
     public init(
         position: Position?,
@@ -53,7 +74,15 @@ public struct CommandCenterInputs: Hashable, Sendable {
         leagueScale: Double? = nil,
         opponentAllowedPerGame: Double?,
         leagueAverageAllowed: Double?,
-        remainingOpponents: [(allowed: Double, average: Double)] = []
+        remainingOpponents: [(allowed: Double, average: Double)] = [],
+        priorSeasonPointsPerGame: Double? = nil,
+        designation: InjuryDesignation? = nil,
+        teamImpliedPoints: Double? = nil,
+        opponentImpliedPoints: Double? = nil,
+        averageImpliedPoints: Double? = nil,
+        defenseMatchup: (allowed: Double, average: Double)? = nil,
+        positionAverage: Double? = nil,
+        usageLoaded: Bool = true
     ) {
         self.position = position
         self.thisSeasonPointsPerGame = thisSeasonPointsPerGame
@@ -69,6 +98,14 @@ public struct CommandCenterInputs: Hashable, Sendable {
         self.opponentAllowedPerGame = opponentAllowedPerGame
         self.leagueAverageAllowed = leagueAverageAllowed
         self.remainingOpponents = remainingOpponents
+        self.priorSeasonPointsPerGame = priorSeasonPointsPerGame
+        self.designation = designation
+        self.teamImpliedPoints = teamImpliedPoints
+        self.opponentImpliedPoints = opponentImpliedPoints
+        self.averageImpliedPoints = averageImpliedPoints
+        self.defenseMatchup = defenseMatchup
+        self.positionAverage = positionAverage
+        self.usageLoaded = usageLoaded
     }
 
     public static func == (lhs: CommandCenterInputs, rhs: CommandCenterInputs) -> Bool {
@@ -87,6 +124,15 @@ public struct CommandCenterInputs: Hashable, Sendable {
             && lhs.leagueAverageAllowed == rhs.leagueAverageAllowed
             && lhs.remainingOpponents.map(\.allowed) == rhs.remainingOpponents.map(\.allowed)
             && lhs.remainingOpponents.map(\.average) == rhs.remainingOpponents.map(\.average)
+            && lhs.priorSeasonPointsPerGame == rhs.priorSeasonPointsPerGame
+            && lhs.designation == rhs.designation
+            && lhs.teamImpliedPoints == rhs.teamImpliedPoints
+            && lhs.opponentImpliedPoints == rhs.opponentImpliedPoints
+            && lhs.averageImpliedPoints == rhs.averageImpliedPoints
+            && lhs.defenseMatchup?.allowed == rhs.defenseMatchup?.allowed
+            && lhs.defenseMatchup?.average == rhs.defenseMatchup?.average
+            && lhs.positionAverage == rhs.positionAverage
+            && lhs.usageLoaded == rhs.usageLoaded
     }
 
     public func hash(into hasher: inout Hasher) {
@@ -95,6 +141,82 @@ public struct CommandCenterInputs: Hashable, Sendable {
         hasher.combine(thisSeasonGames)
         hasher.combine(lastSeasonPointsPerGame)
     }
+}
+
+/// The projection's settings. `.shipping` is what every screen uses; it was
+/// tuned on 2026 weeks 2–7 and validated on all of 2025 (`npm run
+/// backtest:validate` in the web package, whose `ProjectionTuning` this
+/// mirrors field for field). `.legacy` is the formula before it.
+public struct ProjectionTuning: Hashable, Sendable {
+    /// Multiplier on the replacement line when it is the prior (no last season, no xFP prior).
+    public var replacementPriorScale: Double
+    /// The same for kickers and team defenses; `nil` = `replacementPriorScale`.
+    public var specialistReplacementPriorScale: Double?
+    /// Weeks of xFP needed before his own expected points can be the prior.
+    public var xfpPriorMinWeeks: Int
+    /// Games of evidence at which this season and the prior weigh equally.
+    public var regressionGames: Double
+    /// Share of the pace pulled toward his expected points in league scoring, when known.
+    public var xfpBlend: Double
+    /// Multiplier per injury-report designation.
+    public var availability: [InjuryDesignation: Double]
+    /// Give a team defense a matchup term from what defenses score against its opponent.
+    public var defenseMatchup: Bool
+    /// With no other prior, regress toward the position's league average.
+    public var positionMeanPrior: Bool
+    /// Skill players: weight on (team implied − average) ÷ average. 0 = off.
+    public var teamTotalWeight: Double
+    /// Team defenses: weight on (average − opponent implied) ÷ average. 0 = off.
+    public var defenseVegasWeight: Double
+    /// Keep last season as the prior after this season becomes the stats season.
+    public var inSeasonLastSeasonPrior: Bool
+    /// Quarterbacks' own regression strength; `nil` = `regressionGames`.
+    public var qbRegressionGames: Double?
+    /// Apply the recent-vs-season usage multiplier.
+    public var usageFactor: Bool
+
+    public init(
+        replacementPriorScale: Double, specialistReplacementPriorScale: Double? = nil, xfpPriorMinWeeks: Int,
+        regressionGames: Double, xfpBlend: Double, availability: [InjuryDesignation: Double],
+        defenseMatchup: Bool, positionMeanPrior: Bool, teamTotalWeight: Double, defenseVegasWeight: Double,
+        inSeasonLastSeasonPrior: Bool, qbRegressionGames: Double? = nil, usageFactor: Bool
+    ) {
+        self.replacementPriorScale = replacementPriorScale
+        self.specialistReplacementPriorScale = specialistReplacementPriorScale
+        self.xfpPriorMinWeeks = xfpPriorMinWeeks
+        self.regressionGames = regressionGames
+        self.xfpBlend = xfpBlend
+        self.availability = availability
+        self.defenseMatchup = defenseMatchup
+        self.positionMeanPrior = positionMeanPrior
+        self.teamTotalWeight = teamTotalWeight
+        self.defenseVegasWeight = defenseVegasWeight
+        self.inSeasonLastSeasonPrior = inSeasonLastSeasonPrior
+        self.qbRegressionGames = qbRegressionGames
+        self.usageFactor = usageFactor
+    }
+
+    /// The formula before the 2026 tuning.
+    public static let legacy = ProjectionTuning(
+        replacementPriorScale: 1, xfpPriorMinWeeks: 3, regressionGames: 4, xfpBlend: 0,
+        availability: [.out: 1, .doubtful: 1, .questionable: 1],
+        defenseMatchup: false, positionMeanPrior: false, teamTotalWeight: 0, defenseVegasWeight: 0,
+        inSeasonLastSeasonPrior: false, usageFactor: true
+    )
+
+    /// Tuned on 2026 weeks 2–7, then frozen and checked on all of 2025 (weeks
+    /// 2–17), which it never saw: better same-position ranking (0.38 → 0.44),
+    /// team defenses (0.11 → 0.25) and lineups (+4.3 points a week) than
+    /// `.legacy`, at about the same average miss. Kickers keep the whole
+    /// replacement line: the smaller prior was tuned on QB, RB, WR and TE, and
+    /// left kickers 15 points a week low on 2026's training weeks.
+    public static let shipping = ProjectionTuning(
+        replacementPriorScale: 0.2, specialistReplacementPriorScale: 1, xfpPriorMinWeeks: 3,
+        regressionGames: 8, xfpBlend: 0.25,
+        availability: [.out: 0, .doubtful: 1, .questionable: 0.9],
+        defenseMatchup: false, positionMeanPrior: true, teamTotalWeight: 1, defenseVegasWeight: 1,
+        inSeasonLastSeasonPrior: false, usageFactor: true
+    )
 }
 
 /// One thing the projection did to the number, stated so the user can see it.
@@ -112,16 +234,23 @@ public struct ProjectionFactor: Hashable, Sendable, Identifiable {
 ///
 /// The formula, in full, so it can be argued with:
 ///
-///     pace     = w × robust + (1 − w) × prior,  w = games / (games + 4)
+///     pace     = w × robust + (1 − w) × prior,  w = games / (games + 8)
 ///     robust   = mean(clamp(week, median ± max(|median|, 10)))   (3+ games; else the plain mean)
-///     prior    = last season's pts/gm, else
+///     prior    = last season's pts/gm (before this season is the stats season), else
 ///                xFP/gm × leagueScale(pos)   (priorSource .xfp, 3+ weeks of xFP), else
-///                the replacement line
+///                0.2 × the replacement line (kickers, or no usage file: the whole line), else
+///                the position's league average (team defenses)
+///     pace     = 0.75 × pace + 0.25 × xFP/gm × leagueScale(pos)   (when he has xFP)
 ///     leagueScale(pos) = Σ league pts ÷ Σ xFP, every player-week at the position this season
 ///     usage    = clamp(recent xFP / season xFP, 0.8 … 1.2)
 ///     schedule = clamp(1 + 0.5 × (allowed − average) / average, 0.75 … 1.25)
-///     weekly   = pace × usage × schedule(this opponent)
+///     game     = clamp(1 + (team implied − average) / average, 0.75 … 1.25)        (QB RB WR TE …)
+///              = clamp(1 + (average − opponent implied) / average, 0.75 … 1.25)   (team defenses)
+///     status   = 0 when Out, 0.9 when Questionable on the injury report, else 1
+///     weekly   = pace × usage × schedule(this opponent) × game × status
 ///     ROS/gm   = pace × usage × mean(schedule(each remaining opponent))
+///
+/// These are `ProjectionTuning.shipping`; `.legacy` is the formula before them.
 ///
 /// xFP is nflverse/ffopportunity `total_fantasy_points_exp`, full-PPR units,
 /// so it is only ever used as a level after the league scale converts it.
@@ -142,6 +271,7 @@ public struct CommandCenterProjection: Hashable, Sendable {
     public static let priorSource: PriorSource = .xfp
     /// Weeks of xFP needed before his own expected points can be the prior.
     public static let xfpPriorMinWeeks = 3
+    /// `.legacy`'s regression; the shipping value is `ProjectionTuning.shipping.regressionGames`.
     public static let regressionGames = 4.0
     public static let usageBounds = 0.8...1.2
     public static let scheduleBounds = 0.75...1.25
@@ -161,26 +291,38 @@ public struct CommandCenterProjection: Hashable, Sendable {
 
     public static func project(
         _ inputs: CommandCenterInputs,
-        priorSource: PriorSource = CommandCenterProjection.priorSource
+        priorSource: PriorSource = CommandCenterProjection.priorSource,
+        tuning: ProjectionTuning = .shipping
     ) -> CommandCenterProjection {
         var factors: [ProjectionFactor] = []
         var notes: [String] = []
         if let note = inputs.thisSeasonPace?.outlierNote { notes.append(note) }
 
         // Prior: last season, else his expected points in league scoring, else
-        // the replacement line.
+        // (a share of) the replacement line, else the position average.
+        let lastSeason = inputs.lastSeasonPointsPerGame
+            ?? (tuning.inSeasonLastSeasonPrior ? inputs.priorSeasonPointsPerGame : nil)
         let xfpPrior: (prior: Double, xfp: Double, scale: Double)? = {
-            guard priorSource == .xfp, inputs.lastSeasonPointsPerGame == nil,
-                  inputs.expectedPointsWeeks >= xfpPriorMinWeeks,
+            guard priorSource == .xfp, lastSeason == nil,
+                  inputs.expectedPointsWeeks >= tuning.xfpPriorMinWeeks,
                   let xfp = inputs.expectedPointsSeason, let scale = inputs.leagueScale, scale > 0
             else { return nil }
             return (xfp * scale, xfp, scale)
         }()
-        let prior = inputs.lastSeasonPointsPerGame ?? xfpPrior?.prior ?? inputs.replacementLine
+        let replacementScale = !inputs.usageLoaded ? 1
+            : inputs.position == .k || inputs.position == .def
+                ? tuning.specialistReplacementPriorScale ?? tuning.replacementPriorScale
+                : tuning.replacementPriorScale
+        let replacementPrior = inputs.replacementLine.map { $0 * replacementScale }
+        let replacementName = replacementScale == 1
+            ? "the replacement line" : String(format: "%.0f%% of the replacement line", replacementScale * 100)
+        let meanPrior = tuning.positionMeanPrior ? inputs.positionAverage : nil
+        let prior = lastSeason ?? xfpPrior?.prior ?? replacementPrior ?? meanPrior
         let priorLabel: String = {
-            if inputs.lastSeasonPointsPerGame != nil { return "last season" }
+            if lastSeason != nil { return "last season" }
             if let x = xfpPrior { return String(format: "his expected points, %.1f × league scale %.2f", x.xfp, x.scale) }
-            return "the replacement line"
+            if replacementPrior != nil { return replacementName }
+            return "the position average"
         }()
 
         // "13.5 this season over 6 games (11.6 after capping 1 outlier week at 22.1)"
@@ -200,15 +342,16 @@ public struct CommandCenterProjection: Hashable, Sendable {
         }
 
         // Pace: this season regressed toward a prior.
-        let pace: Double?
+        var pace: Double
         switch (inputs.thisSeasonPointsPerGame, prior) {
         case let (this?, prior?):
             let games = Double(max(0, inputs.thisSeasonGames))
-            let weight = games / (games + regressionGames)
+            let regression = inputs.position == .qb ? tuning.qbRegressionGames ?? tuning.regressionGames : tuning.regressionGames
+            let weight = games / (games + regression)
             pace = weight * this + (1 - weight) * prior
             factors.append(ProjectionFactor(
                 name: "Pace",
-                value: pace!,
+                value: pace,
                 detail: seasonPhrase(this) + String(format: ", regressed %.0f%% toward %.1f (%@)",
                                                     (1 - weight) * 100, prior, priorLabel)
             ))
@@ -220,14 +363,17 @@ public struct CommandCenterProjection: Hashable, Sendable {
             ))
         case let (nil, prior?):
             pace = prior
-            factors.append(ProjectionFactor(
-                name: "Pace", value: prior,
-                detail: inputs.lastSeasonPointsPerGame != nil
-                    ? String(format: "no games yet this season — last season's %.1f", prior)
-                    : xfpPrior != nil
-                        ? String(format: "no games yet this season — %.1f (%@)", prior, priorLabel)
-                        : String(format: "no line either season — the replacement line, %.1f", prior)
-            ))
+            let detail: String
+            if lastSeason != nil {
+                detail = String(format: "no games yet this season — last season's %.1f", prior)
+            } else if xfpPrior != nil {
+                detail = String(format: "no games yet this season — %.1f (%@)", prior, priorLabel)
+            } else if replacementPrior != nil {
+                detail = String(format: "no line either season — %@, %.1f", replacementName, prior)
+            } else {
+                detail = String(format: "no line either season — the position average, %.1f", prior)
+            }
+            factors.append(ProjectionFactor(name: "Pace", value: prior, detail: detail))
         case (nil, nil):
             return CommandCenterProjection(
                 weekly: nil, restOfSeasonPerGame: nil, pace: nil, factors: [],
@@ -235,13 +381,21 @@ public struct CommandCenterProjection: Hashable, Sendable {
                 notes: []
             )
         }
-        guard let pace else {
-            return CommandCenterProjection(weekly: nil, restOfSeasonPerGame: nil, pace: nil, factors: [], note: "No pace.", notes: [])
+
+        // Optional pull toward his usage-based level, in league scoring.
+        if tuning.xfpBlend > 0, let xfp = inputs.expectedPointsSeason, let scale = inputs.leagueScale, scale > 0,
+           inputs.expectedPointsWeeks > 0 {
+            let level = xfp * scale
+            pace = (1 - tuning.xfpBlend) * pace + tuning.xfpBlend * level
+            factors.append(ProjectionFactor(
+                name: "Expected points", value: level,
+                detail: String(format: "%.0f%% toward his expected points in league scoring, %.1f", tuning.xfpBlend * 100, level)
+            ))
         }
 
         // Usage: is he being used more or less than his season average.
         var usage = 1.0
-        if let recent = inputs.expectedPointsRecent, let season = inputs.expectedPointsSeason, season > 0 {
+        if tuning.usageFactor, let recent = inputs.expectedPointsRecent, let season = inputs.expectedPointsSeason, season > 0 {
             usage = min(max(recent / season, usageBounds.lowerBound), usageBounds.upperBound)
             factors.append(ProjectionFactor(
                 name: "Usage", value: usage,
@@ -251,17 +405,25 @@ public struct CommandCenterProjection: Hashable, Sendable {
             factors.append(ProjectionFactor(name: "Usage", value: 1, detail: "no expected-points data — no adjustment"))
         }
 
+        func clamped(_ value: Double) -> Double {
+            min(max(value, scheduleBounds.lowerBound), scheduleBounds.upperBound)
+        }
         func schedule(allowed: Double, average: Double) -> Double {
             guard average > 0 else { return 1 }
-            return min(max(1 + scheduleWeight * (allowed - average) / average, scheduleBounds.lowerBound), scheduleBounds.upperBound)
+            return clamped(1 + scheduleWeight * (allowed - average) / average)
         }
 
         var thisWeek = 1.0
-        if let allowed = inputs.opponentAllowedPerGame, let average = inputs.leagueAverageAllowed {
-            thisWeek = schedule(allowed: allowed, average: average)
+        let matchup: (allowed: Double, average: Double)? = {
+            if tuning.defenseMatchup, let cell = inputs.defenseMatchup { return cell }
+            guard let allowed = inputs.opponentAllowedPerGame, let average = inputs.leagueAverageAllowed else { return nil }
+            return (allowed, average)
+        }()
+        if let matchup {
+            thisWeek = schedule(allowed: matchup.allowed, average: matchup.average)
             factors.append(ProjectionFactor(
                 name: "Matchup", value: thisWeek,
-                detail: String(format: "opponent allows %.1f pts/gm to his position against a %.1f average", allowed, average)
+                detail: String(format: "opponent allows %.1f pts/gm to his position against a %.1f average", matchup.allowed, matchup.average)
             ))
         } else {
             factors.append(ProjectionFactor(name: "Matchup", value: 1, detail: "no defense-vs-position for this opponent — no adjustment"))
@@ -276,8 +438,34 @@ public struct CommandCenterProjection: Hashable, Sendable {
             ))
         }
 
+        // Game environment from the betting lines, bounded like the matchup.
+        var environment = 1.0
+        if let average = inputs.averageImpliedPoints, average > 0 {
+            if inputs.position == .def, tuning.defenseVegasWeight > 0, let opponent = inputs.opponentImpliedPoints {
+                environment = clamped(1 + tuning.defenseVegasWeight * (average - opponent) / average)
+                factors.append(ProjectionFactor(
+                    name: "Game environment", value: environment,
+                    detail: String(format: "opponent implied for %.1f against a %.1f average", opponent, average)
+                ))
+            } else if inputs.position != .def, inputs.position != .k, tuning.teamTotalWeight > 0, let team = inputs.teamImpliedPoints {
+                environment = clamped(1 + tuning.teamTotalWeight * (team - average) / average)
+                factors.append(ProjectionFactor(
+                    name: "Game environment", value: environment,
+                    detail: String(format: "team implied for %.1f against a %.1f average", team, average)
+                ))
+            }
+        }
+
+        let availability = inputs.designation.map { tuning.availability[$0] ?? 1 } ?? 1
+        if availability != 1, let designation = inputs.designation {
+            factors.append(ProjectionFactor(
+                name: "Availability", value: availability,
+                detail: "listed \(designation.rawValue) on the injury report"
+            ))
+        }
+
         return CommandCenterProjection(
-            weekly: roundHalfUp(pace * usage * thisWeek, places: 1),
+            weekly: roundHalfUp(pace * usage * thisWeek * environment * availability, places: 1),
             restOfSeasonPerGame: roundHalfUp(pace * usage * restOfSeasonSchedule, places: 1),
             pace: roundHalfUp(pace, places: 2),
             factors: factors,

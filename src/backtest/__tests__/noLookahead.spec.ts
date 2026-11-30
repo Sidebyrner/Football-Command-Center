@@ -5,7 +5,7 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_TUNING } from '@core/CommandCenterProjection'
+import { LEGACY_TUNING } from '@core/CommandCenterProjection'
 import type { SleeperWeekStat } from '@data/insightsModels'
 import { rowsBeforeWeek, type SeasonData } from '../asOfWeek'
 import { collectPlayerWeeks } from '../evaluate'
@@ -48,7 +48,7 @@ function corrupt(data: SeasonData, week: number): SeasonData {
 
 describe.skipIf(!hasSnapshot)('no lookahead against the snapshot', () => {
   const snap = hasSnapshot ? loadSnapshot(root, { repoRoot: join(__dirname, '../../..') }) : undefined
-  const tuned = { ...DEFAULT_TUNING, replacementPriorScale: 0.5, xfpBlend: 0.25, teamTotalWeight: 0.5, defenseVegasWeight: 1, positionMeanPrior: true, defenseMatchup: true, inSeasonLastSeasonPrior: true, qbRegressionGames: 12, usageFactor: false, availability: { Out: 0, Doubtful: 0.5, Questionable: 0.9 } }
+  const tuned = { ...LEGACY_TUNING, replacementPriorScale: 0.5, xfpBlend: 0.25, teamTotalWeight: 0.5, defenseVegasWeight: 1, positionMeanPrior: true, defenseMatchup: true, inSeasonLastSeasonPrior: true, qbRegressionGames: 12, usageFactor: false, availability: { Out: 0, Doubtful: 0.5, Questionable: 0.9 } }
 
   for (const week of [2, 5, 9]) {
     it(`week ${week} projections ignore week ${week} and later`, () => {

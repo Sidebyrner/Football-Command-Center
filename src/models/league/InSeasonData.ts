@@ -5,6 +5,7 @@
  */
 import type { DepthChartFile, PracticeReport, TeamContextFile, UsageFile } from '@core/InSeasonFiles'
 import type { Provenance } from '@data/fetched'
+import { correctProjectedStats } from '@core/SleeperStatCorrection'
 import { played, scoreLine, type SleeperProjection, type SleeperWeekStat } from '@data/insightsModels'
 
 export interface InSeasonData {
@@ -44,8 +45,16 @@ export function sleeperPointsPerGame(d: InSeasonData, sleeperID: string, scoring
   return lines.reduce((s, l) => s + scoreLine(l, scoring).points, 0) / lines.length
 }
 
-/** Projected points this week; `undefined` when there's no projection. */
+/**
+ * A Rotowire projection in the league's scoring, each stat corrected first
+ * (`SleeperStatCorrection`) — how every screen scores a projection.
+ */
+export function scoreProjection(projection: SleeperProjection, scoring: Readonly<Record<string, number>>): number {
+  return scoreLine({ stats: correctProjectedStats(projection.stats) }, scoring as Record<string, number>).points
+}
+
+/** Projected points this week, corrected; `undefined` when there's no projection. */
 export function projectedPoints(d: InSeasonData, sleeperID: string, scoring: Readonly<Record<string, number>>): number | undefined {
   const p = d.projections.get(sleeperID)
-  return p ? scoreLine(p, scoring).points : undefined
+  return p ? scoreProjection(p, scoring) : undefined
 }

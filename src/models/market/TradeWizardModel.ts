@@ -478,7 +478,7 @@ export class TradeWizardModel extends Observable {
           : weeks.length === 1 ? `week ${weeks[0]}` : `weeks ${weeks[0]}–${weeks[weeks.length - 1]}`
         return `Sleeper's own ${this.context.scheduleSeason} lines in your scoring, ${span} — covers DEF and IDP`
       }
-      case 'projectedWeek': return `Rotowire's week ${this.context.currentWeek} stat line via Sleeper, in your scoring`
+      case 'projectedWeek': return `Rotowire's week ${this.context.currentWeek} stat line via Sleeper, corrected, in your scoring`
       case 'restOfSeason':
         return this.restOfSeasonReady
           ? 'our own: this season regressed toward last, usage, and the remaining schedule'

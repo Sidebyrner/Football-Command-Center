@@ -47,9 +47,9 @@ public enum LineupBasis: String, CaseIterable, Hashable, Sendable, Identifiable 
         case .floor: return "his bad week — protect a lead"
         case .ceiling: return "his big week — you need a blowup"
         case .environment: return "his team's implied total — nothing about him"
-        case .projected: return "Rotowire's stat line via Sleeper, in your scoring — covers DEF and IDP"
+        case .projected: return "Rotowire's stat line via Sleeper, corrected for what players record, in your scoring — covers DEF and IDP"
         case .thisSeason: return "Sleeper's own weekly lines this season, in your scoring — covers DEF and IDP"
-        case .commandCenter: return "our own: this season regressed toward last, his usage trend, and the matchup"
+        case .commandCenter: return "our own: this season regressed toward last season or his usage, his usage trend, the matchup, the betting lines and the injury report"
         }
     }
 

@@ -1,9 +1,9 @@
 /**
- * The backtest's tuning options. `DEFAULT_TUNING` must reproduce the shipping
- * formula (and FCCore's) exactly; every option is inert until switched on.
+ * The backtest's tuning options. `LEGACY_TUNING` (imported here as `DEFAULT_TUNING`) must reproduce the
+ * formula before the 2026 tuning exactly; every option is inert until switched on.
  */
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_TUNING, projectCommandCenter, type CommandCenterInputs, type ProjectionTuning } from '../CommandCenterProjection'
+import { LEGACY_TUNING as DEFAULT_TUNING, DEFAULT_TUNING as SHIPPING_TUNING, projectCommandCenter, type CommandCenterInputs, type ProjectionTuning } from '../CommandCenterProjection'
 
 const base: CommandCenterInputs = {
   position: 'WR', thisSeasonPointsPerGame: 12, thisSeasonGames: 4, replacementLine: 10,
@@ -19,7 +19,7 @@ describe('projection tuning options', () => {
   it('defaults ignore every experimental input', () => {
     const plain: CommandCenterInputs = { ...base, priorSeasonPointsPerGame: undefined, designation: undefined, teamImpliedPoints: undefined, opponentImpliedPoints: undefined, averageImpliedPoints: undefined, defenseMatchup: undefined, positionAverage: undefined }
     expect(weekly(base)).toBe(weekly(plain))
-    expect(projectCommandCenter(base).factors.map((f) => f.name)).toEqual(['Pace', 'Usage', 'Matchup'])
+    expect(projectCommandCenter(base, 'xfp', DEFAULT_TUNING).factors.map((f) => f.name)).toEqual(['Pace', 'Usage', 'Matchup'])
   })
 
   it('keeps last season as the prior in-season only when switched on', () => {

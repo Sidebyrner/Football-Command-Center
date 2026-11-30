@@ -106,7 +106,8 @@ final class PlayerCardModelTests: XCTestCase {
         let week2 = try XCTUnwrap(model.calibration.first)
         // 155 yards, 3 touchdowns, 5 first downs under the fixture's rules.
         XCTAssertEqual(week2.actual, 38.5, accuracy: 0.01)
-        XCTAssertEqual(try XCTUnwrap(week2.rotowire), 8 + 3.6 + 4, accuracy: 0.01)
+        // Rotowire's 80 yards, 0.6 TD, 4 first downs, each corrected (SleeperStatCorrection) before scoring.
+        XCTAssertEqual(try XCTUnwrap(week2.rotowire), 80 * 1.0277 * 0.1 + 0.6 * 0.9722 * 6 + 4 * 0.4272, accuracy: 0.01)
         XCTAssertNotNil(week2.commandCenter)
         let summary = try XCTUnwrap(model.calibrationSummary)
         XCTAssertEqual(summary.weeks, 2)

@@ -5,7 +5,7 @@
  */
 import type { Position } from '@core/Position'
 import { playerPosition } from '@data/playerIndex'
-import { DEFAULT_TUNING, projectCommandCenter, type CommandCenterInputs, type ProjectionTuning } from '@core/CommandCenterProjection'
+import { LEGACY_TUNING, projectCommandCenter, type CommandCenterInputs, type ProjectionTuning } from '@core/CommandCenterProjection'
 import { scoreSleeperStats, SLEEPER_STANDARD } from '@core/SleeperStatScoring'
 import { played } from '@data/insightsModels'
 import { buildAsOfWeek, type AsOfWeek, type SeasonData } from './asOfWeek'
@@ -53,7 +53,7 @@ export class Backtest {
   /** Which source the hybrid uses at each position; see `chooseHybrid`. */
   hybridChoice: Partial<Record<Position, SourceID>> = {}
   /** The candidate tuning `commandCenterTuned` projects with; swap it freely. */
-  tuning: ProjectionTuning = DEFAULT_TUNING
+  tuning: ProjectionTuning = LEGACY_TUNING
 
   /** `data` with the league's scoring swapped for `scoring`, so the Command Center projects in it. */
   constructor(data: SeasonData, readonly scoring: Scoring, readonly espn?: ESPNPoints) {
@@ -91,7 +91,7 @@ export class Backtest {
   }
 
   /** Command Center's number under any tuning. */
-  commandCenter(id: string, week: number, tuning: ProjectionTuning = DEFAULT_TUNING): number | undefined {
+  commandCenter(id: string, week: number, tuning: ProjectionTuning = LEGACY_TUNING): number | undefined {
     const inputs = this.inputs(id, week)
     return inputs ? projectCommandCenter(inputs, 'xfp', tuning).weekly : undefined
   }

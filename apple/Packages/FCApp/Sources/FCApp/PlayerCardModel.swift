@@ -186,7 +186,7 @@ public final class PlayerCardModel: ObservableObject, Identifiable {
                 targets: line?.targets,
                 rushAttempts: line?.stats["rush_att"],
                 expectedPoints: usageByWeek[week]?.expectedPoints,
-                projected: projectionsByWeek[week].map { $0.score(scoring: scoring).points },
+                projected: projectionsByWeek[week].map { $0.correctedPoints(scoring: scoring) },
                 countedPoints: counted[week]
             )
         }
@@ -240,7 +240,7 @@ public final class PlayerCardModel: ObservableObject, Identifiable {
             out.append(CalibrationWeek(
                 week: week,
                 actual: actual,
-                rotowire: projectionsByWeek[week].map { $0.score(scoring: scoring).points },
+                rotowire: projectionsByWeek[week].map { $0.correctedPoints(scoring: scoring) },
                 commandCenter: CommandCenterProjection.project(inputs).weekly
             ))
         }

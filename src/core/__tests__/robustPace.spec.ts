@@ -5,7 +5,11 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { projectCommandCenter, type CommandCenterInputs } from '../CommandCenterProjection'
+import { LEGACY_TUNING, projectCommandCenter as projectWith, type PriorSource, type CommandCenterInputs } from '../CommandCenterProjection'
+
+// These pin the formula's mechanics with the settings they were written for;
+// the shipping settings have their own tests (shippingProjection.spec.ts).
+const projectCommandCenter = (i: CommandCenterInputs, p?: PriorSource) => projectWith(i, p, LEGACY_TUNING)
 import { outlierBadge, outlierNote, robustPace } from '../RobustPace'
 import { roundHalfUp } from '../rounding'
 

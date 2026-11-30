@@ -166,7 +166,7 @@ export const REPLACEMENT_BASIS_LABEL: Readonly<Record<ReplacementBasis, string>>
 }
 
 export const REPLACEMENT_BASIS_HINT: Readonly<Record<ReplacementBasis, string>> = {
-  projected: "Rotowire's stat line via Sleeper, in your scoring",
+  projected: "Rotowire's stat line via Sleeper, corrected for what players record, in your scoring",
   expectedPoints: 'what his usage should have scored (ffopportunity), not his scoring',
   sleeperPointsPerGame: 'what he has scored this season, in your scoring',
 }

@@ -118,7 +118,7 @@ final class ProjectionBasisTests: XCTestCase {
         model.basis = .commandCenter
         let projection = try XCTUnwrap(model.commandCenterProjection(Self.gibbs))
         XCTAssertTrue(projection.isValued)
-        XCTAssertEqual(projection.factors.map(\.name).prefix(3), ["Pace", "Usage", "Matchup"])
+        XCTAssertEqual(projection.factors.map(\.name).prefix(4), ["Pace", "Expected points", "Usage", "Matchup"])
         // This season (one recorded game) regressed toward last season's line.
         XCTAssertTrue(projection.factors[0].detail.contains("last season"))
         let back = try XCTUnwrap(model.lineup.first { $0.slot == "RB" })

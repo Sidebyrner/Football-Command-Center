@@ -116,7 +116,7 @@ describe('Projection bases', () => {
     const projection = model.commandCenterProjection(gibbs)
     expect(projection).toBeDefined()
     expect(isValued(projection!)).toBe(true)
-    expect(projection!.factors.map((f) => f.name).slice(0, 3)).toEqual(['Pace', 'Usage', 'Matchup'])
+    expect(projection!.factors.map((f) => f.name).slice(0, 4)).toEqual(['Pace', 'Expected points', 'Usage', 'Matchup'])
     // This season (one recorded game) regressed toward last season's line.
     expect(projection!.factors[0]!.detail.includes('last season')).toBe(true)
     const back = model.lineup.find((s) => s.slot === 'RB')

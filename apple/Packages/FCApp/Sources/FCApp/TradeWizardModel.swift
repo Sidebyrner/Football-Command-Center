@@ -421,7 +421,7 @@ public final class TradeWizardModel: ObservableObject {
             let weeks = Self.completedWeeks(context)
             let span = weeks.isEmpty ? "no completed weeks yet" : weeks.count == 1 ? "week \(weeks[0])" : "weeks \(weeks.first!)–\(weeks.last!)"
             return "Sleeper's own \(context.scheduleSeason) lines in your scoring, \(span) — covers DEF and IDP"
-        case .projectedWeek: return "Rotowire's week \(context.currentWeek) stat line via Sleeper, in your scoring"
+        case .projectedWeek: return "Rotowire's week \(context.currentWeek) stat line via Sleeper, corrected, in your scoring"
         case .restOfSeason:
             return restOfSeasonReady
                 ? "our own: this season regressed toward last, usage, and the remaining schedule"

@@ -49,7 +49,7 @@ public struct SitStartView: View {
                         CoverageNote(text: "Projections are unavailable right now, so this basis values nobody.")
                     }
                     if model.basis == .commandCenter {
-                        CoverageNote(text: "Command Center: this season regressed toward last season (4 games to even), times a usage trend from expected points, times the matchup from defense-vs-position. Its own number, never blended with Rotowire's.")
+                        CoverageNote(text: "Command Center: this season regressed toward last season or his expected points (8 games to even), times a usage trend from expected points, the matchup from defense-vs-position, the team total from the betting lines and the injury report. Its own number, never blended with Rotowire's.")
                     }
                     CoverageNote(text: SitStartModel.modelBasisNote)
                 }
@@ -315,7 +315,9 @@ public struct SitStartView: View {
                 .padding(.top, 6)
             }
             if model.lineup.contains(where: { $0.availability == .questionable }) {
-                Text("Q players are started on their full value. Most Questionable players play — check inactives about 90 minutes before kickoff.")
+                Text(model.basis == .commandCenter
+                     ? "Command Center takes 10% off a player listed Questionable on the injury report. Most Questionable players play — check inactives about 90 minutes before kickoff."
+                     : "Q players are started on their full value. Most Questionable players play — check inactives about 90 minutes before kickoff.")
                     .font(.caption2)
                     .foregroundStyle(.tertiary)
                     .fixedSize(horizontal: false, vertical: true)
