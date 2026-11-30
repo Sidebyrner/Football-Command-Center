@@ -1,0 +1,1485 @@
+{
+  "meta": {
+    "season": 2025,
+    "league": "Whack-A-Mole",
+    "teams": 8,
+    "weeks": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17
+    ],
+    "frozenFrom": {
+      "season": 2026,
+      "trainWeeks": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    "espnWeeks": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17
+    ],
+    "commit": "612676a"
+  },
+  "frozen": {
+    "season": 2026,
+    "trainWeeks": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "tuning": {
+      "replacementPriorScale": 0.2,
+      "xfpPriorMinWeeks": 3,
+      "regressionGames": 8,
+      "xfpBlend": 0.25,
+      "availability": {
+        "Out": 0,
+        "Doubtful": 1,
+        "Questionable": 0.9
+      },
+      "defenseMatchup": false,
+      "positionMeanPrior": true,
+      "teamTotalWeight": 1,
+      "defenseVegasWeight": 1,
+      "inSeasonLastSeasonPrior": true,
+      "usageFactor": true
+    },
+    "calibration": {
+      "ppr": {
+        "pass_yd": 1.036,
+        "pass_td": 1.072,
+        "pass_int": 0.985,
+        "rush_yd": 0.932,
+        "rush_td": 0.948,
+        "rec_yd": 1.028,
+        "rec_td": 0.972,
+        "rec": 1.062,
+        "fum_lost": 1.415,
+        "xpm": 0.879,
+        "fgm_20_29": 1.222,
+        "fgm_30_39": 1.152,
+        "fgm_40_49": 1.139,
+        "fgm_50p": 1.339,
+        "sack": 0.919,
+        "int": 0.986,
+        "ff": 1.095,
+        "fum_rec": 0.818,
+        "pts_allow_14_20": 0.708
+      },
+      "league": {
+        "sack": 0.919,
+        "fgm_40_49": 1.139,
+        "pass_int": 0.985,
+        "rec_30_39": 0.263,
+        "rec_td": 0.972,
+        "fgm_30_39": 1.152,
+        "rush_td": 0.948,
+        "fgm": 1.024,
+        "rush_fd": 0.465,
+        "ff": 1.095,
+        "int": 0.986,
+        "fum_lost": 1.415,
+        "rec_fd": 0.427,
+        "fgm_20_29": 1.222,
+        "pts_allow_21_27": 0.539,
+        "xpm": 0.879,
+        "pass_sack": 0.886,
+        "rec_40p": 0.26,
+        "tkl_loss": 1.024,
+        "fum_rec": 0.818,
+        "pass_cmp_40p": 1.34,
+        "pass_fd": 0.429,
+        "pass_yd": 1.036,
+        "pass_td": 1.072,
+        "rush_yd": 0.932,
+        "fum": 1.33,
+        "rec_yd": 1.028,
+        "pass_inc": 1.052
+      }
+    },
+    "hybrid": {
+      "ppr": {
+        "QB": "sleeperCalibrated",
+        "RB": "sleeperCalibrated",
+        "WR": "sleeperCalibrated",
+        "TE": "commandCenterTuned",
+        "K": "commandCenterTuned",
+        "DEF": "sleeperCalibrated"
+      },
+      "league": {
+        "QB": "sleeperCalibrated",
+        "RB": "sleeperCalibrated",
+        "WR": "sleeperCalibrated",
+        "TE": "commandCenterTuned",
+        "K": "commandCenterTuned",
+        "DEF": "sleeperCalibrated"
+      }
+    }
+  },
+  "ranking": {
+    "ppr": {
+      "commandCenter": {
+        "rho": 0.408,
+        "mae": 5.448,
+        "n": 3661
+      },
+      "commandCenterTuned": {
+        "rho": 0.441,
+        "mae": 5.45,
+        "n": 3661
+      },
+      "hybrid": {
+        "rho": 0.478,
+        "mae": 5.216,
+        "n": 3661
+      },
+      "sleeper": {
+        "rho": 0.495,
+        "mae": 5.169,
+        "n": 3661
+      },
+      "sleeperCalibrated": {
+        "rho": 0.494,
+        "mae": 5.188,
+        "n": 3661
+      },
+      "espn": {
+        "rho": 0.496,
+        "mae": 5.172,
+        "n": 3660
+      },
+      "seasonAverage": {
+        "rho": 0.419,
+        "mae": 5.499,
+        "n": 3641
+      },
+      "lastWeek": {
+        "rho": 0.298,
+        "mae": 6.83,
+        "n": 3641
+      }
+    },
+    "league": {
+      "commandCenter": {
+        "rho": 0.377,
+        "mae": 6.636,
+        "n": 3875
+      },
+      "commandCenterTuned": {
+        "rho": 0.436,
+        "mae": 6.488,
+        "n": 3875
+      },
+      "hybrid": {
+        "rho": 0.452,
+        "mae": 6.316,
+        "n": 3875
+      },
+      "sleeper": {
+        "rho": 0.472,
+        "mae": 7.702,
+        "n": 3875
+      },
+      "sleeperCalibrated": {
+        "rho": 0.467,
+        "mae": 6.292,
+        "n": 3875
+      },
+      "espn": {
+        "rho": 0.481,
+        "mae": 6.309,
+        "n": 3873
+      },
+      "seasonAverage": {
+        "rho": 0.403,
+        "mae": 6.732,
+        "n": 3846
+      },
+      "lastWeek": {
+        "rho": 0.278,
+        "mae": 8.512,
+        "n": 3846
+      }
+    }
+  },
+  "byPosition": {
+    "ppr": {
+      "QB": {
+        "commandCenter": {
+          "rho": 0.214,
+          "mae": 6.391,
+          "n": 480
+        },
+        "commandCenterTuned": {
+          "rho": 0.271,
+          "mae": 6.857,
+          "n": 480
+        },
+        "hybrid": {
+          "rho": 0.286,
+          "mae": 6.116,
+          "n": 480
+        },
+        "sleeper": {
+          "rho": 0.293,
+          "mae": 6.077,
+          "n": 480
+        },
+        "sleeperCalibrated": {
+          "rho": 0.286,
+          "mae": 6.116,
+          "n": 480
+        },
+        "espn": {
+          "rho": 0.28,
+          "mae": 6.101,
+          "n": 480
+        },
+        "seasonAverage": {
+          "rho": 0.194,
+          "mae": 6.957,
+          "n": 475
+        },
+        "lastWeek": {
+          "rho": 0.123,
+          "mae": 8.391,
+          "n": 475
+        }
+      },
+      "RB": {
+        "commandCenter": {
+          "rho": 0.531,
+          "mae": 5.544,
+          "n": 975
+        },
+        "commandCenterTuned": {
+          "rho": 0.557,
+          "mae": 5.491,
+          "n": 975
+        },
+        "hybrid": {
+          "rho": 0.635,
+          "mae": 5.182,
+          "n": 975
+        },
+        "sleeper": {
+          "rho": 0.637,
+          "mae": 5.245,
+          "n": 975
+        },
+        "sleeperCalibrated": {
+          "rho": 0.635,
+          "mae": 5.182,
+          "n": 975
+        },
+        "espn": {
+          "rho": 0.633,
+          "mae": 5.293,
+          "n": 974
+        },
+        "seasonAverage": {
+          "rho": 0.55,
+          "mae": 5.475,
+          "n": 972
+        },
+        "lastWeek": {
+          "rho": 0.416,
+          "mae": 6.908,
+          "n": 972
+        }
+      },
+      "WR": {
+        "commandCenter": {
+          "rho": 0.458,
+          "mae": 5.38,
+          "n": 1535
+        },
+        "commandCenterTuned": {
+          "rho": 0.489,
+          "mae": 5.291,
+          "n": 1535
+        },
+        "hybrid": {
+          "rho": 0.544,
+          "mae": 5.161,
+          "n": 1535
+        },
+        "sleeper": {
+          "rho": 0.544,
+          "mae": 5.106,
+          "n": 1535
+        },
+        "sleeperCalibrated": {
+          "rho": 0.544,
+          "mae": 5.161,
+          "n": 1535
+        },
+        "espn": {
+          "rho": 0.557,
+          "mae": 5.086,
+          "n": 1535
+        },
+        "seasonAverage": {
+          "rho": 0.46,
+          "mae": 5.417,
+          "n": 1526
+        },
+        "lastWeek": {
+          "rho": 0.333,
+          "mae": 6.631,
+          "n": 1526
+        }
+      },
+      "TE": {
+        "commandCenter": {
+          "rho": 0.429,
+          "mae": 4.787,
+          "n": 671
+        },
+        "commandCenterTuned": {
+          "rho": 0.446,
+          "mae": 4.748,
+          "n": 671
+        },
+        "hybrid": {
+          "rho": 0.446,
+          "mae": 4.748,
+          "n": 671
+        },
+        "sleeper": {
+          "rho": 0.508,
+          "mae": 4.556,
+          "n": 671
+        },
+        "sleeperCalibrated": {
+          "rho": 0.51,
+          "mae": 4.596,
+          "n": 671
+        },
+        "espn": {
+          "rho": 0.515,
+          "mae": 4.529,
+          "n": 671
+        },
+        "seasonAverage": {
+          "rho": 0.472,
+          "mae": 4.684,
+          "n": 668
+        },
+        "lastWeek": {
+          "rho": 0.322,
+          "mae": 6.062,
+          "n": 668
+        }
+      },
+      "K": {
+        "commandCenter": {
+          "rho": 0.113,
+          "mae": 3.849,
+          "n": 473
+        },
+        "commandCenterTuned": {
+          "rho": 0.11,
+          "mae": 4.025,
+          "n": 473
+        },
+        "hybrid": {
+          "rho": 0.11,
+          "mae": 4.025,
+          "n": 473
+        },
+        "sleeper": {
+          "rho": 0.102,
+          "mae": 3.801,
+          "n": 473
+        },
+        "sleeperCalibrated": {
+          "rho": 0.107,
+          "mae": 3.996,
+          "n": 473
+        },
+        "espn": {
+          "rho": 0,
+          "mae": null,
+          "n": 0
+        },
+        "seasonAverage": {
+          "rho": 0.12,
+          "mae": 4.046,
+          "n": 465
+        },
+        "lastWeek": {
+          "rho": 0.081,
+          "mae": 5.202,
+          "n": 465
+        }
+      }
+    },
+    "league": {
+      "QB": {
+        "commandCenter": {
+          "rho": 0.177,
+          "mae": 13.784,
+          "n": 480
+        },
+        "commandCenterTuned": {
+          "rho": 0.274,
+          "mae": 13.76,
+          "n": 480
+        },
+        "hybrid": {
+          "rho": 0.227,
+          "mae": 13.732,
+          "n": 480
+        },
+        "sleeper": {
+          "rho": 0.244,
+          "mae": 17.04,
+          "n": 480
+        },
+        "sleeperCalibrated": {
+          "rho": 0.227,
+          "mae": 13.732,
+          "n": 480
+        },
+        "espn": {
+          "rho": 0.265,
+          "mae": 13.415,
+          "n": 480
+        },
+        "seasonAverage": {
+          "rho": 0.172,
+          "mae": 14.733,
+          "n": 475
+        },
+        "lastWeek": {
+          "rho": 0.069,
+          "mae": 18.687,
+          "n": 475
+        }
+      },
+      "RB": {
+        "commandCenter": {
+          "rho": 0.503,
+          "mae": 6.708,
+          "n": 1046
+        },
+        "commandCenterTuned": {
+          "rho": 0.555,
+          "mae": 6.475,
+          "n": 1046
+        },
+        "hybrid": {
+          "rho": 0.618,
+          "mae": 6.139,
+          "n": 1046
+        },
+        "sleeper": {
+          "rho": 0.619,
+          "mae": 7.431,
+          "n": 1046
+        },
+        "sleeperCalibrated": {
+          "rho": 0.618,
+          "mae": 6.139,
+          "n": 1046
+        },
+        "espn": {
+          "rho": 0.618,
+          "mae": 6.433,
+          "n": 1044
+        },
+        "seasonAverage": {
+          "rho": 0.538,
+          "mae": 6.674,
+          "n": 1039
+        },
+        "lastWeek": {
+          "rho": 0.413,
+          "mae": 8.578,
+          "n": 1039
+        }
+      },
+      "WR": {
+        "commandCenter": {
+          "rho": 0.423,
+          "mae": 5.466,
+          "n": 1637
+        },
+        "commandCenterTuned": {
+          "rho": 0.467,
+          "mae": 5.325,
+          "n": 1637
+        },
+        "hybrid": {
+          "rho": 0.515,
+          "mae": 5.14,
+          "n": 1637
+        },
+        "sleeper": {
+          "rho": 0.515,
+          "mae": 6.305,
+          "n": 1637
+        },
+        "sleeperCalibrated": {
+          "rho": 0.515,
+          "mae": 5.14,
+          "n": 1637
+        },
+        "espn": {
+          "rho": 0.528,
+          "mae": 5.086,
+          "n": 1637
+        },
+        "seasonAverage": {
+          "rho": 0.433,
+          "mae": 5.5,
+          "n": 1624
+        },
+        "lastWeek": {
+          "rho": 0.304,
+          "mae": 6.803,
+          "n": 1624
+        }
+      },
+      "TE": {
+        "commandCenter": {
+          "rho": 0.406,
+          "mae": 4.402,
+          "n": 712
+        },
+        "commandCenterTuned": {
+          "rho": 0.448,
+          "mae": 4.281,
+          "n": 712
+        },
+        "hybrid": {
+          "rho": 0.448,
+          "mae": 4.281,
+          "n": 712
+        },
+        "sleeper": {
+          "rho": 0.51,
+          "mae": 5.017,
+          "n": 712
+        },
+        "sleeperCalibrated": {
+          "rho": 0.509,
+          "mae": 4.147,
+          "n": 712
+        },
+        "espn": {
+          "rho": 0.515,
+          "mae": 4.152,
+          "n": 712
+        },
+        "seasonAverage": {
+          "rho": 0.468,
+          "mae": 4.275,
+          "n": 708
+        },
+        "lastWeek": {
+          "rho": 0.327,
+          "mae": 5.505,
+          "n": 708
+        }
+      },
+      "K": {
+        "commandCenter": {
+          "rho": 0.113,
+          "mae": 8.245,
+          "n": 473
+        },
+        "commandCenterTuned": {
+          "rho": 0.132,
+          "mae": 8.487,
+          "n": 473
+        },
+        "hybrid": {
+          "rho": 0.132,
+          "mae": 8.487,
+          "n": 473
+        },
+        "sleeper": {
+          "rho": 0.089,
+          "mae": 8.235,
+          "n": 473
+        },
+        "sleeperCalibrated": {
+          "rho": 0.092,
+          "mae": 8.187,
+          "n": 473
+        },
+        "espn": {
+          "rho": 0,
+          "mae": null,
+          "n": 0
+        },
+        "seasonAverage": {
+          "rho": 0.117,
+          "mae": 8.83,
+          "n": 465
+        },
+        "lastWeek": {
+          "rho": 0.092,
+          "mae": 11.196,
+          "n": 465
+        }
+      }
+    }
+  },
+  "defense": {
+    "commandCenter": {
+      "rho": 0.109,
+      "mae": 15.712,
+      "n": 467
+    },
+    "commandCenterTuned": {
+      "rho": 0.251,
+      "mae": 14.614,
+      "n": 467
+    },
+    "hybrid": {
+      "rho": 0.313,
+      "mae": 16.332,
+      "n": 467
+    },
+    "sleeper": {
+      "rho": 0.316,
+      "mae": 16.585,
+      "n": 467
+    },
+    "sleeperCalibrated": {
+      "rho": 0.313,
+      "mae": 16.332,
+      "n": 467
+    },
+    "seasonAverage": {
+      "rho": 0.09,
+      "mae": 15.795,
+      "n": 467
+    },
+    "lastWeek": {
+      "rho": 0.057,
+      "mae": 20.226,
+      "n": 467
+    }
+  },
+  "accuracy": {
+    "ppr": {
+      "label": "Standard PPR, 2025 weeks 2–17",
+      "n": 1325,
+      "sources": [
+        {
+          "source": "commandCenter",
+          "n": 1325,
+          "mae": {
+            "estimate": 6.526,
+            "low": 6.229,
+            "high": 6.805
+          },
+          "rmse": 8.365,
+          "bias": 0.17,
+          "spearman": 0.215,
+          "topHit": 0.859
+        },
+        {
+          "source": "sleeper",
+          "n": 1325,
+          "mae": {
+            "estimate": 6.316,
+            "low": 6.075,
+            "high": 6.557
+          },
+          "rmse": 7.954,
+          "bias": 0.539,
+          "spearman": 0.324,
+          "topHit": 0.851
+        },
+        {
+          "source": "sleeperCalibrated",
+          "n": 1325,
+          "mae": {
+            "estimate": 6.328,
+            "low": 6.081,
+            "high": 6.57
+          },
+          "rmse": 7.971,
+          "bias": 0.632,
+          "spearman": 0.324,
+          "topHit": 0.851
+        },
+        {
+          "source": "espn",
+          "n": 1325,
+          "mae": {
+            "estimate": 6.392,
+            "low": 6.131,
+            "high": 6.664
+          },
+          "rmse": 7.975,
+          "bias": 0.685,
+          "spearman": 0.303,
+          "topHit": 0.857
+        },
+        {
+          "source": "seasonAverage",
+          "n": 1325,
+          "mae": {
+            "estimate": 6.735,
+            "low": 6.446,
+            "high": 7.019
+          },
+          "rmse": 8.664,
+          "bias": 0.353,
+          "spearman": 0.178,
+          "topHit": 0.838
+        },
+        {
+          "source": "lastWeek",
+          "n": 1325,
+          "mae": {
+            "estimate": 8.662,
+            "low": 8.194,
+            "high": 9.117
+          },
+          "rmse": 11.241,
+          "bias": 0.955,
+          "spearman": 0.092,
+          "topHit": 0.837
+        }
+      ],
+      "comparisons": [
+        {
+          "other": "sleeper",
+          "closer": {
+            "wins": 624,
+            "losses": 697,
+            "ties": 4,
+            "pValue": 0.048
+          },
+          "maeEdge": {
+            "estimate": -0.209,
+            "low": -0.371,
+            "high": -0.06
+          }
+        },
+        {
+          "other": "sleeperCalibrated",
+          "closer": {
+            "wins": 629,
+            "losses": 693,
+            "ties": 3,
+            "pValue": 0.083
+          },
+          "maeEdge": {
+            "estimate": -0.197,
+            "low": -0.363,
+            "high": -0.045
+          }
+        },
+        {
+          "other": "espn",
+          "closer": {
+            "wins": 649,
+            "losses": 675,
+            "ties": 1,
+            "pValue": 0.492
+          },
+          "maeEdge": {
+            "estimate": -0.134,
+            "low": -0.29,
+            "high": 0.018
+          }
+        },
+        {
+          "other": "seasonAverage",
+          "closer": {
+            "wins": 683,
+            "losses": 640,
+            "ties": 2,
+            "pValue": 0.248
+          },
+          "maeEdge": {
+            "estimate": 0.21,
+            "low": 0.028,
+            "high": 0.419
+          }
+        },
+        {
+          "other": "lastWeek",
+          "closer": {
+            "wins": 815,
+            "losses": 498,
+            "ties": 12,
+            "pValue": 0
+          },
+          "maeEdge": {
+            "estimate": 2.136,
+            "low": 1.781,
+            "high": 2.503
+          }
+        }
+      ]
+    },
+    "league": {
+      "label": "Whack-A-Mole scoring, 2025 weeks 2–17",
+      "n": 1325,
+      "sources": [
+        {
+          "source": "commandCenter",
+          "n": 1325,
+          "mae": {
+            "estimate": 8.976,
+            "low": 8.516,
+            "high": 9.404
+          },
+          "rmse": 12.367,
+          "bias": -0.098,
+          "spearman": 0.159,
+          "topHit": 0.845
+        },
+        {
+          "source": "sleeper",
+          "n": 1325,
+          "mae": {
+            "estimate": 10.989,
+            "low": 10.519,
+            "high": 11.431
+          },
+          "rmse": 14.251,
+          "bias": 6.738,
+          "spearman": 0.282,
+          "topHit": 0.856
+        },
+        {
+          "source": "sleeperCalibrated",
+          "n": 1325,
+          "mae": {
+            "estimate": 8.703,
+            "low": 8.312,
+            "high": 9.076
+          },
+          "rmse": 11.991,
+          "bias": -0.738,
+          "spearman": 0.274,
+          "topHit": 0.853
+        },
+        {
+          "source": "espn",
+          "n": 1325,
+          "mae": {
+            "estimate": 8.837,
+            "low": 8.4,
+            "high": 9.235
+          },
+          "rmse": 11.967,
+          "bias": 0.826,
+          "spearman": 0.258,
+          "topHit": 0.855
+        },
+        {
+          "source": "seasonAverage",
+          "n": 1325,
+          "mae": {
+            "estimate": 9.406,
+            "low": 8.958,
+            "high": 9.817
+          },
+          "rmse": 12.988,
+          "bias": 0.609,
+          "spearman": 0.145,
+          "topHit": 0.835
+        },
+        {
+          "source": "lastWeek",
+          "n": 1325,
+          "mae": {
+            "estimate": 12.163,
+            "low": 11.39,
+            "high": 12.86
+          },
+          "rmse": 16.761,
+          "bias": 1.286,
+          "spearman": 0.079,
+          "topHit": 0.829
+        }
+      ],
+      "comparisons": [
+        {
+          "other": "sleeper",
+          "closer": {
+            "wins": 860,
+            "losses": 465,
+            "ties": 0,
+            "pValue": 0
+          },
+          "maeEdge": {
+            "estimate": 2.013,
+            "low": 1.462,
+            "high": 2.548
+          }
+        },
+        {
+          "other": "sleeperCalibrated",
+          "closer": {
+            "wins": 597,
+            "losses": 727,
+            "ties": 1,
+            "pValue": 0
+          },
+          "maeEdge": {
+            "estimate": -0.273,
+            "low": -0.44,
+            "high": -0.117
+          }
+        },
+        {
+          "other": "espn",
+          "closer": {
+            "wins": 624,
+            "losses": 701,
+            "ties": 0,
+            "pValue": 0.037
+          },
+          "maeEdge": {
+            "estimate": -0.14,
+            "low": -0.359,
+            "high": 0.083
+          }
+        },
+        {
+          "other": "seasonAverage",
+          "closer": {
+            "wins": 715,
+            "losses": 606,
+            "ties": 4,
+            "pValue": 0.003
+          },
+          "maeEdge": {
+            "estimate": 0.429,
+            "low": 0.162,
+            "high": 0.739
+          }
+        },
+        {
+          "other": "lastWeek",
+          "closer": {
+            "wins": 833,
+            "losses": 485,
+            "ties": 7,
+            "pValue": 0
+          },
+          "maeEdge": {
+            "estimate": 3.186,
+            "low": 2.613,
+            "high": 3.731
+          }
+        }
+      ]
+    }
+  },
+  "tunedVsShipping": {
+    "ppr": {
+      "label": "Standard PPR, 2025 weeks 2–17",
+      "n": 1327,
+      "sources": [
+        {
+          "source": "commandCenter",
+          "n": 1327,
+          "mae": {
+            "estimate": 6.532,
+            "low": 6.235,
+            "high": 6.808
+          },
+          "rmse": 8.37,
+          "bias": 0.174,
+          "spearman": 0.215,
+          "topHit": 0.861
+        },
+        {
+          "source": "commandCenterTuned",
+          "n": 1327,
+          "mae": {
+            "estimate": 6.7,
+            "low": 6.486,
+            "high": 6.895
+          },
+          "rmse": 8.534,
+          "bias": 0.591,
+          "spearman": 0.242,
+          "topHit": 0.855
+        },
+        {
+          "source": "hybrid",
+          "n": 1327,
+          "mae": {
+            "estimate": 6.375,
+            "low": 6.104,
+            "high": 6.632
+          },
+          "rmse": 8.02,
+          "bias": 0.571,
+          "spearman": 0.285,
+          "topHit": 0.857
+        }
+      ],
+      "comparisons": [
+        {
+          "other": "commandCenterTuned",
+          "closer": {
+            "wins": 690,
+            "losses": 617,
+            "ties": 20,
+            "pValue": 0.046
+          },
+          "maeEdge": {
+            "estimate": 0.168,
+            "low": 0.036,
+            "high": 0.309
+          }
+        },
+        {
+          "other": "hybrid",
+          "closer": {
+            "wins": 647,
+            "losses": 673,
+            "ties": 7,
+            "pValue": 0.491
+          },
+          "maeEdge": {
+            "estimate": -0.157,
+            "low": -0.315,
+            "high": -0.004
+          }
+        }
+      ]
+    },
+    "league": {
+      "label": "Whack-A-Mole scoring, 2025 weeks 2–17",
+      "n": 1327,
+      "sources": [
+        {
+          "source": "commandCenter",
+          "n": 1327,
+          "mae": {
+            "estimate": 8.976,
+            "low": 8.516,
+            "high": 9.403
+          },
+          "rmse": 12.363,
+          "bias": -0.092,
+          "spearman": 0.16,
+          "topHit": 0.847
+        },
+        {
+          "source": "commandCenterTuned",
+          "n": 1327,
+          "mae": {
+            "estimate": 9.033,
+            "low": 8.635,
+            "high": 9.392
+          },
+          "rmse": 12.414,
+          "bias": 0.438,
+          "spearman": 0.217,
+          "topHit": 0.857
+        },
+        {
+          "source": "hybrid",
+          "n": 1327,
+          "mae": {
+            "estimate": 8.735,
+            "low": 8.335,
+            "high": 9.111
+          },
+          "rmse": 12.006,
+          "bias": -0.744,
+          "spearman": 0.242,
+          "topHit": 0.858
+        }
+      ],
+      "comparisons": [
+        {
+          "other": "commandCenterTuned",
+          "closer": {
+            "wins": 660,
+            "losses": 642,
+            "ties": 25,
+            "pValue": 0.638
+          },
+          "maeEdge": {
+            "estimate": 0.057,
+            "low": -0.104,
+            "high": 0.223
+          }
+        },
+        {
+          "other": "hybrid",
+          "closer": {
+            "wins": 615,
+            "losses": 705,
+            "ties": 7,
+            "pValue": 0.014
+          },
+          "maeEdge": {
+            "estimate": -0.24,
+            "low": -0.398,
+            "high": -0.086
+          }
+        }
+      ]
+    }
+  },
+  "closeCalls": {
+    "pairs": 6157,
+    "results": [
+      {
+        "source": "commandCenter",
+        "calls": 6081,
+        "right": 3059,
+        "rate": 0.503
+      },
+      {
+        "source": "commandCenterTuned",
+        "calls": 6099,
+        "right": 3213,
+        "rate": 0.527
+      },
+      {
+        "source": "hybrid",
+        "calls": 6141,
+        "right": 3334,
+        "rate": 0.543
+      },
+      {
+        "source": "sleeper",
+        "calls": 6155,
+        "right": 3398,
+        "rate": 0.552
+      },
+      {
+        "source": "sleeperCalibrated",
+        "calls": 6149,
+        "right": 3377,
+        "rate": 0.549
+      },
+      {
+        "source": "espn",
+        "calls": 6148,
+        "right": 3331,
+        "rate": 0.542
+      },
+      {
+        "source": "seasonAverage",
+        "calls": 6149,
+        "right": 3016,
+        "rate": 0.49
+      },
+      {
+        "source": "lastWeek",
+        "calls": 6134,
+        "right": 2968,
+        "rate": 0.484
+      }
+    ]
+  },
+  "lineups": [
+    {
+      "source": "setLineup",
+      "pointsPerWeek": 185.089,
+      "gainPerWeek": 0,
+      "wins": 60,
+      "games": 120
+    },
+    {
+      "source": "commandCenter",
+      "pointsPerWeek": 183.714,
+      "gainPerWeek": -1.375,
+      "wins": 57,
+      "games": 120
+    },
+    {
+      "source": "commandCenterTuned",
+      "pointsPerWeek": 188.619,
+      "gainPerWeek": 3.53,
+      "wins": 61,
+      "games": 120
+    },
+    {
+      "source": "hybrid",
+      "pointsPerWeek": 188.786,
+      "gainPerWeek": 3.696,
+      "wins": 61,
+      "games": 120
+    },
+    {
+      "source": "sleeper",
+      "pointsPerWeek": 188.57,
+      "gainPerWeek": 3.481,
+      "wins": 61,
+      "games": 120
+    },
+    {
+      "source": "sleeperCalibrated",
+      "pointsPerWeek": 188.55,
+      "gainPerWeek": 3.461,
+      "wins": 61,
+      "games": 120
+    },
+    {
+      "source": "seasonAverage",
+      "pointsPerWeek": 182.038,
+      "gainPerWeek": -3.051,
+      "wins": 58,
+      "games": 120
+    },
+    {
+      "source": "lastWeek",
+      "pointsPerWeek": 182.303,
+      "gainPerWeek": -2.786,
+      "wins": 55,
+      "games": 120
+    },
+    {
+      "source": "hindsight",
+      "pointsPerWeek": 216.43,
+      "gainPerWeek": 31.341,
+      "wins": 76,
+      "games": 120
+    }
+  ],
+  "ablation": [
+    {
+      "change": "All tuned settings",
+      "skill": {
+        "rho": 0.436,
+        "mae": 6.488,
+        "n": 3875
+      },
+      "defense": {
+        "rho": 0.251,
+        "mae": 14.614,
+        "n": 467
+      }
+    },
+    {
+      "change": "Without betting lines",
+      "skill": {
+        "rho": 0.424,
+        "mae": 6.437,
+        "n": 3875
+      },
+      "defense": {
+        "rho": 0.11,
+        "mae": 15.212,
+        "n": 467
+      }
+    },
+    {
+      "change": "Without the smaller no-history prior",
+      "skill": {
+        "rho": 0.415,
+        "mae": 6.607,
+        "n": 3875
+      },
+      "defense": {
+        "rho": 0.251,
+        "mae": 14.614,
+        "n": 467
+      }
+    },
+    {
+      "change": "Without last season as a prior",
+      "skill": {
+        "rho": 0.439,
+        "mae": 6.421,
+        "n": 3875
+      },
+      "defense": {
+        "rho": 0.251,
+        "mae": 14.614,
+        "n": 467
+      }
+    },
+    {
+      "change": "Without the defense prior",
+      "skill": {
+        "rho": 0.436,
+        "mae": 6.488,
+        "n": 3875
+      },
+      "defense": {
+        "rho": 0.218,
+        "mae": 15.239,
+        "n": 467
+      }
+    },
+    {
+      "change": "Without the injury report",
+      "skill": {
+        "rho": 0.435,
+        "mae": 6.5,
+        "n": 3875
+      },
+      "defense": {
+        "rho": 0.251,
+        "mae": 14.614,
+        "n": 467
+      }
+    },
+    {
+      "change": "Without the expected-points blend",
+      "skill": {
+        "rho": 0.419,
+        "mae": 6.603,
+        "n": 3875
+      },
+      "defense": {
+        "rho": 0.251,
+        "mae": 14.614,
+        "n": 467
+      }
+    },
+    {
+      "change": "Without the longer regression",
+      "skill": {
+        "rho": 0.438,
+        "mae": 6.454,
+        "n": 3875
+      },
+      "defense": {
+        "rho": 0.24,
+        "mae": 14.758,
+        "n": 467
+      }
+    },
+    {
+      "change": "Shipping settings",
+      "skill": {
+        "rho": 0.377,
+        "mae": 6.636,
+        "n": 3875
+      },
+      "defense": {
+        "rho": 0.109,
+        "mae": 15.712,
+        "n": 467
+      }
+    }
+  ],
+  "calibrationDrift": [
+    {
+      "key": "rec_40p",
+      "frozen": 0.26,
+      "measured": 0.219
+    },
+    {
+      "key": "rec_30_39",
+      "frozen": 0.263,
+      "measured": 0.308
+    },
+    {
+      "key": "pass_cmp_40p",
+      "frozen": 1.34,
+      "measured": 1.672
+    },
+    {
+      "key": "rec_fd",
+      "frozen": 0.427,
+      "measured": 0.402
+    },
+    {
+      "key": "pass_fd",
+      "frozen": 0.429,
+      "measured": 0.403
+    },
+    {
+      "key": "rush_fd",
+      "frozen": 0.465,
+      "measured": 0.479
+    },
+    {
+      "key": "pts_allow_21_27",
+      "frozen": 0.539,
+      "measured": 0.507
+    },
+    {
+      "key": "def_td",
+      "measured": 0.686
+    },
+    {
+      "key": "xpmiss",
+      "measured": 0.687
+    },
+    {
+      "key": "fum",
+      "frozen": 1.33,
+      "measured": 0.787
+    },
+    {
+      "key": "fum_rec",
+      "frozen": 0.818,
+      "measured": 0.792
+    },
+    {
+      "key": "ff",
+      "frozen": 1.095,
+      "measured": 0.805
+    },
+    {
+      "key": "fgmiss_40_49",
+      "measured": 0.824
+    },
+    {
+      "key": "fum_lost",
+      "frozen": 1.415,
+      "measured": 0.87
+    },
+    {
+      "key": "fgm_30_39",
+      "frozen": 1.152,
+      "measured": 0.943
+    },
+    {
+      "key": "fgm_20_29",
+      "frozen": 1.222,
+      "measured": 0.992
+    }
+  ]
+}

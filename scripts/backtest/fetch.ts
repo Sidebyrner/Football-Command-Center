@@ -1,10 +1,11 @@
 /**
- * Snapshot the raw inputs for the 2026 backtest into `backtest-data/<season>/`,
+ * Snapshot the raw inputs for a season's backtest into `backtest-data/<season>/`,
  * so the report can be rebuilt even after the platforms revise their numbers.
  *
  *   npm run backtest:fetch                 # weeks 1–12, skip what's already final
  *   npm run backtest:fetch -- --force      # refetch everything
  *   npm run backtest:fetch -- --weeks=3-5  # a subset
+ *   npm run backtest:fetch -- --season=2025 --weeks=1-17   # last season, for validation
  *
  * Layout (one file per week per source, NN = zero-padded week) — also written to `manifest.layout`:
  *   sleeper/projections-wNN.json  raw Sleeper array (QB RB WR TE K DEF)
@@ -13,7 +14,7 @@
  *   league/matchups-wNN.json      raw Sleeper league matchups (rosters, starters, points)
  *   league/{league,users,rosters}.json
  *   players-nfl.json              raw /players/nfl, for positions/teams and the ESPN id join
- *   weekly-2026.json, usage-2026.json, player-ids.json, injuries-2026.json   copied from `origin/data`
+ *   weekly-<season>.json, usage-, injuries-, schedule-<season>.json, player-ids.json   copied from `origin/data`
  *   manifest.json                     fetch time, row count, and finality per file
  *
  * A week is "final" when Sleeper reports every game in it complete. Reruns skip
@@ -31,16 +32,25 @@ import { decodeCrosswalk } from '@data/playerIdCrosswalk'
 import { buildPlayerIndex } from '@data/playerIndex'
 import { FetchTransport, type HTTPRequest, type HTTPResponse, type HTTPTransport } from '@data/transport'
 
-const LEAGUE_ID = '1312132440550039552'
+/** The league, by season: 2026, and the same league's 2025 season (its `previous_league_id`). */
+const LEAGUE_IDS: Record<number, string> = { 2026: '1312132440550039552', 2025: '1264152082642907136' }
 const POSITIONS: readonly Position[] = ['QB', 'RB', 'WR', 'TE', 'K', 'DEF']
 const THROTTLE_MS = 750
-const DATA_BRANCH_FILES: Record<string, string> = {
-  'weekly-2026.json': 'weekly/2026.json',
-  'usage-2026.json': 'usage-2026.json',
+/**
+ * Copied from `origin/data` when present. A past season's usage and injury
+ * files aren't on the data branch (the pipeline only builds them for the
+ * current season); build them with
+ * `node scripts/preprocess-nflverse.mjs --seasons=<season>,<season − 1>` in a
+ * scratch checkout and copy `usage-`, `injuries-` and `weekly/<season − 1>`
+ * in, as `nflverseFiles` in the manifest records.
+ */
+const dataBranchFiles = (season: number): Record<string, string> => ({
+  [`weekly-${season}.json`]: `weekly/${season}.json`,
+  [`usage-${season}.json`]: `usage-${season}.json`,
   'player-ids.json': 'player-ids.json',
-  'injuries-2026.json': 'injuries-2026.json',
-  'schedule-2026.json': 'schedule-2026.json',
-}
+  [`injuries-${season}.json`]: `injuries-${season}.json`,
+  [`schedule-${season}.json`]: `schedule-${season}.json`,
+})
 
 // MARK: - Args
 
@@ -48,6 +58,9 @@ const args = process.argv.slice(2)
 const force = args.includes('--force')
 const season = Number(flag('season') ?? 2026)
 const weeks = parseWeeks(flag('weeks') ?? '1-12')
+const LEAGUE_ID = flag('league') ?? LEAGUE_IDS[season]
+if (!LEAGUE_ID) throw new Error(`no league id for ${season}; pass --league=<id>`)
+const DATA_BRANCH_FILES = dataBranchFiles(season)
 
 function flag(name: string): string | undefined {
   return args.find((a) => a.startsWith(`--${name}=`))?.split('=')[1]
@@ -123,11 +136,12 @@ manifest.layout = {
   rosters: 'league/rosters.json',
   users: 'league/users.json',
   players: 'players-nfl.json',
-  weekly: 'weekly-2026.json',
-  usage: 'usage-2026.json',
+  weekly: `weekly-${season}.json`,
+  priorWeekly: `weekly-${season - 1}.json (optional; else public/data/weekly)`,
+  usage: `usage-${season}.json`,
   crosswalk: 'player-ids.json',
-  injuries: 'injuries-2026.json',
-  schedule: 'schedule-2026.json',
+  injuries: `injuries-${season}.json`,
+  schedule: `schedule-${season}.json`,
   espnRowFields: 'espnId, sleeperId?, name?, position?, team?, proTeamId?, season, week, appliedTotal? (ESPN PPR), stats (raw ESPN statId → value)',
 }
 
@@ -168,7 +182,13 @@ async function main() {
   manifest.dataBranchCommit = commit
   for (const [rel, src] of Object.entries(DATA_BRANCH_FILES)) {
     if (fresh(rel)) continue
-    const body = execFileSync('git', ['show', `origin/data:${src}`], { cwd: root, encoding: 'utf8', maxBuffer: 512 * 1024 * 1024 })
+    let body: string
+    try {
+      body = execFileSync('git', ['show', `origin/data:${src}`], { cwd: root, encoding: 'utf8', maxBuffer: 512 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] })
+    } catch {
+      console.log(`  ${rel.padEnd(36)} not on origin/data${existsSync(join(outDir, rel)) ? ' (keeping the local copy)' : ' — build it with preprocess-nflverse'}`)
+      continue
+    }
     save(rel, body, countRows(JSON.parse(body)), true, `git origin/data@${commit.slice(0, 10)}:${src}`)
   }
 

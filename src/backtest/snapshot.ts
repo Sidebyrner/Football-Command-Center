@@ -89,7 +89,8 @@ export function loadSnapshot(root: string, { season = 2026, repoRoot = process.c
   const publicData = join(repoRoot, 'public/data')
   const weeklyJSON: Record<number, unknown> = {
     [season]: readJSON(at(`weekly-${season}.json`)),
-    [season - 1]: readJSON(join(publicData, `weekly/${season - 1}.json`)),
+    // A past season brings its own prior year; the site only ships the last two.
+    [season - 1]: readJSON(existsSync(at(`weekly-${season - 1}.json`)) ? at(`weekly-${season - 1}.json`) : join(publicData, `weekly/${season - 1}.json`)),
   }
   const data: SeasonData = {
     season,
