@@ -11,6 +11,8 @@
 import { cookieHeader, type ESPNCredentials } from './espnCredentials'
 import { DataLayerError } from './errors'
 import { decodeESPNLeague, type ESPNLeague } from './espnModels'
+import { asArray, asObject, compact, int, isObject, lossyNumber, num, str } from './decode'
+import { POSITIONS as ESPN_POSITIONS, PRO_TEAMS } from './ESPNTranslator'
 import { FetchTransport, isOK, type HTTPResponse, type HTTPTransport } from './transport'
 
 export const ESPN_BASE_URL = 'https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl'
@@ -64,6 +66,30 @@ export class ESPNClient {
     return this.get(id, season, `view=mMatchupScore&view=mBoxscore&view=mTeam&scoringPeriodId=${week}`)
   }
 
+  /**
+   * Every player's ESPN projection for one week, from the public
+   * `leaguedefaults/3` (PPR) player pool — no league or cookies needed.
+   * Rows keep ESPN's raw stat map so they can be rescored under any scoring.
+   */
+  async espnProjections(season: number, week: number, limit = 3000): Promise<ESPNProjectionRow[]> {
+    const path = `/seasons/${season}/segments/0/leaguedefaults/3?scoringPeriodId=${week}&view=kona_player_info`
+    const filter = {
+      players: {
+        limit,
+        sortPercOwned: { sortPriority: 1, sortAsc: false },
+        // Trims each player's stats to this week (projected + actual) — ~9 MB for ~1,100 players
+        // instead of every period of two seasons.
+        filterStatsForCurrentSeasonScoringPeriodId: { value: [week] },
+      },
+    }
+    const response = await this.send(path, { 'x-fantasy-filter': JSON.stringify(filter) })
+    try {
+      return decodeESPNProjections(JSON.parse(response.body), season, week)
+    } catch (error) {
+      throw new DataLayerError({ kind: 'undecodable', path: path.split('?')[0]!, underlying: String((error as Error).message ?? error) })
+    }
+  }
+
   // MARK: - Plumbing
 
   private async get(id: string, season: number, query: string): Promise<ESPNLeague> {
@@ -76,9 +102,9 @@ export class ESPNClient {
     }
   }
 
-  private async send(path: string): Promise<HTTPResponse> {
+  private async send(path: string, extraHeaders: Record<string, string> = {}): Promise<HTTPResponse> {
     const reported = path.split('?')[0]!
-    const headers: Record<string, string> = { accept: 'application/json' }
+    const headers: Record<string, string> = { accept: 'application/json', ...extraHeaders }
     let url: string
     if (this.credentials && this.proxyURL !== undefined) {
       // The proxy adds the Cookie header; the page only names the values.
@@ -112,4 +138,81 @@ export class ESPNClient {
     }
     throw lastError
   }
+}
+
+// MARK: - Weekly projections
+
+/** One player's single-week ESPN projection. */
+export interface ESPNProjectionRow {
+  /** ESPN's player id as a string; team defenses are negative (`-16000 - proTeamId`). */
+  espnId: string
+  /**
+   * Set only where it is certain without the crosswalk: a team defense's
+   * Sleeper id is its abbreviation. Everyone else is joined through
+   * `player-ids.json` (`sleeperIDsByESPN`) by whoever reads the rows.
+   */
+  sleeperId?: string
+  name?: string
+  /** Sleeper position code (`QB` … `K`, `DEF`). */
+  position?: string
+  /** Sleeper team abbreviation. */
+  team?: string
+  proTeamId?: number
+  season: number
+  week: number
+  /** ESPN's own total under `leaguedefaults/3` (standard PPR). */
+  appliedTotal?: number
+  /** Raw ESPN stat-id → value map, untouched, for rescoring. */
+  stats: Record<string, number>
+}
+
+/**
+ * ESPN stat entries are tagged by `statSourceId` (0 actual, 1 projected) and
+ * `statSplitTypeId`. A probe of the 2026 pool (Nov 2026) found, for projections:
+ *  - split **1** at `scoringPeriodId` = N — the single-week projection for week N
+ *    (e.g. Gibbs wk 5: 27.0; byes show 0.0 with an empty map);
+ *  - split **0** at `scoringPeriodId` 0 — rest-of-season total (sum of the
+ *    remaining weeks' split-1 entries);
+ *  - split **2** at `scoringPeriodId` 0 — full-season total (actuals to date + rest of season).
+ * So the two "projected" entries a player carries beyond the week are season
+ * aggregates; only `statSourceId 1, statSplitTypeId 1, scoringPeriodId N,
+ * seasonId season` is kept. Pregame projections stay published after the game.
+ */
+export function decodeESPNProjections(json: unknown, season: number, week: number): ESPNProjectionRow[] {
+  const players = asArray(asObject(json, 'kona_player_info').players, 'players')
+  const rows: ESPNProjectionRow[] = []
+  for (const entry of players) {
+    if (!isObject(entry) || !isObject(entry.player)) continue
+    const player = entry.player
+    const id = int(player, 'id') ?? int(entry, 'id')
+    if (id === undefined) continue
+    const stats = Array.isArray(player.stats) ? player.stats : []
+    const projected = stats.find((s) => isObject(s)
+      && int(s, 'statSourceId') === 1 && int(s, 'statSplitTypeId') === 1
+      && int(s, 'scoringPeriodId') === week && int(s, 'seasonId') === season)
+    if (!isObject(projected)) continue
+    const raw: Record<string, number> = {}
+    if (isObject(projected.stats)) {
+      for (const [k, v] of Object.entries(projected.stats)) {
+        const n = lossyNumber(v)
+        if (n !== undefined) raw[k] = n
+      }
+    }
+    const proTeamId = int(player, 'proTeamId')
+    const positionId = int(player, 'defaultPositionId')
+    const defenseTeam = id <= -16000 ? PRO_TEAMS[-16000 - id] : undefined
+    rows.push(compact({
+      espnId: String(id),
+      sleeperId: defenseTeam,
+      name: str(player, 'fullName'),
+      position: positionId !== undefined ? ESPN_POSITIONS[positionId] : undefined,
+      team: defenseTeam ?? (proTeamId !== undefined ? PRO_TEAMS[proTeamId] : undefined),
+      proTeamId,
+      season,
+      week,
+      appliedTotal: num(projected, 'appliedTotal'),
+      stats: raw,
+    }))
+  }
+  return rows
 }

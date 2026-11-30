@@ -15,7 +15,9 @@
     "test:spec": "vitest run",
     "typecheck": "tsc --noEmit",
     "check-parity": "sh scripts/check-parity.sh",
-    "export-demo": "node scripts/export-demo-league.mjs"
+    "export-demo": "node scripts/export-demo-league.mjs",
+    "backtest:fetch": "vite-node --config vitest.config.ts scripts/backtest/fetch.ts",
+    "backtest": "vite-node --config vitest.config.ts scripts/backtest/run.ts"
   },
   "dependencies": {
     "axios": "^1.7.9",

@@ -1,0 +1,405 @@
+<title>Command Center Backtest 2026</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: one reading column, figures and tables at full column width; the tuned engine is the only accented thing on the page. */
+:root {
+  --bg: #f7f8fa; --surface: #ffffff; --ink: #14171c; --ink-2: #4a505a; --ink-3: #6b717c;
+  --rule: #dde1e7; --grid: #e7eaef; --accent: #2a78d6; --accent-wash: #e8f1fc;
+  --ship: #9aa4b3; --neutral-mark: #c7ced8;
+  --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a;
+  --good: #0b7a3e; --bad: #b42318;
+  --display: "Barlow Condensed", "Arial Narrow", "Helvetica Neue", sans-serif;
+  --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #111316; --surface: #1a1c20; --ink: #eef0f3; --ink-2: #b9bec7; --ink-3: #8f95a0;
+  --rule: #2c3037; --grid: #25292f; --accent: #3987e5; --accent-wash: #16253a;
+  --ship: #6b7483; --neutral-mark: #3d434d;
+  --s1: #3987e5; --s2: #d95926; --s3: #199e70; --good: #3ccf7f; --bad: #ff8a7a; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #111316; --surface: #1a1c20; --ink: #eef0f3; --ink-2: #b9bec7; --ink-3: #8f95a0;
+  --rule: #2c3037; --grid: #25292f; --accent: #3987e5; --accent-wash: #16253a;
+  --ship: #6b7483; --neutral-mark: #3d434d;
+  --s1: #3987e5; --s2: #d95926; --s3: #199e70; --good: #3ccf7f; --bad: #ff8a7a; color-scheme: dark; }
+body { background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 15px; line-height: 1.6; }
+main { max-width: 760px; margin: 0 auto; padding-block: 40px 72px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 44px; }
+section { display: grid; gap: 14px; min-width: 0; }
+h1, h2 { font-family: var(--display); font-weight: 700; line-height: 1.05; text-wrap: balance; margin: 0; letter-spacing: 0.005em; }
+h1 { font-size: clamp(2.2rem, 6vw, 3.1rem); }
+h2 { font-size: 1.75rem; }
+h3 { font-size: 1rem; margin: 6px 0 0; }
+p { margin: 0; max-width: 66ch; }
+.eyebrow { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-3); font-weight: 600; }
+.lede { font-size: 1.08rem; color: var(--ink-2); }
+.verdict { background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; padding: 20px 22px; display: grid; gap: 10px; }
+.verdict ul { margin: 0; padding-left: 1.1em; display: grid; gap: 8px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+.tile { border-top: 3px solid var(--rule); padding-top: 10px; display: grid; gap: 2px; }
+.tile.us { border-top-color: var(--accent); }
+.tile b { font-family: var(--display); font-size: 2.1rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.tile span { font-size: 0.85rem; color: var(--ink-2); }
+.table-wrap { overflow-x: auto; min-width: 0; }
+table { border-collapse: collapse; width: 100%; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+caption { text-align: left; font-weight: 600; padding-bottom: 6px; color: var(--ink-2); font-size: 0.85rem; }
+th, td { padding: 7px 10px; border-bottom: 1px solid var(--rule); text-align: left; vertical-align: top; }
+thead th { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-3); font-weight: 600; }
+tbody th { font-weight: 500; }
+.num { text-align: right; white-space: nowrap; }
+tr.us { background: var(--accent-wash); }
+tr.us th { font-weight: 700; }
+tr.ship th, tr.ship td { color: var(--ink-2); }
+.pos { font-size: 0.72rem; color: var(--ink-3); letter-spacing: 0.04em; }
+.note { font-size: 0.82rem; color: var(--ink-3); padding-top: 6px; }
+.chart { margin: 0; display: grid; gap: 8px; }
+.chart svg { width: 100%; height: auto; display: block; overflow: visible; }
+figcaption { font-size: 0.82rem; color: var(--ink-3); }
+.grid { stroke: var(--grid); stroke-width: 1; }
+.baseline { stroke: var(--ink-3); stroke-width: 1; }
+.tick { fill: var(--ink-3); font-size: 11px; font-family: var(--body); }
+.axis-label { fill: var(--ink-2); font-size: 13px; font-family: var(--body); }
+.axis-label.strong { fill: var(--ink); font-weight: 700; }
+.value { fill: var(--ink); font-size: 12px; font-family: var(--body); font-variant-numeric: tabular-nums; }
+.end-label { fill: var(--ink-2); font-size: 12px; font-family: var(--body); }
+.line { fill: none; stroke-width: 2; stroke-linejoin: round; }
+.line.s1 { stroke: var(--s1); } .line.s2 { stroke: var(--s2); } .line.s3 { stroke: var(--s3); }
+.dot { stroke: var(--surface); stroke-width: 2; } .dot.s1 { fill: var(--s1); } .dot.s2 { fill: var(--s2); } .dot.s3 { fill: var(--s3); }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 0.82rem; color: var(--ink-2); }
+.sw { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+.sw.s1 { background: var(--s1); } .sw.s2 { background: var(--s2); } .sw.s3 { background: var(--s3); }
+.mark:focus { outline: none; } .mark:focus-visible rect { stroke: var(--accent); stroke-width: 2; }
+.hit:hover, .hit:focus-visible { fill: var(--accent); fill-opacity: 0.06; }
+#tip { position: fixed; pointer-events: none; background: var(--ink); color: var(--bg); font-size: 12px; padding: 6px 9px; border-radius: 6px; max-width: 280px; z-index: 5; line-height: 1.4; }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
+.two > * { min-width: 0; }
+code { font-size: 0.85em; background: var(--surface); border: 1px solid var(--rule); border-radius: 4px; padding: 1px 5px; }
+.good { color: var(--good); } .bad { color: var(--bad); }
+footer { font-size: 0.82rem; color: var(--ink-3); border-top: 1px solid var(--rule); padding-top: 16px; display: grid; gap: 6px; }
+@media (prefers-reduced-motion: no-preference) { tr { transition: background 120ms; } }
+</style>
+<main>
+<header style="display:grid;gap:12px">
+  <div class="eyebrow">Whack-A-Mole · 8-team superflex with IDP · 2026 season</div>
+  <h1>Your league’s scoring breaks Sleeper’s projections</h1>
+  <p class="lede">We replayed the 2026 season week by week, using only what was known before kickoff, and checked every projection against what players scored in this league’s settings. The clearest finding is about scoring, not about any one projection engine.</p>
+</header>
+
+<section class="verdict" aria-label="Summary">
+  <div class="eyebrow">The short answer</div>
+  <ul>
+    <li><b>Sleeper’s projections run 47% high in this league.</b> Per player and week, Sleeper projected 14.1 points; players scored 9.6. Almost all of the gap is first downs, which this league pays for and Rotowire projects about 2.3× too many of.</li>
+    <li><b>The Command Center corrects it.</b> Rescored with ratios learned on weeks 2–7, Sleeper’s average miss on weeks 8–11 falls from 7.89 to 6.36 points. In standard PPR, where nothing is custom, the same rescoring changes nothing (5.11 → 5.14), so the gain comes from this league’s settings.</li>
+    <li><b>It is a Sleeper problem, not every platform’s.</b> ESPN projects first downs at about the right rate; scored in this league’s settings it misses by 6.40, level with the corrected Sleeper numbers.</li>
+    <li><b>It fixes totals, not start/sit.</b> The inflation is spread fairly evenly, so the order of players barely moves and corrected lineups score the same as Sleeper’s. What changes is every number a manager reads as a total: matchup previews, win odds, flex choices across positions, trade values.</li>
+    <li><b>The Command Center’s own projection engine is behind the platforms</b> at ordering players. Tuning closes much of the gap, mostly through betting lines, but nothing here beats Sleeper or ESPN at that job.</li>
+  </ul>
+</section>
+
+<div class="tiles" role="list">
+  <div class="tile us" role="listitem"><b>47%</b><span>Sleeper’s projected points above what players scored, this league</span></div>
+  <div class="tile us" role="listitem"><b>6.36</b><span>pts average miss after the Command Center’s correction (raw Sleeper 7.89)</span></div>
+  <div class="tile" role="listitem"><b>0.03</b><span>change from the same correction in standard PPR: the control</span></div>
+  <div class="tile" role="listitem"><b>6.40</b><span>pts average miss for ESPN in this league’s settings, uncorrected</span></div>
+</div>
+
+<section>
+  <h2>Where the points go wrong</h2>
+  <p>Every setting this league pays for, projected against what players recorded, in points per player and week. 2,235 player-weeks: quarterbacks, running backs, receivers and tight ends who played and whom Sleeper projected 3+ points in PPR, weeks 2–11. The rows are ordered by how far Sleeper is off.</p>
+  <div class="table-wrap"><table><thead><tr><th scope="col">Setting</th><th scope="col" class="num">Pays</th><th scope="col" class="num">Sleeper projected</th><th scope="col" class="num">ESPN projected</th><th scope="col" class="num">Players scored</th></tr></thead><tbody>
+<tr><th scope="row">Passing first down</th><td class="num">1</td><td class="num bad">2.98</td><td class="num">1.51</td><td class="num">1.23</td></tr>
+<tr><th scope="row">Receiving first down</th><td class="num">1</td><td class="num bad">2.78</td><td class="num">1.37</td><td class="num">1.13</td></tr>
+<tr><th scope="row">Rushing first down</th><td class="num">1</td><td class="num bad">1.48</td><td class="num">0.88</td><td class="num">0.67</td></tr>
+<tr><th scope="row">Reception of 40+ yards</th><td class="num">2</td><td class="num bad">0.49</td><td class="num">—</td><td class="num">0.13</td></tr>
+<tr><th scope="row">Reception of 30–39 yards</th><td class="num">1</td><td class="num">0.24</td><td class="num">—</td><td class="num">0.07</td></tr>
+<tr><th scope="row">Solo tackle (IDP)</th><td class="num">2</td><td class="num">0.00</td><td class="num">—</td><td class="num">0.11</td></tr>
+<tr><th scope="row">Passing TD of 50+ yards</th><td class="num">8</td><td class="num">0.00</td><td class="num">0.13</td><td class="num">0.11</td></tr>
+<tr><th scope="row">Rushing yard</th><td class="num">0.1</td><td class="num">1.48</td><td class="num">1.51</td><td class="num">1.38</td></tr>
+<tr><th scope="row">Receiving TD of 50+ yards</th><td class="num">8</td><td class="num">0.00</td><td class="num">0.04</td><td class="num">0.10</td></tr>
+<tr><th scope="row">Receiving TD</th><td class="num">6</td><td class="num">1.10</td><td class="num">1.05</td><td class="num">1.01</td></tr>
+<tr><th scope="row">Passing TD of 40+ yards</th><td class="num">4</td><td class="num">0.00</td><td class="num">0.10</td><td class="num">0.09</td></tr>
+<tr><th scope="row">Receiving TD of 40+ yards</th><td class="num">4</td><td class="num">0.00</td><td class="num">0.03</td><td class="num">0.08</td></tr>
+<tr class="us"><th scope="row">All settings</th><td class="num"></td><td class="num">14.11</td><td class="num">10.00</td><td class="num">9.63</td></tr>
+</tbody></table><p class="note">Points per player-week. “All settings” also counts the settings not listed; any setting worth under 0.05 points a player-week is left out entirely.</p></div>
+  <p>First downs are the story: Sleeper’s projections carry about 2.4× the passing first downs players record, and the receiving and rushing rows are similar. Reception-length bonuses are inflated too. Sleeper also projects nothing at all for long-touchdown bonuses, which ESPN projects about right, so not every error runs in the same direction. ESPN has no projection for the settings marked “—”; together they were worth 0.54 points per player-week in what players actually scored.</p>
+  <div class="table-wrap"><table><thead><tr><th scope="col">First downs, 3546 player-weeks</th><th scope="col" class="num">Sleeper projected</th><th scope="col" class="num">Sleeper recorded</th><th scope="col" class="num">nflverse play-by-play</th></tr></thead><tbody>
+<tr><th scope="row">Passing</th><td class="num">6,664</td><td class="num">2,829</td><td class="num">3,275</td></tr>
+<tr><th scope="row">Rushing</th><td class="num">3,377</td><td class="num">1,607</td><td class="num">1,881</td></tr>
+<tr><th scope="row">Receiving</th><td class="num">6,463</td><td class="num">2,820</td><td class="num">3,262</td></tr>
+</tbody></table></div>
+  <p class="note">Sleeper’s recorded first downs run a little under nflverse’s play-by-play counts, but nowhere near enough to explain the gap. Recorded Sleeper stats are what this league’s matchups are scored with.</p>
+</section>
+
+<section>
+  <h2>Check it in the Sleeper app</h2>
+  <p>These numbers assume the Sleeper app shows projections scored from Rotowire’s lines in this league’s settings. That has not been checked against the app yet. Open week 11 in the league and compare a few starters:</p>
+  <div class="table-wrap"><table><thead><tr><th scope="col">Player</th><th scope="col" class="num">Sleeper, PPR</th><th scope="col" class="num">Sleeper, this league</th><th scope="col" class="num">Corrected</th><th scope="col" class="num">ESPN, this league</th><th scope="col" class="num">Scored</th></tr></thead><tbody>
+<tr><th scope="row">Joe Burrow <span class="pos">QB</span></th><td class="num">26.6</td><td class="num">54.4</td><td class="num">36.2</td><td class="num">33.8</td><td class="num">28.9</td></tr>
+<tr><th scope="row">Patrick Mahomes <span class="pos">QB</span></th><td class="num">23.4</td><td class="num">44.8</td><td class="num">28.4</td><td class="num">30.0</td><td class="num">40.2</td></tr>
+<tr><th scope="row">Josh Allen <span class="pos">QB</span></th><td class="num">24.7</td><td class="num">44.6</td><td class="num">28.3</td><td class="num">30.4</td><td class="num">7.2</td></tr>
+<tr><th scope="row">Dak Prescott <span class="pos">QB</span></th><td class="num">20.9</td><td class="num">42.2</td><td class="num">24.1</td><td class="num">30.9</td><td class="num">63.1</td></tr>
+<tr><th scope="row">Jayden Daniels <span class="pos">QB</span></th><td class="num">21.9</td><td class="num">39.9</td><td class="num">24.0</td><td class="num">22.6</td><td class="num">23.9</td></tr>
+<tr><th scope="row">Caleb Williams <span class="pos">QB</span></th><td class="num">20.0</td><td class="num">39.1</td><td class="num">22.9</td><td class="num">22.5</td><td class="num">17.1</td></tr>
+<tr><th scope="row">C.J. Stroud <span class="pos">QB</span></th><td class="num">20.5</td><td class="num">39.1</td><td class="num">23.2</td><td class="num">27.0</td><td class="num">34.4</td></tr>
+<tr><th scope="row">Trevor Lawrence <span class="pos">QB</span></th><td class="num">20.2</td><td class="num">34.8</td><td class="num">20.1</td><td class="num">23.7</td><td class="num">-3.3</td></tr>
+</tbody></table></div>
+  <p class="note">If the app’s projected points match the “Sleeper, this league” column, the finding stands as written. If they match the PPR column, Sleeper is already scoring projections differently and this section needs to be redone.</p>
+</section>
+
+<section>
+  <h2>How far this goes</h2>
+  <p>This is one league, with unusually heavy custom scoring: a point per first down, reception-length and long-touchdown bonuses, and 6-point passing touchdowns. How much the correction is worth depends on how much a league pays for the stats Rotowire projects badly. A league that pays first downs will see most of this effect; a standard PPR league will see none. A second league with different settings would show where between those two most leagues fall.</p>
+</section>
+
+<section>
+  <h2>The projection engine</h2>
+  <p>The rest of this report tests the Command Center’s own projection engine against the platforms. It is a separate question from the scoring correction above.</p>
+</section>
+
+<section>
+  <h2>How it was tested</h2>
+  <p>Each week’s projection was rebuilt from the data that existed that morning: Sleeper stat lines, nflverse usage and expected points, the defense-vs-position table, replacement lines and the official injury report, all cut to the weeks before it. Nothing from that week or later leaked in.</p>
+  <p>The tuning was done on weeks 2–7 only. The settings were then frozen and judged on weeks 8–11. Those weeks have now been used to judge two rounds of changes, so they are no longer untouched: treat the tuned numbers as promising until they hold on another season. Every source played by the same rules: the same rosters, the same opponent scores, and the same pregame availability (a player Sleeper projected for 0 was treated as inactive for everyone).</p>
+</section>
+
+<section>
+  <h2>Setting lineups</h2>
+  <p>For every team and every held-out week, each source set the best legal lineup from that team’s actual roster. IDP slots were left as the manager set them, the same for every source. The lineup was scored with Sleeper’s official points and played against the opponent’s real score.</p>
+  <figure class="chart"><svg viewBox="0 0 700 324" role="img" aria-label="Points per week each source's lineups gained or lost against the lineups managers actually set"><line x1="264.4552475757316" x2="264.4552475757316" y1="18" y2="300" class="grid"/><text x="264.4552475757316" y="316" text-anchor="middle" class="tick">-23</text><line x1="352.71578134385993" x2="352.71578134385993" y1="18" y2="300" class="grid"/><text x="352.71578134385993" y="316" text-anchor="middle" class="tick">-12</text><line x1="449" x2="449" y1="18" y2="300" class="baseline"/><text x="449" y="316" text-anchor="middle" class="tick">0</text><line x1="545.2842186561401" x2="545.2842186561401" y1="18" y2="300" class="grid"/><text x="545.2842186561401" y="316" text-anchor="middle" class="tick">+12</text><line x1="633.5447524242684" x2="633.5447524242684" y1="18" y2="300" class="grid"/><text x="633.5447524242684" y="316" text-anchor="middle" class="tick">+23</text><g class="mark" data-tip="Command Center hybrid: -1.4 pts/week, 17 of 32 wins" tabindex="0"><rect x="0" y="24" width="700" height="34" fill="transparent"/>
+<text x="250" y="45" text-anchor="end" class="axis-label strong">Command Center hybrid</text>
+<rect x="438.007551703424" y="33" width="10.992448296576015" height="16" rx="3" fill="var(--accent)"/>
+<text x="432.007551703424" y="45" text-anchor="end" class="value">-1.4</text></g>
+<g class="mark" data-tip="Command Center (tuned): -3.4 pts/week, 16 of 32 wins" tabindex="0"><rect x="0" y="58" width="700" height="34" fill="transparent"/>
+<text x="250" y="79" text-anchor="end" class="axis-label strong">Command Center (tuned)</text>
+<rect x="421.80773191452846" y="67" width="27.19226808547154" height="16" rx="3" fill="var(--accent)"/>
+<text x="415.80773191452846" y="79" text-anchor="end" class="value">-3.4</text></g>
+<g class="mark" data-tip="Command Center (shipping): -12.2 pts/week, 16 of 32 wins" tabindex="0"><rect x="0" y="92" width="700" height="34" fill="transparent"/>
+<text x="250" y="113" text-anchor="end" class="axis-label">Command Center (shipping)</text>
+<rect x="351.08697331159357" y="101" width="97.91302668840643" height="16" rx="3" fill="var(--ship)"/>
+<text x="345.08697331159357" y="113" text-anchor="end" class="value">-12.2</text></g>
+<g class="mark" data-tip="Sleeper (Rotowire): -1.6 pts/week, 17 of 32 wins" tabindex="0"><rect x="0" y="126" width="700" height="34" fill="transparent"/>
+<text x="250" y="147" text-anchor="end" class="axis-label">Sleeper (Rotowire)</text>
+<rect x="436.1621041791813" y="135" width="12.837895820818687" height="16" rx="3" fill="var(--neutral-mark)"/>
+<text x="430.1621041791813" y="147" text-anchor="end" class="value">-1.6</text></g>
+<g class="mark" data-tip="Sleeper, rescored by Command Center: -1.6 pts/week, 17 of 32 wins" tabindex="0"><rect x="0" y="160" width="700" height="34" fill="transparent"/>
+<text x="250" y="181" text-anchor="end" class="axis-label">Sleeper, rescored by Command Center</text>
+<rect x="435.89732257787693" y="169" width="13.102677422123065" height="16" rx="3" fill="var(--neutral-mark)"/>
+<text x="429.89732257787693" y="181" text-anchor="end" class="value">-1.6</text></g>
+<g class="mark" data-tip="Season average: -14.1 pts/week, 16 of 32 wins" tabindex="0"><rect x="0" y="194" width="700" height="34" fill="transparent"/>
+<text x="250" y="215" text-anchor="end" class="axis-label">Season average</text>
+<rect x="336.1548957350039" y="203" width="112.84510426499611" height="16" rx="3" fill="var(--neutral-mark)"/>
+<text x="330.1548957350039" y="215" text-anchor="end" class="value">-14.1</text></g>
+<g class="mark" data-tip="Last week: -9.5 pts/week, 15 of 32 wins" tabindex="0"><rect x="0" y="228" width="700" height="34" fill="transparent"/>
+<text x="250" y="249" text-anchor="end" class="axis-label">Last week</text>
+<rect x="372.87930146743327" y="237" width="76.12069853256673" height="16" rx="3" fill="var(--neutral-mark)"/>
+<text x="366.87930146743327" y="249" text-anchor="end" class="value">-9.5</text></g>
+<g class="mark" data-tip="Perfect hindsight: +23.3 pts/week, 21 of 32 wins" tabindex="0"><rect x="0" y="262" width="700" height="34" fill="transparent"/>
+<text x="250" y="283" text-anchor="end" class="axis-label">Perfect hindsight</text>
+<rect x="449" y="271" width="187" height="16" rx="3" fill="var(--neutral-mark)"/>
+<text x="642" y="283" text-anchor="start" class="value">+23.3</text></g></svg>
+<figcaption>Points per week against the lineup the manager actually set, weeks 8–11, 8 teams. Right of zero means better than what managers did.</figcaption></figure>
+  <div class="table-wrap"><table><thead><tr><th scope="col">Lineup set by</th><th scope="col" class="num">Points / week</th><th scope="col" class="num">vs. manager</th><th scope="col" class="num">Matchups won</th></tr></thead><tbody>
+<tr><th scope="row">Lineup the manager set</th><td class="num">231.7</td><td class="num">—</td><td class="num">16 of 32</td></tr>
+<tr class="us"><th scope="row">Command Center hybrid</th><td class="num">230.3</td><td class="num">-1.4</td><td class="num">17 of 32</td></tr>
+<tr class="us"><th scope="row">Command Center (tuned)</th><td class="num">228.3</td><td class="num">-3.4</td><td class="num">16 of 32</td></tr>
+<tr class="ship"><th scope="row">Command Center (shipping)</th><td class="num">219.5</td><td class="num">-12.2</td><td class="num">16 of 32</td></tr>
+<tr><th scope="row">Sleeper (Rotowire)</th><td class="num">230.1</td><td class="num">-1.6</td><td class="num">17 of 32</td></tr>
+<tr><th scope="row">Sleeper, rescored by Command Center</th><td class="num">230.0</td><td class="num">-1.6</td><td class="num">17 of 32</td></tr>
+<tr><th scope="row">Season average</th><td class="num">217.6</td><td class="num">-14.1</td><td class="num">16 of 32</td></tr>
+<tr><th scope="row">Last week</th><td class="num">222.2</td><td class="num">-9.5</td><td class="num">15 of 32</td></tr>
+<tr><th scope="row">Perfect hindsight</th><td class="num">255.0</td><td class="num">+23.3</td><td class="num">21 of 32</td></tr>
+</tbody></table></div>
+  <p class="note">32 team-weeks is a small sample: one bad Sunday moves these numbers by a point. The tuned engine ranks #5 of 8 here; treat the gap to Sleeper as a tie, and the gap to the shipping engine (+8.8 a week) as real.</p>
+</section>
+
+<section>
+  <h2>Ranking players</h2>
+  <p>Lineups and waivers come down to ordering players within a position. Rank correlation measures that, from 0 (random) to 1 (perfect order), within each position and week. The pool is every quarterback, running back, receiver and tight end a manager would weigh: rostered in the league or projected 3+ points, with a week he didn’t play counted as zero.</p>
+  <div class="two">
+    <div class="table-wrap"><table><caption>League scoring, weeks 8–11</caption><thead><tr><th scope="col">Source</th><th scope="col" class="num">Rank correlation</th><th scope="col" class="num">Average miss</th><th scope="col" class="num">Player-weeks</th></tr></thead><tbody>
+<tr><th scope="row">ESPN</th><td class="num">0.49</td><td class="num">6.40</td><td class="num">893</td></tr>
+<tr><th scope="row">Sleeper (Rotowire)</th><td class="num">0.49</td><td class="num">7.89</td><td class="num">894</td></tr>
+<tr><th scope="row">Sleeper, rescored by Command Center</th><td class="num">0.48</td><td class="num">6.36</td><td class="num">894</td></tr>
+<tr class="us"><th scope="row">Command Center hybrid</th><td class="num">0.46</td><td class="num">6.42</td><td class="num">894</td></tr>
+<tr><th scope="row">Season average</th><td class="num">0.43</td><td class="num">6.64</td><td class="num">885</td></tr>
+<tr class="us"><th scope="row">Command Center (tuned)</th><td class="num">0.43</td><td class="num">6.52</td><td class="num">894</td></tr>
+<tr class="ship"><th scope="row">Command Center (shipping)</th><td class="num">0.34</td><td class="num">6.95</td><td class="num">894</td></tr>
+<tr><th scope="row">Last week</th><td class="num">0.28</td><td class="num">8.62</td><td class="num">885</td></tr>
+</tbody></table></div>
+    <div class="table-wrap"><table><caption>Standard PPR, weeks 8–11</caption><thead><tr><th scope="col">Source</th><th scope="col" class="num">Rank correlation</th><th scope="col" class="num">Average miss</th><th scope="col" class="num">Player-weeks</th></tr></thead><tbody>
+<tr><th scope="row">Sleeper (Rotowire)</th><td class="num">0.49</td><td class="num">5.11</td><td class="num">854</td></tr>
+<tr><th scope="row">Sleeper, rescored by Command Center</th><td class="num">0.49</td><td class="num">5.14</td><td class="num">854</td></tr>
+<tr><th scope="row">ESPN</th><td class="num">0.49</td><td class="num">5.10</td><td class="num">853</td></tr>
+<tr class="us"><th scope="row">Command Center hybrid</th><td class="num">0.47</td><td class="num">5.19</td><td class="num">854</td></tr>
+<tr class="us"><th scope="row">Command Center (tuned)</th><td class="num">0.44</td><td class="num">5.38</td><td class="num">854</td></tr>
+<tr><th scope="row">Season average</th><td class="num">0.44</td><td class="num">5.33</td><td class="num">845</td></tr>
+<tr class="ship"><th scope="row">Command Center (shipping)</th><td class="num">0.35</td><td class="num">5.60</td><td class="num">854</td></tr>
+<tr><th scope="row">Last week</th><td class="num">0.30</td><td class="num">7.05</td><td class="num">845</td></tr>
+</tbody></table></div>
+  </div>
+  <div class="table-wrap"><table><caption>Team defenses, league scoring, weeks 8–11</caption><thead><tr><th scope="col">Source</th><th scope="col" class="num">Rank correlation</th><th scope="col" class="num">Average miss</th><th scope="col" class="num">Player-weeks</th></tr></thead><tbody>
+<tr><th scope="row">Sleeper (Rotowire)</th><td class="num">0.48</td><td class="num">18.37</td><td class="num">108</td></tr>
+<tr class="us"><th scope="row">Command Center hybrid</th><td class="num">0.48</td><td class="num">18.14</td><td class="num">108</td></tr>
+<tr><th scope="row">Sleeper, rescored by Command Center</th><td class="num">0.48</td><td class="num">18.14</td><td class="num">108</td></tr>
+<tr class="us"><th scope="row">Command Center (tuned)</th><td class="num">0.41</td><td class="num">14.65</td><td class="num">108</td></tr>
+<tr><th scope="row">Season average</th><td class="num">0.13</td><td class="num">16.33</td><td class="num">108</td></tr>
+<tr><th scope="row">Last week</th><td class="num">0.13</td><td class="num">19.69</td><td class="num">108</td></tr>
+<tr class="ship"><th scope="row">Command Center (shipping)</th><td class="num">0.11</td><td class="num">16.70</td><td class="num">108</td></tr>
+<tr><th scope="row">ESPN</th><td class="num">0.00</td><td class="num">—</td><td class="num">0</td></tr>
+</tbody></table></div>
+  <p>Team defenses were the shipping engine’s worst position. It projected them from raw season pace with no prior and no opponent, so hot starts carried over and defenses were ranked almost at random. Rating each week’s opponent by its betting-line implied total, and regressing toward the position average, moved its rank correlation from 0.11 to 0.41.</p>
+</section>
+
+<section>
+  <h2>Close start/sit calls</h2>
+  <p>Pairs of same-position players whose projections, averaged across sources, were within 3 points of each other: the decisions managers agonize over. Each source starts whichever it projects higher.</p>
+  <div class="table-wrap"><table><thead><tr><th scope="col">Source</th><th scope="col" class="num">Right call</th><th scope="col" class="num">Calls</th></tr></thead><tbody>
+<tr><th scope="row">ESPN</th><td class="num">52.1%</td><td class="num">1282</td></tr>
+<tr class="us"><th scope="row">Command Center (tuned)</th><td class="num">52.0%</td><td class="num">1275</td></tr>
+<tr><th scope="row">Sleeper (Rotowire)</th><td class="num">51.8%</td><td class="num">1283</td></tr>
+<tr><th scope="row">Sleeper, rescored by Command Center</th><td class="num">50.9%</td><td class="num">1282</td></tr>
+<tr><th scope="row">Last week</th><td class="num">50.5%</td><td class="num">1278</td></tr>
+<tr class="us"><th scope="row">Command Center hybrid</th><td class="num">50.1%</td><td class="num">1280</td></tr>
+<tr><th scope="row">Season average</th><td class="num">47.1%</td><td class="num">1283</td></tr>
+<tr class="ship"><th scope="row">Command Center (shipping)</th><td class="num">47.0%</td><td class="num">1270</td></tr>
+</tbody></table></div>
+  <p class="note">1,283 pairs, weeks 8–11. Close calls are close to a coin flip for everyone; 50% is chance.</p>
+</section>
+
+<section>
+  <h2>Waiver pickups</h2>
+  <p>Each week and position, each source named its best player on no roster in the league. Points are what that player then scored.</p>
+  <div class="table-wrap"><table><thead><tr><th scope="col">Source</th><th scope="col" class="num">That week</th><th scope="col" class="num">Next 3 weeks, per week</th></tr></thead><tbody>
+<tr><th scope="row">Last week</th><td class="num">6.2</td><td class="num">8.0</td></tr>
+<tr><th scope="row">ESPN</th><td class="num">8.0</td><td class="num">7.3</td></tr>
+<tr><th scope="row">Sleeper (Rotowire)</th><td class="num">8.0</td><td class="num">6.9</td></tr>
+<tr><th scope="row">Sleeper, rescored by Command Center</th><td class="num">7.3</td><td class="num">6.4</td></tr>
+<tr><th scope="row">Season average</th><td class="num">5.2</td><td class="num">5.6</td></tr>
+<tr class="us"><th scope="row">Command Center hybrid</th><td class="num">5.1</td><td class="num">4.9</td></tr>
+<tr class="us"><th scope="row">Command Center (tuned)</th><td class="num">3.7</td><td class="num">4.2</td></tr>
+<tr class="ship"><th scope="row">Command Center (shipping)</th><td class="num">4.3</td><td class="num">2.3</td></tr>
+</tbody></table></div>
+  <p class="note">The Command Center’s pickups trail Sleeper’s here. A player with no games this season is projected low by design, so it finds breakouts a week late; Sleeper’s news-driven projections see a starter’s injury or a promotion before the box scores do.</p>
+</section>
+
+
+<section>
+  <h2>The shipping engine, all 10 weeks</h2>
+  <p>The baseline, unchanged: how the engine in the app today compares with every outside source over weeks 2–11.</p>
+  <figure class="chart"><svg viewBox="0 0 640 260" role="img" aria-label="Average miss per player by week for Command Center, Sleeper and ESPN"><line x1="40" x2="490" y1="228" y2="228" class="grid"/><text x="32" y="232" text-anchor="end" class="tick">5</text><line x1="40" x2="490" y1="175" y2="175" class="grid"/><text x="32" y="179" text-anchor="end" class="tick">6</text><line x1="40" x2="490" y1="122" y2="122" class="grid"/><text x="32" y="126" text-anchor="end" class="tick">7</text><line x1="40" x2="490" y1="69" y2="69" class="grid"/><text x="32" y="73" text-anchor="end" class="tick">8</text><line x1="40" x2="490" y1="16" y2="16" class="grid"/><text x="32" y="20" text-anchor="end" class="tick">9</text><text x="40" y="250" text-anchor="middle" class="tick">W2</text><text x="90" y="250" text-anchor="middle" class="tick">W3</text><text x="140" y="250" text-anchor="middle" class="tick">W4</text><text x="190" y="250" text-anchor="middle" class="tick">W5</text><text x="240" y="250" text-anchor="middle" class="tick">W6</text><text x="290" y="250" text-anchor="middle" class="tick">W7</text><text x="340" y="250" text-anchor="middle" class="tick">W8</text><text x="390" y="250" text-anchor="middle" class="tick">W9</text><text x="440" y="250" text-anchor="middle" class="tick">W10</text><text x="490" y="250" text-anchor="middle" class="tick">W11</text><polyline points="40.0,145.3 90.0,189.0 140.0,86.7 190.0,77.5 240.0,145.6 290.0,141.5 340.0,106.3 390.0,168.4 440.0,74.1 490.0,154.4" class="line s1"/><circle cx="490" cy="154.38299999999998" r="4" class="dot s1"/><text x="500" y="158.38299999999998" class="end-label">Command Center (shipping)</text><polyline points="40.0,148.5 90.0,183.3 140.0,120.3 190.0,125.0 240.0,181.2 290.0,172.1 340.0,137.2 390.0,167.6 440.0,87.8 490.0,189.0" class="line s2"/><circle cx="490" cy="188.99200000000002" r="4" class="dot s2"/><text x="500" y="192.99200000000002" class="end-label">Sleeper</text><polyline points="40.0,148.6 90.0,176.4 140.0,122.6 190.0,118.1 240.0,192.6 290.0,163.4 340.0,135.7 390.0,167.3 440.0,98.1 490.0,193.1" class="line s3"/><circle cx="490" cy="193.073" r="4" class="dot s3"/><text x="500" y="207.99200000000002" class="end-label">ESPN</text><rect class="mark hit" data-tip="Week 2 (93 player-weeks): Command Center (shipping) 6.56 · Sleeper 6.50 · ESPN 6.50" tabindex="0" x="15" y="16" width="50" height="212" fill="transparent"/><rect class="mark hit" data-tip="Week 3 (92 player-weeks): Command Center (shipping) 5.74 · Sleeper 5.84 · ESPN 5.97" tabindex="0" x="65" y="16" width="50" height="212" fill="transparent"/><rect class="mark hit" data-tip="Week 4 (87 player-weeks): Command Center (shipping) 7.67 · Sleeper 7.03 · ESPN 6.99" tabindex="0" x="115" y="16" width="50" height="212" fill="transparent"/><rect class="mark hit" data-tip="Week 5 (83 player-weeks): Command Center (shipping) 7.84 · Sleeper 6.94 · ESPN 7.07" tabindex="0" x="165" y="16" width="50" height="212" fill="transparent"/><rect class="mark hit" data-tip="Week 6 (71 player-weeks): Command Center (shipping) 6.55 · Sleeper 5.88 · ESPN 5.67" tabindex="0" x="215" y="16" width="50" height="212" fill="transparent"/><rect class="mark hit" data-tip="Week 7 (78 player-weeks): Command Center (shipping) 6.63 · Sleeper 6.05 · ESPN 6.22" tabindex="0" x="265" y="16" width="50" height="212" fill="transparent"/><rect class="mark hit" data-tip="Week 8 (82 player-weeks): Command Center (shipping) 7.30 · Sleeper 6.71 · ESPN 6.74" tabindex="0" x="315" y="16" width="50" height="212" fill="transparent"/><rect class="mark hit" data-tip="Week 9 (86 player-weeks): Command Center (shipping) 6.13 · Sleeper 6.14 · ESPN 6.15" tabindex="0" x="365" y="16" width="50" height="212" fill="transparent"/><rect class="mark hit" data-tip="Week 10 (89 player-weeks): Command Center (shipping) 7.90 · Sleeper 7.65 · ESPN 7.45" tabindex="0" x="415" y="16" width="50" height="212" fill="transparent"/><rect class="mark hit" data-tip="Week 11 (77 player-weeks): Command Center (shipping) 6.39 · Sleeper 5.74 · ESPN 5.66" tabindex="0" x="465" y="16" width="50" height="212" fill="transparent"/></svg>
+<figcaption>Average miss per player (points, standard PPR, rostered players), each week. Lower is better.</figcaption>
+<div class="legend"><span><i class="sw s1"></i>Command Center (shipping)</span><span><i class="sw s2"></i>Sleeper (Rotowire)</span><span><i class="sw s3"></i>ESPN</span></div></figure>
+  <div class="two">
+    <div><h3>Standard PPR, rostered players</h3><div class="table-wrap"><table><thead><tr><th scope="col">Source</th><th scope="col" class="num">Average miss</th><th scope="col" class="num">95% range</th><th scope="col" class="num">Bias</th><th scope="col" class="num">Rank corr.</th></tr></thead><tbody>
+<tr><th scope="row">ESPN</th><td class="num">6.46</td><td class="num">6.11–6.80</td><td class="num">+0.3</td><td class="num">0.34</td></tr>
+<tr><th scope="row">Sleeper (Rotowire)</th><td class="num">6.47</td><td class="num">6.11–6.83</td><td class="num">+0.2</td><td class="num">0.34</td></tr>
+<tr class="ship"><th scope="row">Command Center (shipping)</th><td class="num">6.87</td><td class="num">6.40–7.32</td><td class="num">+0.3</td><td class="num">0.29</td></tr>
+<tr><th scope="row">Season average</th><td class="num">7.41</td><td class="num">6.73–8.02</td><td class="num">+0.7</td><td class="num">0.24</td></tr>
+<tr><th scope="row">Last week</th><td class="num">9.07</td><td class="num">8.63–9.51</td><td class="num">+0.8</td><td class="num">0.15</td></tr>
+</tbody></table><p class="note">838 player-weeks. Bias above zero means the source projects too high on average.</p></div></div>
+    <div><h3>League scoring, rostered players</h3><div class="table-wrap"><table><thead><tr><th scope="col">Source</th><th scope="col" class="num">Average miss</th><th scope="col" class="num">95% range</th><th scope="col" class="num">Bias</th><th scope="col" class="num">Rank corr.</th></tr></thead><tbody>
+<tr><th scope="row">ESPN</th><td class="num">8.69</td><td class="num">8.07–9.30</td><td class="num">+0.4</td><td class="num">0.34</td></tr>
+<tr class="ship"><th scope="row">Command Center (shipping)</th><td class="num">8.93</td><td class="num">8.18–9.69</td><td class="num">+0.0</td><td class="num">0.25</td></tr>
+<tr><th scope="row">Season average</th><td class="num">10.00</td><td class="num">8.95–11.12</td><td class="num">+0.7</td><td class="num">0.20</td></tr>
+<tr><th scope="row">Sleeper (Rotowire)</th><td class="num">10.82</td><td class="num">10.41–11.22</td><td class="num">+6.9</td><td class="num">0.32</td></tr>
+<tr><th scope="row">Last week</th><td class="num">11.77</td><td class="num">10.71–12.82</td><td class="num">+1.0</td><td class="num">0.16</td></tr>
+</tbody></table><p class="note">838 player-weeks. Bias above zero means the source projects too high on average.</p></div></div>
+  </div>
+  <p>It beats last week’s points clearly, and season average narrowly. It loses to both platforms in PPR. In league scoring its smaller average miss is mostly Sleeper’s first-down inflation: Sleeper still orders players better.</p>
+</section>
+
+<section>
+  <h2>What tuning changed</h2>
+  <div class="table-wrap"><table><thead><tr><th scope="col">Setting</th><th scope="col">Shipping</th><th scope="col">Tuned</th><th scope="col">What it does</th></tr></thead><tbody>
+<tr><th scope="row">Replacement-line prior</th><td>× 1</td><td>× 0.2</td><td>What a player with no history regresses toward. Shipping uses the last starter’s level, so unknown backups looked like starters.</td></tr>
+<tr><th scope="row">Expected-points prior</th><td>3+ weeks</td><td>3+ week</td><td>Weeks of usage data before his own expected points can be the prior.</td></tr>
+<tr><th scope="row">Regression strength</th><td>4 games</td><td>8 games</td><td>Games at which this season and the prior count equally.</td></tr>
+<tr><th scope="row">Usage-level blend</th><td>0.0%</td><td>25.0%</td><td>Share of the pace pulled toward his expected points in league scoring.</td></tr>
+<tr><th scope="row">Team implied total</th><td>off</td><td>weight 1</td><td>Skill players on teams the betting line expects to score more are bumped up, within ±25%.</td></tr>
+<tr><th scope="row">Defense vs. opponent line</th><td>off</td><td>weight 1</td><td>Team defenses facing a low implied total are bumped up, within ±25%.</td></tr>
+<tr><th scope="row">Defense prior</th><td>none</td><td>position average</td><td>Defenses regress toward the league average instead of riding a hot start.</td></tr>
+<tr><th scope="row">Last season, in-season</th><td>dropped after week 3</td><td>kept as the prior</td><td>Whether a veteran regresses toward last season once this season is the stats season.</td></tr>
+<tr><th scope="row">Quarterback regression</th><td>same as others</td><td>same as others</td><td>Quarterback projections were spread too wide; a stronger pull toward the prior was tried.</td></tr>
+<tr><th scope="row">Usage factor</th><td>on</td><td>on</td><td>Recent expected points against the season, ±20%.</td></tr>
+<tr><th scope="row">Injury report</th><td>ignored</td><td>Out × 0, Doubtful × 1, Questionable × 0.9</td><td>The official designation, published before the game.</td></tr>
+</tbody></table></div>
+  <p class="note">116 settings were evaluated on weeks 2–7, one change at a time from the shipping settings until nothing improved. The replacement-line prior was not allowed to reach zero, so a rostered player with no games still gets a number. These are experiments until they are ported to the iOS and macOS engine and confirmed on another season.</p>
+  <div class="table-wrap"><table><thead><tr><th scope="col">Player</th><th scope="col" class="num">Week</th><th scope="col" class="num">Shipping</th><th scope="col" class="num">Tuned</th><th scope="col" class="num">Sleeper</th><th scope="col" class="num">Scored</th></tr></thead><tbody>
+<tr><th scope="row">Gregory Desrosiers Jr. <span class="pos">RB</span></th><td class="num">W9</td><td class="num">16.8</td><td class="num">3.1</td><td class="num">5.9</td><td class="num">3.0</td></tr>
+<tr><th scope="row">Jashaun Corbin <span class="pos">RB</span></th><td class="num">W11</td><td class="num">16.4</td><td class="num">4.1</td><td class="num">6.3</td><td class="num">4.7</td></tr>
+<tr><th scope="row">Carson Beck <span class="pos">QB</span></th><td class="num">W10</td><td class="num">21.7</td><td class="num">3.2</td><td class="num">13.5</td><td class="num">-15.5</td></tr>
+</tbody></table></div>
+  <p class="note">The players the shipping engine over-projected most: no games this season, no last season, and a replacement line set by starters.</p>
+</section>
+
+<section>
+  <h2>The hybrid</h2>
+  <p>For each position, the hybrid uses whichever of two sources ranked it better on weeks 2–7: Sleeper’s projection rescored for this league, or the tuned Command Center. The choice was fixed before any held-out week was scored.</p>
+  <div class="table-wrap"><table><thead><tr><th scope="col">Position</th><th scope="col">Hybrid uses</th></tr></thead><tbody>
+<tr><th scope="row">QB</th><td>Sleeper, rescored by Command Center</td></tr>
+<tr><th scope="row">RB</th><td>Sleeper, rescored by Command Center</td></tr>
+<tr><th scope="row">WR</th><td>Sleeper, rescored by Command Center</td></tr>
+<tr><th scope="row">TE</th><td>Command Center (tuned)</td></tr>
+<tr><th scope="row">K</th><td>Command Center (tuned)</td></tr>
+<tr><th scope="row">DEF</th><td>Sleeper, rescored by Command Center</td></tr>
+  </tbody></table></div>
+  <p>On weeks 8–11 it ranked players at 0.46 against 0.48 for rescored Sleeper alone, so the per-position choices did not hold up out of sample. Its value is the rescoring underneath it.</p>
+</section>
+
+<section>
+  <h2>What each change is worth</h2>
+  <p>The tuned settings with one change switched back to shipping, scored on weeks 8–11 in league scoring. A drop from the first row means the change was helping.</p>
+  <div class="table-wrap"><table><thead><tr><th scope="col">Settings</th><th scope="col" class="num">Player rank corr.</th><th scope="col" class="num">Defense rank corr.</th><th scope="col" class="num">Lineup pts/week</th></tr></thead><tbody>
+<tr class="us"><th scope="row">All tuned settings</th><td class="num">0.43</td><td class="num">0.41</td><td class="num">-3.4</td></tr>
+<tr><th scope="row">Without betting lines</th><td class="num">0.41</td><td class="num">0.12</td><td class="num">-10.3</td></tr>
+<tr><th scope="row">Without the smaller no-history prior</th><td class="num">0.40</td><td class="num">0.41</td><td class="num">-3.1</td></tr>
+<tr><th scope="row">Without last season as a prior</th><td class="num">0.44</td><td class="num">0.41</td><td class="num">-2.4</td></tr>
+<tr><th scope="row">Without the defense prior</th><td class="num">0.43</td><td class="num">0.30</td><td class="num">-4.5</td></tr>
+<tr><th scope="row">Without the injury report</th><td class="num">0.43</td><td class="num">0.41</td><td class="num">-2.5</td></tr>
+<tr><th scope="row">Without the expected-points blend</th><td class="num">0.43</td><td class="num">0.41</td><td class="num">-3.9</td></tr>
+<tr><th scope="row">Also dropping the usage factor</th><td class="num">0.44</td><td class="num">0.41</td><td class="num">-5.4</td></tr>
+<tr><th scope="row">Also a separate QB regression (20 games)</th><td class="num">0.43</td><td class="num">0.41</td><td class="num">-3.8</td></tr>
+<tr><th scope="row">Shipping settings</th><td class="num">0.34</td><td class="num">0.11</td><td class="num">-12.2</td></tr>
+  </tbody></table></div>
+  <p class="note">Lineup points are against what managers set. The last two “also” rows are changes tuning turned down on weeks 2–7.</p>
+</section>
+
+<section>
+  <h2>Biggest wins and misses</h2>
+  <div class="two">
+    <div class="table-wrap"><table><caption>Tuned engine closest vs. Sleeper, weeks 8–11</caption><thead><tr><th scope="col">Player</th><th scope="col" class="num">Week</th><th scope="col" class="num">Command Center</th><th scope="col" class="num">Sleeper</th><th scope="col" class="num">Scored</th></tr></thead><tbody><tr><th scope="row">Drake Maye <span class="pos">QB</span></th><td class="num">W9</td><td class="num">19.8</td><td class="num">38.3</td><td class="num">7.3</td></tr>
+<tr><th scope="row">Bryce Young <span class="pos">QB</span></th><td class="num">W10</td><td class="num">16.0</td><td class="num">34.5</td><td class="num">2.1</td></tr>
+<tr><th scope="row">Bijan Robinson <span class="pos">RB</span></th><td class="num">W8</td><td class="num">13.8</td><td class="num">32.2</td><td class="num">9.6</td></tr>
+<tr><th scope="row">Caleb Williams <span class="pos">QB</span></th><td class="num">W9</td><td class="num">16.2</td><td class="num">34.9</td><td class="num">16.6</td></tr>
+<tr><th scope="row">Bryce Young <span class="pos">QB</span></th><td class="num">W8</td><td class="num">11.9</td><td class="num">29.5</td><td class="num">-1.6</td></tr>
+<tr><th scope="row">Aaron Rodgers <span class="pos">QB</span></th><td class="num">W10</td><td class="num">13.2</td><td class="num">30.5</td><td class="num">6.0</td></tr></tbody></table></div>
+    <div class="table-wrap"><table><caption>Tuned engine furthest vs. Sleeper, weeks 8–11</caption><thead><tr><th scope="col">Player</th><th scope="col" class="num">Week</th><th scope="col" class="num">Command Center</th><th scope="col" class="num">Sleeper</th><th scope="col" class="num">Scored</th></tr></thead><tbody><tr><th scope="row">J.J. McCarthy <span class="pos">QB</span></th><td class="num">W10</td><td class="num">8.8</td><td class="num">30.6</td><td class="num">31.1</td></tr>
+<tr><th scope="row">Patrick Mahomes <span class="pos">QB</span></th><td class="num">W8</td><td class="num">12.6</td><td class="num">32.1</td><td class="num">48.6</td></tr>
+<tr><th scope="row">Emmett Johnson <span class="pos">RB</span></th><td class="num">W11</td><td class="num">10.8</td><td class="num">29.1</td><td class="num">28.3</td></tr>
+<tr><th scope="row">Cam Ward <span class="pos">QB</span></th><td class="num">W11</td><td class="num">13.6</td><td class="num">30.2</td><td class="num">31.7</td></tr>
+<tr><th scope="row">Emmett Johnson <span class="pos">RB</span></th><td class="num">W10</td><td class="num">6.7</td><td class="num">23.2</td><td class="num">34.1</td></tr>
+<tr><th scope="row">Joe Burrow <span class="pos">QB</span></th><td class="num">W10</td><td class="num">27.4</td><td class="num">42.5</td><td class="num">65.3</td></tr></tbody></table></div>
+  </div>
+  <p>The biggest misses are proven players having a big week after a slow start. Keeping last season as a prior was meant to help with those; the table above shows how much it did on these weeks.</p>
+</section>
+
+<footer>
+  <div>Snapshot 2026-11-30, engine at commit <code>79d9775</code>. Excluded: Week 1 (no in-season history for the naive baselines) and week 12 (only partly played when snapshotted).</div>
+  <div>Sources: Sleeper projections (Rotowire) and stat lines; ESPN projections, its stat ids mapped to Sleeper’s keys and scored like every other source (skill positions only; ESPN is left out of full-lineup tests because its kicker and defense stats aren’t mapped); nflverse weekly stats, usage, injury report and closing betting lines. Average-miss ranges are 95% block-bootstrap intervals over weeks.</div>
+  <div>Reproduce: <code>npm run backtest:fetch</code> then <code>npm run backtest</code>.</div>
+</footer>
+</main>
+<div id="tip" hidden></div>
+<script>
+(() => {
+  const tip = document.getElementById('tip');
+  const show = (el, x, y) => { tip.textContent = el.dataset.tip; tip.hidden = false; const w = tip.offsetWidth; tip.style.left = Math.min(x + 12, innerWidth - w - 12) + 'px'; tip.style.top = (y + 14) + 'px'; };
+  document.querySelectorAll('[data-tip]').forEach((el) => {
+    el.addEventListener('pointermove', (e) => show(el, e.clientX, e.clientY));
+    el.addEventListener('pointerleave', () => { tip.hidden = true; });
+    el.addEventListener('focus', () => { const b = el.getBoundingClientRect(); show(el, b.left + b.width / 2, b.top); });
+    el.addEventListener('blur', () => { tip.hidden = true; });
+  });
+})();
+</script>

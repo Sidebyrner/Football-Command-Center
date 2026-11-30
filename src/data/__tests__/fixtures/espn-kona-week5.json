@@ -1,0 +1,152 @@
+{
+ "players": [
+  {
+   "id": 4429795,
+   "onTeamId": 0,
+   "player": {
+    "id": 4429795,
+    "fullName": "Jahmyr Gibbs",
+    "defaultPositionId": 2,
+    "proTeamId": 8,
+    "stats": [
+     {
+      "appliedTotal": 27.00082604,
+      "externalId": "20265",
+      "id": "1120265",
+      "proTeamId": 0,
+      "scoringPeriodId": 5,
+      "seasonId": 2026,
+      "statSourceId": 1,
+      "statSplitTypeId": 1,
+      "stats": {
+       "23": 20.49845189,
+       "24": 97.05008003,
+       "25": 1.147549159,
+       "42": 41.39197422,
+       "53": 4.854396586,
+       "58": 6.183341894
+      }
+     },
+     {
+      "appliedTotal": 37.7,
+      "externalId": "401872991",
+      "id": "01401872991",
+      "proTeamId": 8,
+      "scoringPeriodId": 5,
+      "seasonId": 2026,
+      "statSourceId": 0,
+      "statSplitTypeId": 1,
+      "stats": {
+       "23": 25.0,
+       "24": 151.0,
+       "25": 2.0,
+       "41": 5.0,
+       "42": 56.0,
+       "53": 5.0,
+       "58": 6.0
+      }
+     },
+     {
+      "appliedTotal": 180.73,
+      "scoringPeriodId": 0,
+      "seasonId": 2026,
+      "statSourceId": 1,
+      "statSplitTypeId": 0,
+      "stats": {
+       "24": 900.0
+      }
+     },
+     {
+      "appliedTotal": 386.3,
+      "scoringPeriodId": 0,
+      "seasonId": 2026,
+      "statSourceId": 1,
+      "statSplitTypeId": 2,
+      "stats": {
+       "24": 1600.0
+      }
+     },
+     {
+      "appliedTotal": 22.07,
+      "scoringPeriodId": 5,
+      "seasonId": 2025,
+      "statSourceId": 1,
+      "statSplitTypeId": 1,
+      "stats": {
+       "24": 80.0
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": -16034,
+   "onTeamId": 0,
+   "player": {
+    "id": -16034,
+    "fullName": "Texans D/ST",
+    "defaultPositionId": 16,
+    "proTeamId": 34,
+    "stats": [
+     {
+      "appliedTotal": 15.0,
+      "externalId": "401872984",
+      "id": "01401872984",
+      "proTeamId": 34,
+      "scoringPeriodId": 5,
+      "seasonId": 2026,
+      "statSourceId": 0,
+      "statSplitTypeId": 1,
+      "stats": {
+       "89": 0.0,
+       "90": 1.0,
+       "95": 1.0,
+       "99": 4.0,
+       "120": 3.0
+      }
+     },
+     {
+      "appliedTotal": 6.7014236,
+      "externalId": "20265",
+      "id": "1120265",
+      "proTeamId": 0,
+      "scoringPeriodId": 5,
+      "seasonId": 2026,
+      "statSourceId": 1,
+      "statSplitTypeId": 1,
+      "stats": {
+       "89": 0.016619944,
+       "90": 0.075090108,
+       "95": 0.547734251,
+       "99": 2.363724221,
+       "120": 17.45766947
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": 4360438,
+   "onTeamId": 0,
+   "player": {
+    "id": 4360438,
+    "fullName": "Brandon Aiyuk",
+    "defaultPositionId": 3,
+    "proTeamId": 0,
+    "stats": [
+     {
+      "appliedTotal": 0.0,
+      "externalId": "401872992",
+      "id": "01401872992",
+      "proTeamId": 25,
+      "scoringPeriodId": 5,
+      "seasonId": 2026,
+      "statSourceId": 0,
+      "statSplitTypeId": 1,
+      "stats": {}
+     }
+    ]
+   }
+  }
+ ]
+}

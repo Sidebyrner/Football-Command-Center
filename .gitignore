@@ -22,3 +22,9 @@ xcuserdata/
 # XcodeGen build state
 apple/**/*.xcodeproj/project.xcworkspace/xcuserdata/
 apple/**/*.xcodeproj/xcuserdata/
+
+# Backtest snapshot: raw platform data (~50 MB), rebuilt by `npm run backtest:fetch`.
+# The manifest stays tracked so the report can say exactly what it was built from.
+backtest-data/**
+!backtest-data/*/
+!backtest-data/*/manifest.json
