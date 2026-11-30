@@ -1,0 +1,9 @@
+.whats-new { gap: var(--space-l); outline: none; }
+.whats-new-header { display: grid; gap: var(--space-s); }
+.whats-new-eyebrow { display: inline-flex; align-items: center; gap: 6px; color: var(--accent); }
+.whats-new-items { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-m); }
+.whats-new-items .card { display: grid; gap: var(--space-xs); }
+.whats-new-items p { margin: 0; }
+.whats-new-header p { margin: 0; }
+.whats-new-done { justify-self: end; min-width: 120px; justify-content: center; }
+@media (max-width: 899px) { .whats-new-done { justify-self: stretch; } }
