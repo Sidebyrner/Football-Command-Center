@@ -50,7 +50,7 @@
       16,
       17
     ],
-    "commit": "612676a"
+    "commit": "734022f"
   },
   "frozen": {
     "season": 2026,
@@ -1390,7 +1390,7 @@
       }
     },
     {
-      "change": "Shipping settings",
+      "change": "Settings before tuning",
       "skill": {
         "rho": 0.377,
         "mae": 6.636,
@@ -1403,6 +1403,46 @@
       }
     }
   ],
+  "shipped": {
+    "tuning": {
+      "replacementPriorScale": 0.2,
+      "specialistReplacementPriorScale": 1,
+      "xfpPriorMinWeeks": 3,
+      "regressionGames": 8,
+      "xfpBlend": 0.25,
+      "availability": {
+        "Out": 0,
+        "Doubtful": 1,
+        "Questionable": 0.9
+      },
+      "defenseMatchup": false,
+      "positionMeanPrior": true,
+      "teamTotalWeight": 1,
+      "defenseVegasWeight": 1,
+      "inSeasonLastSeasonPrior": false,
+      "usageFactor": true
+    },
+    "skill": {
+      "rho": 0.439,
+      "mae": 6.421,
+      "n": 3875
+    },
+    "defense": {
+      "rho": 0.251,
+      "mae": 14.614,
+      "n": 467
+    },
+    "kicker": {
+      "rho": 0.104,
+      "mae": 8.222,
+      "n": 473
+    },
+    "lineupGain": 3.01,
+    "rosteredMiss": {
+      "shipped": 8.967,
+      "tuned": 9.042
+    }
+  },
   "calibrationDrift": [
     {
       "key": "rec_40p",

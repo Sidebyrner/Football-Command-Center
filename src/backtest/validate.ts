@@ -9,7 +9,7 @@
  * ratios *measured* on the validation season, to see whether Sleeper's
  * bias is the same year to year.
  */
-import { LEGACY_TUNING, type ProjectionTuning } from '@core/CommandCenterProjection'
+import { DEFAULT_TUNING, LEGACY_TUNING, type ProjectionTuning } from '@core/CommandCenterProjection'
 import type { Position } from '@core/Position'
 import { accuracy, collectPlayerWeeks, inPool, type AccuracyBlock } from './evaluate'
 import { closeCalls, simulateLineups, summariseLineups, type CloseCallResult, type LineupSummary } from './decisions'
@@ -17,6 +17,7 @@ import { espnPoints } from './espnStats'
 import type { Snapshot } from './snapshot'
 import { Backtest, SLEEPER_PPR, type ESPNPoints, type Scoring, type SourceID } from './sources'
 import { chooseHybrid, decisionPool, objective, tune, type Objective } from './tune'
+import { mae } from './metrics'
 
 type ScoringID = 'ppr' | 'league'
 
@@ -68,6 +69,16 @@ export interface Validation {
   closeCalls: { pairs: number; results: CloseCallResult[] }
   lineups: LineupSummary[]
   ablation: { change: string; skill: Objective; defense: Objective }[]
+  /**
+   * The settings the app ships (`DEFAULT_TUNING` at this commit): the frozen
+   * tuning with the changes made after this check. Same pools as `ranking`,
+   * `defense` and `lineups`, league scoring.
+   */
+  shipped: {
+    tuning: ProjectionTuning; skill: Objective; defense: Objective; kicker: Objective; lineupGain: number
+    /** Average miss on exactly the player-weeks of `accuracy.league`: as shipped, and the frozen tuning. */
+    rosteredMiss: { shipped: number; tuned: number }
+  }
   /** Sleeper's actual ÷ projected per stat, measured on this season (league-paid stats, |ratio − 1| ≥ 0.15), next to the frozen ratios. */
   calibrationDrift: { key: string; frozen?: number; measured: number }[]
 }
@@ -124,8 +135,24 @@ export function validate(snap: Snapshot, frozen: Frozen, weeks: number[], commit
     closeCalls: { pairs: close.pairs, results: close.results },
     lineups: summariseLineups(simulateLineups(bts.league, weeks, lineupSources), lineupSources),
     ablation: ablation(bts.league, frozen.tuning, weeks),
+    shipped: shippedSettings(bts.league, weeks, frozen.tuning, ['commandCenter', ...outside]),
     calibrationDrift,
   })
+}
+
+function shippedSettings(bt: Backtest, weeks: number[], tuned: ProjectionTuning, accuracySources: SourceID[]): Validation['shipped'] {
+  const pool = collectPlayerWeeks(bt, weeks, accuracySources).filter((p) => inPool(p, 'rostered', bt))
+  const miss = (t: ProjectionTuning) => mae(pool.map((p) => ({ projected: bt.commandCenter(p.id, p.week, t) ?? NaN, actual: p.actual })))
+  const saved = bt.tuning
+  bt.tuning = DEFAULT_TUNING
+  const lineup = summariseLineups(simulateLineups(bt, weeks, ['commandCenterTuned']), ['commandCenterTuned'])
+  bt.tuning = saved
+  const on = (positions?: Position[]) => objective(decisionPool(bt, weeks, positions), (r) => bt.commandCenter(r.id, r.week, DEFAULT_TUNING))
+  return {
+    tuning: DEFAULT_TUNING, skill: on(), defense: on(['DEF']), kicker: on(['K']),
+    lineupGain: lineup.find((x) => x.source === 'commandCenterTuned')!.gainPerWeek,
+    rosteredMiss: { shipped: miss(DEFAULT_TUNING), tuned: miss(tuned) },
+  }
 }
 
 function ablation(bt: Backtest, tuned: ProjectionTuning, weeks: number[]): Validation['ablation'] {
@@ -138,7 +165,7 @@ function ablation(bt: Backtest, tuned: ProjectionTuning, weeks: number[]): Valid
     ['Without the injury report', { ...tuned, availability: LEGACY_TUNING.availability }],
     ['Without the expected-points blend', { ...tuned, xfpBlend: LEGACY_TUNING.xfpBlend }],
     ['Without the longer regression', { ...tuned, regressionGames: LEGACY_TUNING.regressionGames, qbRegressionGames: LEGACY_TUNING.qbRegressionGames }],
-    ['Shipping settings', LEGACY_TUNING],
+    ['Settings before tuning', LEGACY_TUNING],
   ]
   const skill = decisionPool(bt, weeks)
   const defense = decisionPool(bt, weeks, ['DEF'])

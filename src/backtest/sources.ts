@@ -13,7 +13,7 @@ import { buildAsOfWeek, type AsOfWeek, type SeasonData } from './asOfWeek'
 export type SourceID = 'commandCenter' | 'commandCenterTuned' | 'hybrid' | 'sleeperCalibrated' | 'sleeper' | 'espn' | 'seasonAverage' | 'lastWeek'
 
 export const SOURCE_LABEL: Readonly<Record<SourceID, string>> = {
-  commandCenter: 'Command Center (shipping)',
+  commandCenter: 'Command Center (before tuning)',
   commandCenterTuned: 'Command Center (tuned)',
   hybrid: 'Command Center hybrid',
   sleeper: 'Sleeper (Rotowire)',

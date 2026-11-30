@@ -5,6 +5,7 @@
 import type { Objective } from '../../src/backtest/tune'
 import type { Results } from '../../src/backtest/run'
 import type { SourceID } from '../../src/backtest/sources'
+import type { Validation } from '../../src/backtest/validate'
 
 type Row = Results['test']['lineups'][number]
 
@@ -14,7 +15,8 @@ const n2 = (v: number) => (Number.isFinite(v) ? v.toFixed(2) : '—')
 const signed = (v: number) => (v > 0 ? `+${v.toFixed(1)}` : v.toFixed(1))
 const pct = (v: number) => `${(v * 100).toFixed(1)}%`
 
-export function renderReport(r: Results): string {
+/** `v`, when given, is the out-of-sample check on another season (`npm run backtest:validate`). */
+export function renderReport(r: Results, v?: Validation): string {
   const label = (id: string) => r.meta.sourceLabels[id] ?? id
   const isCC = (id: string) => id === 'commandCenterTuned' || id === 'hybrid'
   const isShip = (id: string) => id === 'commandCenter'
@@ -54,6 +56,37 @@ ${cs.spotCheck.map((x) => `<tr><th scope="row">${esc(x.name)} <span class="pos">
   const testSpan = `weeks ${r.meta.testWeeks[0]}–${r.meta.testWeeks.at(-1)}`
   const trainSpan = `weeks ${r.meta.trainWeeks[0]}–${r.meta.trainWeeks.at(-1)}`
   const season = r.season
+  const vAcc = v?.accuracy.league
+  const vSleeper = vAcc?.sources.find((s) => s.source === 'sleeper')
+  const vCorrected = vAcc?.sources.find((s) => s.source === 'sleeperCalibrated')
+  const validationSection = !v ? '' : (() => {
+    const vr = v.ranking.league
+    const vl = (id: string) => v.lineups.find((x) => x.source === id)?.gainPerWeek
+    const vMiss = (id: string) => vAcc!.sources.find((s) => s.source === id)?.mae.estimate
+    const rows: [string, string, number | undefined, number | undefined, number | undefined, string][] = [
+      ['Command Center, as shipped', 'us', v.shipped.skill.rho, v.shipped.rosteredMiss.shipped, v.shipped.lineupGain, ''],
+      [label('commandCenterTuned') + ', frozen', '', vr.commandCenterTuned?.rho, v.shipped.rosteredMiss.tuned, vl('commandCenterTuned'), ''],
+      [label('commandCenter'), 'ship', vr.commandCenter?.rho, vMiss('commandCenter'), vl('commandCenter'), ''],
+      [label('sleeperCalibrated'), 'us', vr.sleeperCalibrated?.rho, vMiss('sleeperCalibrated'), vl('sleeperCalibrated'), ''],
+      [label('sleeper'), '', vr.sleeper?.rho, vMiss('sleeper'), vl('sleeper'), ''],
+      [label('espn'), '', vr.espn?.rho, vMiss('espn'), undefined, ''],
+      [label('seasonAverage'), '', vr.seasonAverage?.rho, vMiss('seasonAverage'), vl('seasonAverage'), ''],
+    ]
+    const cell = (x: number | undefined, f: (n: number) => string) => (x === undefined ? '—' : f(x))
+    const weeks = `weeks ${v.meta.weeks[0]}–${v.meta.weeks.at(-1)}`
+    return `<section>
+  <h2>Checked on ${v.meta.season}</h2>
+  <p>Everything learned on ${r.meta.season} ${trainSpan} — the tuning, the stat correction, the hybrid’s choices — was frozen and scored on the whole ${v.meta.season} season, ${weeks}, which none of it saw: the same league’s previous season, ${v.meta.teams} teams, the same first-down and bonus scoring.</p>
+  <div class="table-wrap"><table><thead><tr><th scope="col">Source, league scoring</th><th scope="col" class="num">Player rank corr.</th><th scope="col" class="num">Avg miss, rostered</th><th scope="col" class="num">Lineup pts/week</th></tr></thead><tbody>
+${rows.map(([name, cls, rho, miss, gain]) => `<tr${cls ? ` class="${cls}"` : ''}><th scope="row">${esc(name)}</th><td class="num">${cell(rho, n2)}</td><td class="num">${cell(miss, n2)}</td><td class="num">${cell(gain, signed)}</td></tr>`).join('\n')}
+  </tbody></table><p class="note">Rank correlation over every QB, RB, WR and TE a manager would weigh; average miss over rostered players; lineup points against what managers set, ${v.lineups.find((x) => x.source === 'setLineup')!.games} team-weeks. “As shipped” is the frozen tuning with the three changes listed under “What tuning changed”; ESPN can’t fill a full lineup.</p></div>
+  <ul>
+    <li><b>The correction held.</b> Sleeper ran just as high in ${v.meta.season}, and the ${r.meta.season} ratios cut its miss from ${n2(vSleeper!.mae.estimate)} to ${n2(vCorrected!.mae.estimate)}. Sleeper’s first downs came in at ${n2(v.calibrationDrift.find((d) => d.key === 'pass_fd')?.measured ?? NaN)}× of projected for passing, against ${n2(v.frozen.calibration.league.pass_fd ?? NaN)}× in ${r.meta.season}.</li>
+    <li><b>The tuning held.</b> Against the engine before tuning: player ranking ${n2(vr.commandCenter!.rho)} → ${n2(v.shipped.skill.rho)}, team defenses ${n2(v.defense.commandCenter!.rho)} → ${n2(v.shipped.defense.rho)}, lineups ${signed(vl('commandCenter')!)} → ${signed(v.shipped.lineupGain)} points a week.</li>
+    <li><b>The platforms still order players best,</b> and the hybrid’s tight-end choice did not hold, so the hybrid did not ship.</li>
+  </ul>
+</section>`
+  })()
   const seasonPPR = season.accuracy.ppr.rostered
   const ccPPR = seasonPPR.sources.find((s) => s.source === 'commandCenter')!
   const slPPR = seasonPPR.sources.find((s) => s.source === 'sleeper')!
@@ -86,10 +119,10 @@ ${cs.spotCheck.map((x) => `<tr><th scope="row">${esc(x.name)} <span class="pos">
 <figcaption>Points per week against the lineup the manager actually set, ${testSpan}, ${r.meta.teams} teams. Right of zero means better than what managers did.</figcaption></figure>`
   }
 
-  /** Week-by-week MAE, three series, shipping engine vs the platforms. */
+  /** Week-by-week MAE, three series, the engine before tuning vs the platforms. */
   const weekChart = () => {
     const series: { id: SourceID; cls: string; name: string }[] = [
-      { id: 'commandCenter', cls: 's1', name: 'Command Center (shipping)' },
+      { id: 'commandCenter', cls: 's1', name: 'Command Center (before tuning)' },
       { id: 'sleeper', cls: 's2', name: 'Sleeper' },
       { id: 'espn', cls: 's3', name: 'ESPN' },
     ]
@@ -118,7 +151,7 @@ ${cs.spotCheck.map((x) => `<tr><th scope="row">${esc(x.name)} <span class="pos">
     }).join('')
     return `<figure class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Average miss per player by week for Command Center, Sleeper and ESPN">${grid}${xTicks}${lines}${hits}</svg>
 <figcaption>Average miss per player (points, standard PPR, rostered players), each week. Lower is better.</figcaption>
-<div class="legend"><span><i class="sw s1"></i>Command Center (shipping)</span><span><i class="sw s2"></i>Sleeper (Rotowire)</span><span><i class="sw s3"></i>ESPN</span></div></figure>`
+<div class="legend"><span><i class="sw s1"></i>Command Center (before tuning)</span><span><i class="sw s2"></i>Sleeper (Rotowire)</span><span><i class="sw s3"></i>ESPN</span></div></figure>`
   }
 
   // MARK: tables
@@ -148,8 +181,8 @@ ${[...block.sources].sort((a, b) => a.mae.estimate - b.mae.estimate).map((s) => 
 
   const knob = (name: string, ship: string, tuned: string, why: string) => `<tr><th scope="row">${name}</th><td>${ship}</td><td>${tuned}</td><td>${why}</td></tr>`
   const t = r.tuning.tuned, s0 = r.tuning.shipping
-  const knobs = `<div class="table-wrap"><table><thead><tr><th scope="col">Setting</th><th scope="col">Shipping</th><th scope="col">Tuned</th><th scope="col">What it does</th></tr></thead><tbody>
-${knob('Replacement-line prior', `× ${s0.replacementPriorScale}`, `× ${t.replacementPriorScale}`, 'What a player with no history regresses toward. Shipping uses the last starter’s level, so unknown backups looked like starters.')}
+  const knobs = `<div class="table-wrap"><table><thead><tr><th scope="col">Setting</th><th scope="col">Before</th><th scope="col">Tuned</th><th scope="col">What it does</th></tr></thead><tbody>
+${knob('Replacement-line prior', `× ${s0.replacementPriorScale}`, `× ${t.replacementPriorScale}`, 'What a player with no history regresses toward. Before tuning it was the last starter’s level, so unknown backups looked like starters.')}
 ${knob('Expected-points prior', `${s0.xfpPriorMinWeeks}+ weeks`, `${t.xfpPriorMinWeeks}+ week`, 'Weeks of usage data before his own expected points can be the prior.')}
 ${knob('Regression strength', `${s0.regressionGames} games`, `${t.regressionGames} games`, 'Games at which this season and the prior count equally.')}
 ${knob('Usage-level blend', pct(s0.xfpBlend), pct(t.xfpBlend), 'Share of the pace pulled toward his expected points in league scoring.')}
@@ -166,7 +199,7 @@ ${knob('Injury report', 'ignored', `Out × ${t.availability.Out}, Doubtful × ${
   const caseTable = (cs: Results['cases']['wins'], caption: string) => `<div class="table-wrap"><table><caption>${caption}</caption><thead><tr><th scope="col">Player</th><th scope="col" class="num">Week</th><th scope="col" class="num">Command Center</th><th scope="col" class="num">Sleeper</th><th scope="col" class="num">Scored</th></tr></thead><tbody>${caseRows(cs)}</tbody></table></div>`
 
   const noHist = r.noHistory.examples.slice(0, 5)
-  const noHistTable = `<div class="table-wrap"><table><thead><tr><th scope="col">Player</th><th scope="col" class="num">Week</th><th scope="col" class="num">Shipping</th><th scope="col" class="num">Tuned</th><th scope="col" class="num">Sleeper</th><th scope="col" class="num">Scored</th></tr></thead><tbody>
+  const noHistTable = `<div class="table-wrap"><table><thead><tr><th scope="col">Player</th><th scope="col" class="num">Week</th><th scope="col" class="num">Before</th><th scope="col" class="num">Tuned</th><th scope="col" class="num">Sleeper</th><th scope="col" class="num">Scored</th></tr></thead><tbody>
 ${noHist.map((c) => `<tr><th scope="row">${esc(c.name)} <span class="pos">${c.position}</span></th><td class="num">W${c.week}</td><td class="num">${n1(c.shipping)}</td><td class="num">${n1(c.tuned)}</td><td class="num">${n1(c.sleeper)}</td><td class="num">${n1(c.actual)}</td></tr>`).join('\n')}
 </tbody></table></div>`
 
@@ -269,10 +302,10 @@ footer { font-size: 0.82rem; color: var(--ink-3); border-top: 1px solid var(--ru
   <div class="eyebrow">The short answer</div>
   <ul>
     <li><b>Sleeper’s projections run ${pctOver(cs.totals.sleeper, cs.totals.actual)} high in this league.</b> Per player and week, Sleeper projected ${n1(cs.totals.sleeper)} points; players scored ${n1(cs.totals.actual)}. Almost all of the gap is first downs, which this league pays for and Rotowire projects about ${fdRatio.toFixed(1)}× too many of.</li>
-    <li><b>The Command Center corrects it.</b> Rescored with ratios learned on ${trainSpan}, Sleeper’s average miss on ${testSpan} falls from ${n2(cs.leagueTest.sleeper.mae)} to ${n2(cs.leagueTest.sleeperCalibrated.mae)} points. In standard PPR, where nothing is custom, the same rescoring changes nothing (${n2(cs.pprControl.sleeper.mae)} → ${n2(cs.pprControl.sleeperCalibrated.mae)}), so the gain comes from this league’s settings.</li>
+    <li><b>The Command Center corrects it.</b> Rescored with ratios learned on ${trainSpan}, Sleeper’s average miss on ${testSpan} falls from ${n2(cs.leagueTest.sleeper.mae)} to ${n2(cs.leagueTest.sleeperCalibrated.mae)} points. In standard PPR, where nothing is custom, the same rescoring changes nothing (${n2(cs.pprControl.sleeper.mae)} → ${n2(cs.pprControl.sleeperCalibrated.mae)}), so the gain comes from this league’s settings.${v ? ` The same ratios, frozen, held on the whole ${v.meta.season} season (${n2(vSleeper!.mae.estimate)} → ${n2(vCorrected!.mae.estimate)} on rostered players), and the correction now runs in the app.` : ''}</li>
     <li><b>It is a Sleeper problem, not every platform’s.</b> ESPN projects first downs at about the right rate; scored in this league’s settings it misses by ${n2(cs.leagueTest.espn.mae)}, level with the corrected Sleeper numbers.</li>
     <li><b>It fixes totals, not start/sit.</b> The inflation is spread fairly evenly, so the order of players barely moves and corrected lineups score the same as Sleeper’s. What changes is every number a manager reads as a total: matchup previews, win odds, flex choices across positions, trade values.</li>
-    <li><b>The Command Center’s own projection engine is behind the platforms</b> at ordering players. Tuning closes much of the gap, mostly through betting lines, but nothing here beats Sleeper or ESPN at that job.</li>
+    <li><b>The Command Center’s own projection engine is behind the platforms</b> at ordering players. Tuning closes much of the gap, mostly through betting lines, but nothing here beats Sleeper or ESPN at that job.${v ? ` The tuned settings held on ${v.meta.season} and are now the app’s engine.` : ''}</li>
   </ul>
 </section>
 
@@ -312,15 +345,17 @@ footer { font-size: 0.82rem; color: var(--ink-3); border-top: 1px solid var(--ru
 <section>
   <h2>How it was tested</h2>
   <p>Each week’s projection was rebuilt from the data that existed that morning: Sleeper stat lines, nflverse usage and expected points, the defense-vs-position table, replacement lines and the official injury report, all cut to the weeks before it. Nothing from that week or later leaked in.</p>
-  <p>The tuning was done on ${trainSpan} only. The settings were then frozen and judged on ${testSpan}. Those weeks have now been used to judge two rounds of changes, so they are no longer untouched: treat the tuned numbers as promising until they hold on another season. Every source played by the same rules: the same rosters, the same opponent scores, and the same pregame availability (a player Sleeper projected for 0 was treated as inactive for everyone).</p>
+  <p>The tuning was done on ${trainSpan} only. The settings were then frozen and judged on ${testSpan}. Those weeks were used to judge two rounds of changes, so they are no longer untouched${v ? `; the check that counts is the ${v.meta.season} season below, which none of the tuning saw` : ': treat the tuned numbers as promising until they hold on another season'}. Every source played by the same rules: the same rosters, the same opponent scores, and the same pregame availability (a player Sleeper projected for 0 was treated as inactive for everyone).</p>
 </section>
+
+${validationSection}
 
 <section>
   <h2>Setting lineups</h2>
   <p>For every team and every held-out week, each source set the best legal lineup from that team’s actual roster. IDP slots were left as the manager set them, the same for every source. The lineup was scored with Sleeper’s official points and played against the opponent’s real score.</p>
   ${lineupChart(lineups)}
   ${lineupTable(lineups)}
-  <p class="note">${r.meta.teams * r.meta.testWeeks.length} team-weeks is a small sample: one bad Sunday moves these numbers by a point. The tuned engine ranks #${ranked(lineups, 'commandCenterTuned')} of ${lineups.length - 1} here; treat the gap to Sleeper as a tie, and the gap to the shipping engine (${signed(tunedLineup.gainPerWeek - shipLineup.gainPerWeek)} a week) as real.</p>
+  <p class="note">${r.meta.teams * r.meta.testWeeks.length} team-weeks is a small sample: one bad Sunday moves these numbers by a point. The tuned engine ranks #${ranked(lineups, 'commandCenterTuned')} of ${lineups.length - 1} here; treat the gap to Sleeper as a tie, and the gap to the engine before tuning (${signed(tunedLineup.gainPerWeek - shipLineup.gainPerWeek)} a week) as real.</p>
 </section>
 
 <section>
@@ -331,7 +366,7 @@ footer { font-size: 0.82rem; color: var(--ink-3); border-top: 1px solid var(--ru
     ${rankingTable(pr, `Standard PPR, ${testSpan}`)}
   </div>
   ${rankingTable(defense, `Team defenses, league scoring, ${testSpan}`)}
-  <p>Team defenses were the shipping engine’s worst position. It projected them from raw season pace with no prior and no opponent, so hot starts carried over and defenses were ranked almost at random. Rating each week’s opponent by its betting-line implied total, and regressing toward the position average, moved its rank correlation from ${n2(defense.commandCenter!.rho)} to ${n2(defense.commandCenterTuned!.rho)}.</p>
+  <p>Team defenses were the engine’s worst position before tuning. It projected them from raw season pace with no prior and no opponent, so hot starts carried over and defenses were ranked almost at random. Rating each week’s opponent by its betting-line implied total, and regressing toward the position average, moved its rank correlation from ${n2(defense.commandCenter!.rho)} to ${n2(defense.commandCenterTuned!.rho)}.</p>
 </section>
 
 <section>
@@ -350,8 +385,8 @@ footer { font-size: 0.82rem; color: var(--ink-3); border-top: 1px solid var(--ru
 
 
 <section>
-  <h2>The shipping engine, all ${r.meta.trainWeeks.length + r.meta.testWeeks.length} weeks</h2>
-  <p>The baseline, unchanged: how the engine in the app today compares with every outside source over weeks ${r.meta.trainWeeks[0]}–${r.meta.testWeeks.at(-1)}.</p>
+  <h2>The engine before tuning, all ${r.meta.trainWeeks.length + r.meta.testWeeks.length} weeks</h2>
+  <p>The baseline: how the engine the app ran during this season compares with every outside source over weeks ${r.meta.trainWeeks[0]}–${r.meta.testWeeks.at(-1)}. No tuning is involved, so every week counts.</p>
   ${weekChart()}
   <div class="two">
     <div><h3>Standard PPR, rostered players</h3>${accuracyTable(seasonPPR)}</div>
@@ -363,9 +398,9 @@ footer { font-size: 0.82rem; color: var(--ink-3); border-top: 1px solid var(--ru
 <section>
   <h2>What tuning changed</h2>
   ${knobs}
-  <p class="note">${r.tuning.tried} settings were evaluated on ${trainSpan}, one change at a time from the shipping settings until nothing improved. The replacement-line prior was not allowed to reach zero, so a rostered player with no games still gets a number. These are experiments until they are ported to the iOS and macOS engine and confirmed on another season.</p>
+  <p class="note">${r.tuning.tried} settings were evaluated on ${trainSpan}, one change at a time from the settings before tuning until nothing improved. The replacement-line prior was not allowed to reach zero, so a rostered player with no games still gets a number. ${v ? `After the ${v.meta.season} check these became the app’s engine on iOS, macOS and the web, with three exceptions: last season is not kept as an in-season prior (it lost a little in both seasons), kickers keep the whole replacement line (the smaller prior was tuned on QB, RB, WR and TE and left kickers about 15 points a week low), and so does every player when a league has no expected-points data.` : 'These are experiments until they are ported to the iOS and macOS engine and confirmed on another season.'}</p>
   ${noHistTable}
-  <p class="note">The players the shipping engine over-projected most: no games this season, no last season, and a replacement line set by starters.</p>
+  <p class="note">The players the engine before tuning over-projected most: no games this season, no last season, and a replacement line set by starters.</p>
 </section>
 
 <section>
@@ -374,12 +409,12 @@ footer { font-size: 0.82rem; color: var(--ink-3); border-top: 1px solid var(--ru
   <div class="table-wrap"><table><thead><tr><th scope="col">Position</th><th scope="col">Hybrid uses</th></tr></thead><tbody>
 ${Object.entries(r.hybrid).map(([pos, src]) => `<tr><th scope="row">${pos}</th><td>${esc(label(src as string))}</td></tr>`).join('\n')}
   </tbody></table></div>
-  <p>On ${testSpan} it ranked players at ${n2(lr.hybrid!.rho)} against ${n2(lr.sleeperCalibrated!.rho)} for rescored Sleeper alone, so the per-position choices did not hold up out of sample. Its value is the rescoring underneath it.</p>
+  <p>On ${testSpan} it ranked players at ${n2(lr.hybrid!.rho)} against ${n2(lr.sleeperCalibrated!.rho)} for rescored Sleeper alone, so the per-position choices did not hold up out of sample. Its value is the rescoring underneath it.${v ? ` On ${v.meta.season} the tight-end choice failed too (${n2(v.byPosition.league.TE!.commandCenterTuned!.rho)} against ${n2(v.byPosition.league.TE!.sleeperCalibrated!.rho)}), so the hybrid did not ship.` : ''}</p>
 </section>
 
 <section>
   <h2>What each change is worth</h2>
-  <p>The tuned settings with one change switched back to shipping, scored on ${testSpan} in league scoring. A drop from the first row means the change was helping.</p>
+  <p>The tuned settings with one change switched back to its value before tuning, scored on ${testSpan} in league scoring. A drop from the first row means the change was helping.</p>
   <div class="table-wrap"><table><thead><tr><th scope="col">Settings</th><th scope="col" class="num">Player rank corr.</th><th scope="col" class="num">Defense rank corr.</th><th scope="col" class="num">Lineup pts/week</th></tr></thead><tbody>
 ${r.test.ablation.map((a, i) => `<tr${i === 0 ? ' class="us"' : ''}><th scope="row">${esc(a.change)}</th><td class="num">${n2(a.skill.rho)}</td><td class="num">${n2(a.defense.rho)}</td><td class="num">${signed(a.lineupGain)}</td></tr>`).join('\n')}
   </tbody></table></div>
@@ -398,7 +433,7 @@ ${r.test.ablation.map((a, i) => `<tr${i === 0 ? ' class="us"' : ''}><th scope="r
 <footer>
   <div>Snapshot ${esc(r.meta.snapshotAt ?? '')}, engine at commit <code>${esc(r.meta.commit)}</code>. Excluded: ${esc(r.meta.excludedWeeks)}</div>
   <div>Sources: Sleeper projections (Rotowire) and stat lines; ESPN projections, its stat ids mapped to Sleeper’s keys and scored like every other source (skill positions only; ESPN is left out of full-lineup tests because its kicker and defense stats aren’t mapped); nflverse weekly stats, usage, injury report and closing betting lines. Average-miss ranges are 95% block-bootstrap intervals over weeks.</div>
-  <div>Reproduce: <code>npm run backtest:fetch</code> then <code>npm run backtest</code>.</div>
+  <div>Reproduce: <code>npm run backtest:fetch</code> then <code>npm run backtest</code>${v ? `; the ${v.meta.season} check, <code>npm run backtest:fetch -- --season=${v.meta.season} --weeks=1-17</code> then <code>npm run backtest:validate</code>` : ''}.</div>
 </footer>
 </main>
 <div id="tip" hidden></div>

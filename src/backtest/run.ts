@@ -194,7 +194,7 @@ function ablation(bt: Backtest, tuned: ProjectionTuning): Results['test']['ablat
     ['Without the expected-points blend', { ...tuned, xfpBlend: LEGACY_TUNING.xfpBlend }],
     ['Also dropping the usage factor', { ...tuned, usageFactor: false }],
     ['Also a separate QB regression (20 games)', { ...tuned, qbRegressionGames: 20 }],
-    ['Shipping settings', LEGACY_TUNING],
+    ['Settings before tuning', LEGACY_TUNING],
   ]
   const skill = decisionPool(bt, TEST_WEEKS)
   const defense = decisionPool(bt, TEST_WEEKS, ['DEF'])

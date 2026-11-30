@@ -19,9 +19,9 @@
       11
     ],
     "excludedWeeks": "Week 1 (no in-season history for the naive baselines) and week 12 (only partly played when snapshotted).",
-    "commit": "79d9775",
+    "commit": "734022f",
     "sourceLabels": {
-      "commandCenter": "Command Center (shipping)",
+      "commandCenter": "Command Center (before tuning)",
       "commandCenterTuned": "Command Center (tuned)",
       "hybrid": "Command Center hybrid",
       "sleeper": "Sleeper (Rotowire)",
@@ -1028,7 +1028,7 @@
         "lineupGain": -3.802
       },
       {
-        "change": "Shipping settings",
+        "change": "Settings before tuning",
         "skill": {
           "rho": 0.339,
           "mae": 6.945,
