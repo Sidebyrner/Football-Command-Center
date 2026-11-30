@@ -138,7 +138,7 @@ public enum ReplacementBasis: String, CaseIterable, Hashable, Sendable, Identifi
 
     public var hint: String {
         switch self {
-        case .projected: return "Rotowire's stat line via Sleeper, in your scoring"
+        case .projected: return "Rotowire's stat line via Sleeper, corrected for what players record, in your scoring"
         case .expectedPoints: return "what his usage should have scored (ffopportunity), not his scoring"
         case .sleeperPointsPerGame: return "what he has scored this season, in your scoring"
         }

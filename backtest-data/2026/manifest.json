@@ -1,0 +1,441 @@
+{
+  "season": 2026,
+  "leagueId": "1312132440550039552",
+  "updatedAt": "2026-11-30T00:05:28.876Z",
+  "layout": {
+    "sleeperProjections": "sleeper/projections-wNN.json",
+    "sleeperStats": "sleeper/stats-wNN.json",
+    "espnProjections": "espn/projections-wNN.json",
+    "leagueMatchups": "league/matchups-wNN.json",
+    "league": "league/league.json",
+    "rosters": "league/rosters.json",
+    "users": "league/users.json",
+    "players": "players-nfl.json",
+    "weekly": "weekly-2026.json",
+    "usage": "usage-2026.json",
+    "crosswalk": "player-ids.json",
+    "injuries": "injuries-2026.json",
+    "schedule": "schedule-2026.json",
+    "espnRowFields": "espnId, sleeperId?, name?, position?, team?, proTeamId?, season, week, appliedTotal? (ESPN PPR), stats (raw ESPN statId → value)"
+  },
+  "files": {
+    "weekly-2026.json": {
+      "fetchedAt": "2026-11-29T23:53:56.900Z",
+      "rows": 619,
+      "bytes": 421270,
+      "final": true,
+      "source": "git origin/data@0e6b771433:weekly/2026.json"
+    },
+    "usage-2026.json": {
+      "fetchedAt": "2026-11-29T23:53:56.910Z",
+      "rows": 1631,
+      "bytes": 809480,
+      "final": true,
+      "source": "git origin/data@0e6b771433:usage-2026.json"
+    },
+    "player-ids.json": {
+      "fetchedAt": "2026-11-29T23:53:56.921Z",
+      "rows": 6427,
+      "bytes": 793763,
+      "final": true,
+      "source": "git origin/data@0e6b771433:player-ids.json"
+    },
+    "league/league.json": {
+      "fetchedAt": "2026-11-29T23:53:57.022Z",
+      "rows": 1,
+      "bytes": 4641,
+      "final": true,
+      "source": "sleeper v1 league 1312132440550039552",
+      "note": "Current state at fetch time — rosters change week to week; use league-matchups for the weekly lineups."
+    },
+    "league/users.json": {
+      "fetchedAt": "2026-11-29T23:53:57.706Z",
+      "rows": 8,
+      "bytes": 2636,
+      "final": true,
+      "source": "sleeper v1 league 1312132440550039552",
+      "note": "Current state at fetch time — rosters change week to week; use league-matchups for the weekly lineups."
+    },
+    "league/rosters.json": {
+      "fetchedAt": "2026-11-29T23:53:58.456Z",
+      "rows": 8,
+      "bytes": 11724,
+      "final": true,
+      "source": "sleeper v1 league 1312132440550039552",
+      "note": "Current state at fetch time — rosters change week to week; use league-matchups for the weekly lineups."
+    },
+    "players-nfl.json": {
+      "fetchedAt": "2026-11-29T23:53:59.611Z",
+      "rows": 12229,
+      "bytes": 14663996,
+      "final": true,
+      "source": "sleeper v1 /players/nfl"
+    },
+    "sleeper/projections-w01.json": {
+      "fetchedAt": "2026-11-29T23:54:00.749Z",
+      "rows": 3307,
+      "bytes": 2083870,
+      "final": true,
+      "source": "sleeper /projections/nfl/2026/1"
+    },
+    "sleeper/stats-w01.json": {
+      "fetchedAt": "2026-11-29T23:54:01.490Z",
+      "rows": 765,
+      "bytes": 755579,
+      "final": true,
+      "source": "sleeper /stats/nfl/2026/1"
+    },
+    "espn/projections-w01.json": {
+      "fetchedAt": "2026-11-29T23:54:02.745Z",
+      "rows": 611,
+      "bytes": 315768,
+      "final": true,
+      "source": "espn leaguedefaults/3 kona_player_info scoringPeriodId=1 (statSourceId 1, statSplitTypeId 1)",
+      "note": "1 rows without a Sleeper id"
+    },
+    "league/matchups-w01.json": {
+      "fetchedAt": "2026-11-29T23:54:02.971Z",
+      "rows": 8,
+      "bytes": 4927,
+      "final": true,
+      "source": "sleeper v1 /league/1312132440550039552/matchups/1"
+    },
+    "sleeper/projections-w02.json": {
+      "fetchedAt": "2026-11-29T23:54:04.505Z",
+      "rows": 3307,
+      "bytes": 2088672,
+      "final": true,
+      "source": "sleeper /projections/nfl/2026/2"
+    },
+    "sleeper/stats-w02.json": {
+      "fetchedAt": "2026-11-29T23:54:05.239Z",
+      "rows": 777,
+      "bytes": 768277,
+      "final": true,
+      "source": "sleeper /stats/nfl/2026/2"
+    },
+    "espn/projections-w02.json": {
+      "fetchedAt": "2026-11-29T23:54:06.687Z",
+      "rows": 619,
+      "bytes": 302451,
+      "final": true,
+      "source": "espn leaguedefaults/3 kona_player_info scoringPeriodId=2 (statSourceId 1, statSplitTypeId 1)",
+      "note": "1 rows without a Sleeper id"
+    },
+    "league/matchups-w02.json": {
+      "fetchedAt": "2026-11-29T23:54:06.724Z",
+      "rows": 8,
+      "bytes": 4949,
+      "final": true,
+      "source": "sleeper v1 /league/1312132440550039552/matchups/2"
+    },
+    "sleeper/projections-w03.json": {
+      "fetchedAt": "2026-11-29T23:54:08.253Z",
+      "rows": 3307,
+      "bytes": 2084355,
+      "final": true,
+      "source": "sleeper /projections/nfl/2026/3"
+    },
+    "sleeper/stats-w03.json": {
+      "fetchedAt": "2026-11-29T23:54:08.992Z",
+      "rows": 778,
+      "bytes": 767999,
+      "final": true,
+      "source": "sleeper /stats/nfl/2026/3"
+    },
+    "espn/projections-w03.json": {
+      "fetchedAt": "2026-11-29T23:54:10.195Z",
+      "rows": 633,
+      "bytes": 304481,
+      "final": true,
+      "source": "espn leaguedefaults/3 kona_player_info scoringPeriodId=3 (statSourceId 1, statSplitTypeId 1)",
+      "note": "1 rows without a Sleeper id"
+    },
+    "league/matchups-w03.json": {
+      "fetchedAt": "2026-11-29T23:54:10.479Z",
+      "rows": 8,
+      "bytes": 5066,
+      "final": true,
+      "source": "sleeper v1 /league/1312132440550039552/matchups/3"
+    },
+    "sleeper/projections-w04.json": {
+      "fetchedAt": "2026-11-29T23:54:12.006Z",
+      "rows": 3307,
+      "bytes": 2078192,
+      "final": true,
+      "source": "sleeper /projections/nfl/2026/4"
+    },
+    "sleeper/stats-w04.json": {
+      "fetchedAt": "2026-11-29T23:54:12.749Z",
+      "rows": 781,
+      "bytes": 777158,
+      "final": true,
+      "source": "sleeper /stats/nfl/2026/4"
+    },
+    "espn/projections-w04.json": {
+      "fetchedAt": "2026-11-29T23:54:13.887Z",
+      "rows": 644,
+      "bytes": 307297,
+      "final": true,
+      "source": "espn leaguedefaults/3 kona_player_info scoringPeriodId=4 (statSourceId 1, statSplitTypeId 1)",
+      "note": "1 rows without a Sleeper id"
+    },
+    "league/matchups-w04.json": {
+      "fetchedAt": "2026-11-29T23:54:14.230Z",
+      "rows": 8,
+      "bytes": 5054,
+      "final": true,
+      "source": "sleeper v1 /league/1312132440550039552/matchups/4"
+    },
+    "sleeper/projections-w05.json": {
+      "fetchedAt": "2026-11-29T23:54:15.757Z",
+      "rows": 3305,
+      "bytes": 2067942,
+      "final": true,
+      "source": "sleeper /projections/nfl/2026/5"
+    },
+    "sleeper/stats-w05.json": {
+      "fetchedAt": "2026-11-29T23:54:16.501Z",
+      "rows": 738,
+      "bytes": 737556,
+      "final": true,
+      "source": "sleeper /stats/nfl/2026/5"
+    },
+    "espn/projections-w05.json": {
+      "fetchedAt": "2026-11-29T23:54:17.668Z",
+      "rows": 650,
+      "bytes": 286163,
+      "final": true,
+      "source": "espn leaguedefaults/3 kona_player_info scoringPeriodId=5 (statSourceId 1, statSplitTypeId 1)",
+      "note": "1 rows without a Sleeper id"
+    },
+    "league/matchups-w05.json": {
+      "fetchedAt": "2026-11-29T23:54:17.983Z",
+      "rows": 8,
+      "bytes": 5034,
+      "final": true,
+      "source": "sleeper v1 /league/1312132440550039552/matchups/5"
+    },
+    "sleeper/projections-w06.json": {
+      "fetchedAt": "2026-11-29T23:54:19.510Z",
+      "rows": 3303,
+      "bytes": 2055010,
+      "final": true,
+      "source": "sleeper /projections/nfl/2026/6"
+    },
+    "sleeper/stats-w06.json": {
+      "fetchedAt": "2026-11-29T23:54:20.251Z",
+      "rows": 699,
+      "bytes": 692199,
+      "final": true,
+      "source": "sleeper /stats/nfl/2026/6"
+    },
+    "espn/projections-w06.json": {
+      "fetchedAt": "2026-11-29T23:54:21.603Z",
+      "rows": 659,
+      "bytes": 276822,
+      "final": true,
+      "source": "espn leaguedefaults/3 kona_player_info scoringPeriodId=6 (statSourceId 1, statSplitTypeId 1)",
+      "note": "1 rows without a Sleeper id"
+    },
+    "league/matchups-w06.json": {
+      "fetchedAt": "2026-11-29T23:54:21.742Z",
+      "rows": 8,
+      "bytes": 4922,
+      "final": true,
+      "source": "sleeper v1 /league/1312132440550039552/matchups/6"
+    },
+    "sleeper/projections-w07.json": {
+      "fetchedAt": "2026-11-29T23:54:23.266Z",
+      "rows": 3303,
+      "bytes": 2052178,
+      "final": true,
+      "source": "sleeper /projections/nfl/2026/7"
+    },
+    "sleeper/stats-w07.json": {
+      "fetchedAt": "2026-11-29T23:54:24.010Z",
+      "rows": 689,
+      "bytes": 683805,
+      "final": true,
+      "source": "sleeper /stats/nfl/2026/7"
+    },
+    "espn/projections-w07.json": {
+      "fetchedAt": "2026-11-29T23:54:25.266Z",
+      "rows": 669,
+      "bytes": 275222,
+      "final": true,
+      "source": "espn leaguedefaults/3 kona_player_info scoringPeriodId=7 (statSourceId 1, statSplitTypeId 1)",
+      "note": "1 rows without a Sleeper id"
+    },
+    "league/matchups-w07.json": {
+      "fetchedAt": "2026-11-29T23:54:25.497Z",
+      "rows": 8,
+      "bytes": 5016,
+      "final": true,
+      "source": "sleeper v1 /league/1312132440550039552/matchups/7"
+    },
+    "sleeper/projections-w08.json": {
+      "fetchedAt": "2026-11-29T23:54:27.033Z",
+      "rows": 3303,
+      "bytes": 2055107,
+      "final": true,
+      "source": "sleeper /projections/nfl/2026/8"
+    },
+    "sleeper/stats-w08.json": {
+      "fetchedAt": "2026-11-29T23:54:27.760Z",
+      "rows": 682,
+      "bytes": 676103,
+      "final": true,
+      "source": "sleeper /stats/nfl/2026/8"
+    },
+    "espn/projections-w08.json": {
+      "fetchedAt": "2026-11-29T23:54:29.346Z",
+      "rows": 674,
+      "bytes": 275018,
+      "final": true,
+      "source": "espn leaguedefaults/3 kona_player_info scoringPeriodId=8 (statSourceId 1, statSplitTypeId 1)",
+      "note": "1 rows without a Sleeper id"
+    },
+    "league/matchups-w08.json": {
+      "fetchedAt": "2026-11-29T23:54:29.414Z",
+      "rows": 8,
+      "bytes": 4982,
+      "final": true,
+      "source": "sleeper v1 /league/1312132440550039552/matchups/8"
+    },
+    "sleeper/projections-w09.json": {
+      "fetchedAt": "2026-11-29T23:54:30.912Z",
+      "rows": 3305,
+      "bytes": 2069067,
+      "final": true,
+      "source": "sleeper /projections/nfl/2026/9"
+    },
+    "sleeper/stats-w09.json": {
+      "fetchedAt": "2026-11-29T23:54:31.659Z",
+      "rows": 743,
+      "bytes": 738269,
+      "final": true,
+      "source": "sleeper /stats/nfl/2026/9"
+    },
+    "espn/projections-w09.json": {
+      "fetchedAt": "2026-11-29T23:54:32.808Z",
+      "rows": 682,
+      "bytes": 288799,
+      "final": true,
+      "source": "espn leaguedefaults/3 kona_player_info scoringPeriodId=9 (statSourceId 1, statSplitTypeId 1)",
+      "note": "1 rows without a Sleeper id"
+    },
+    "league/matchups-w09.json": {
+      "fetchedAt": "2026-11-29T23:54:33.137Z",
+      "rows": 8,
+      "bytes": 4951,
+      "final": true,
+      "source": "sleeper v1 /league/1312132440550039552/matchups/9"
+    },
+    "sleeper/projections-w10.json": {
+      "fetchedAt": "2026-11-29T23:54:34.673Z",
+      "rows": 3303,
+      "bytes": 2061966,
+      "final": true,
+      "source": "sleeper /projections/nfl/2026/10"
+    },
+    "sleeper/stats-w10.json": {
+      "fetchedAt": "2026-11-29T23:54:35.402Z",
+      "rows": 694,
+      "bytes": 692651,
+      "final": true,
+      "source": "sleeper /stats/nfl/2026/10"
+    },
+    "espn/projections-w10.json": {
+      "fetchedAt": "2026-11-29T23:54:36.651Z",
+      "rows": 689,
+      "bytes": 277319,
+      "final": true,
+      "source": "espn leaguedefaults/3 kona_player_info scoringPeriodId=10 (statSourceId 1, statSplitTypeId 1)",
+      "note": "1 rows without a Sleeper id"
+    },
+    "league/matchups-w10.json": {
+      "fetchedAt": "2026-11-29T23:54:36.897Z",
+      "rows": 8,
+      "bytes": 5119,
+      "final": true,
+      "source": "sleeper v1 /league/1312132440550039552/matchups/10"
+    },
+    "sleeper/projections-w11.json": {
+      "fetchedAt": "2026-11-29T23:54:38.436Z",
+      "rows": 3301,
+      "bytes": 2052108,
+      "final": true,
+      "source": "sleeper /projections/nfl/2026/11"
+    },
+    "sleeper/stats-w11.json": {
+      "fetchedAt": "2026-11-29T23:54:39.163Z",
+      "rows": 649,
+      "bytes": 645467,
+      "final": true,
+      "source": "sleeper /stats/nfl/2026/11"
+    },
+    "espn/projections-w11.json": {
+      "fetchedAt": "2026-11-29T23:54:40.320Z",
+      "rows": 696,
+      "bytes": 268153,
+      "final": true,
+      "source": "espn leaguedefaults/3 kona_player_info scoringPeriodId=11 (statSourceId 1, statSplitTypeId 1)",
+      "note": "1 rows without a Sleeper id"
+    },
+    "league/matchups-w11.json": {
+      "fetchedAt": "2026-11-29T23:54:40.646Z",
+      "rows": 8,
+      "bytes": 4936,
+      "final": true,
+      "source": "sleeper v1 /league/1312132440550039552/matchups/11"
+    },
+    "sleeper/projections-w12.json": {
+      "fetchedAt": "2026-11-30T00:05:26.688Z",
+      "rows": 3307,
+      "bytes": 2098008,
+      "final": false,
+      "source": "sleeper /projections/nfl/2026/12",
+      "note": "11/16 games complete at fetch"
+    },
+    "sleeper/stats-w12.json": {
+      "fetchedAt": "2026-11-30T00:05:27.392Z",
+      "rows": 704,
+      "bytes": 671412,
+      "final": false,
+      "source": "sleeper /stats/nfl/2026/12",
+      "note": "11/16 games complete at fetch"
+    },
+    "espn/projections-w12.json": {
+      "fetchedAt": "2026-11-30T00:05:28.608Z",
+      "rows": 706,
+      "bytes": 309375,
+      "final": false,
+      "source": "espn leaguedefaults/3 kona_player_info scoringPeriodId=12 (statSourceId 1, statSplitTypeId 1)",
+      "note": "11/16 games complete at fetch; 1 rows without a Sleeper id"
+    },
+    "league/matchups-w12.json": {
+      "fetchedAt": "2026-11-30T00:05:28.876Z",
+      "rows": 8,
+      "bytes": 5021,
+      "final": false,
+      "source": "sleeper v1 /league/1312132440550039552/matchups/12",
+      "note": "11/16 games complete at fetch"
+    },
+    "injuries-2026.json": {
+      "fetchedAt": "2026-11-30T00:00:20.150Z",
+      "rows": 3,
+      "bytes": 166483,
+      "final": true,
+      "source": "git origin/data@0e6b771433:injuries-2026.json"
+    },
+    "schedule-2026.json": {
+      "fetchedAt": "2026-11-30T00:05:25.779Z",
+      "rows": 2,
+      "bytes": 27437,
+      "final": true,
+      "source": "git origin/data@0e6b771433:schedule-2026.json"
+    }
+  },
+  "dataBranchCommit": "0e6b771433d9f20b81ed72e6f99880f6fa641ce9"
+}

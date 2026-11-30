@@ -9,6 +9,9 @@ import FCData
 /// who the basis couldn't value and why.
 public struct SitStartView: View {
     @ObservedObject var model: SitStartModel
+    @Environment(\.appServices) private var services
+    /// The slot being decided head to head.
+    @State private var deciding: DecideSession?
 
     public init(model: SitStartModel) {
         self.model = model
@@ -46,7 +49,7 @@ public struct SitStartView: View {
                         CoverageNote(text: "Projections are unavailable right now, so this basis values nobody.")
                     }
                     if model.basis == .commandCenter {
-                        CoverageNote(text: "Command Center: this season regressed toward last season (4 games to even), times a usage trend from expected points, times the matchup from defense-vs-position. Its own number, never blended with Rotowire's.")
+                        CoverageNote(text: "Command Center: this season regressed toward last season or his expected points (8 games to even), times a usage trend from expected points, the matchup from defense-vs-position, the team total from the betting lines and the injury report. Its own number, never blended with Rotowire's.")
                     }
                     CoverageNote(text: SitStartModel.modelBasisNote)
                 }
@@ -73,6 +76,9 @@ public struct SitStartView: View {
         .sensoryFeedback(.success, trigger: model.refreshCount)
         .sensoryFeedback(.selection, trigger: model.basis)
         .navigationTitle("Sit/Start")
+        .sheet(item: $deciding) { session in
+            if let services { DecideSheet(services: services, session: session) }
+        }
     }
 
     // MARK: - Hero
@@ -137,9 +143,9 @@ public struct SitStartView: View {
                 if !model.sits.isEmpty {
                     changeList(title: "Sit", systemImage: "arrow.down.circle.fill", tint: Palette.sit, changes: model.sits)
                 }
-                if let url = model.context.flatMap({ SleeperLinks.team(leagueID: $0.league.leagueID) }) {
+                if let context = model.context, let url = SleeperLinks.team(for: context) {
                     Link(destination: url) {
-                        Label("Make these changes in Sleeper", systemImage: "arrow.up.forward.app")
+                        Label("Make these changes in \(context.provider.label)", systemImage: "arrow.up.forward.app")
                             .font(.footnote.weight(.semibold))
                     }
                     .padding(.top, 2)
@@ -167,7 +173,7 @@ public struct SitStartView: View {
                 .foregroundStyle(tint)
             ForEach(Array(changes.enumerated()), id: \.element.id) { offset, change in
                 HStack(spacing: 8) {
-                    Text(change.slot)
+                    Text(SlotLabel.short(change.slot))
                         .font(.caption2.weight(.semibold))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
@@ -205,6 +211,31 @@ public struct SitStartView: View {
 
     // MARK: - Lineup
 
+    /// Opens the slot head to head; a spacer where there's nothing to decide,
+    /// so the values stay in a column.
+    @ViewBuilder
+    private func decideButton(_ slot: DecideSlot?) -> some View {
+        if let slot {
+            Button { open(slot) } label: {
+                Image(systemName: "scalemass")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(slot.isCloseCall ? Palette.caution : slot.hasBenchOption ? Color.accentColor : Color.secondary)
+                    .frame(width: 28, height: 28)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Decide \(slot.token)")
+            .accessibilityIdentifier("sitstart.decide.\(slot.index)")
+        } else {
+            Color.clear.frame(width: 28, height: 28)
+        }
+    }
+
+    private func open(_ slot: DecideSlot) {
+        guard let services else { return }
+        deciding = services.decide.session(for: slot)
+    }
+
     private var lineupSection: some View {
         VStack(alignment: .leading, spacing: 4) {
             SectionHeader(
@@ -215,9 +246,11 @@ public struct SitStartView: View {
                 systemImage: "list.bullet.rectangle"
             )
             .padding(.bottom, 4)
+            let decidable = Dictionary(uniqueKeysWithValues: (services?.decide.slots() ?? [])
+                .filter(\.canDecide).map { ($0.index, $0) })
             ForEach(model.lineup) { slot in
                 HStack(spacing: 8) {
-                    Text(slot.slot)
+                    Text(SlotLabel.short(slot.slot))
                         .font(.caption2.weight(.semibold))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
@@ -249,6 +282,12 @@ public struct SitStartView: View {
                         .foregroundStyle(.secondary)
                         .frame(width: 40, alignment: .trailing)
                         .contentTransition(.numericText())
+                    decideButton(decidable[slot.index])
+                }
+                .contextMenu {
+                    if let decide = decidable[slot.index] {
+                        Button { open(decide) } label: { Label("Decide \(slot.slot)", systemImage: "scalemass") }
+                    }
                 }
                 .padding(.vertical, 5)
                 .padding(.horizontal, 8)
@@ -265,9 +304,9 @@ public struct SitStartView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 4)
             }
-            if !model.injuredWithoutCover.isEmpty {
+            if !model.unplayableWithoutCover.isEmpty {
                 Label {
-                    Text("Nobody on your bench can replace \(model.injuredWithoutCover.joined(separator: ", ")). Check the waiver wire before kickoff.")
+                    Text("Nobody on your bench can replace \(model.unplayableWithoutCover.joined(separator: ", ")). Check the waiver wire before kickoff.")
                         .fixedSize(horizontal: false, vertical: true)
                 } icon: {
                     Image(systemName: "cross.case.fill").foregroundStyle(Palette.sit)
@@ -276,7 +315,9 @@ public struct SitStartView: View {
                 .padding(.top, 6)
             }
             if model.lineup.contains(where: { $0.availability == .questionable }) {
-                Text("Q players are started on their full value. Most Questionable players play — check inactives about 90 minutes before kickoff.")
+                Text(model.basis == .commandCenter
+                     ? "Command Center takes 10% off a player listed Questionable on the injury report. Most Questionable players play — check inactives about 90 minutes before kickoff."
+                     : "Q players are started on their full value. Most Questionable players play — check inactives about 90 minutes before kickoff.")
                     .font(.caption2)
                     .foregroundStyle(.tertiary)
                     .fixedSize(horizontal: false, vertical: true)

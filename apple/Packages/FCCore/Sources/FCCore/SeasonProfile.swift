@@ -24,6 +24,13 @@ public struct SeasonProfile: Hashable, Sendable {
     public let recentTargetShare: Double?
     public let airYardsShare: Double?
     public let weeks: [ScoredWeek]
+    /// The robust pace over `weeks` (`RobustPace.robustMean`), for anything
+    /// that ranks or predicts. `pointsPerGame` stays the raw, displayed mean.
+    public let robustPointsPerGame: Double
+    /// One game carries an outsized share of his points.
+    public let outlier: Bool
+    /// Best week ÷ season total, when the total is above zero.
+    public let topGameShare: Double?
 
     public init(
         gsisID: String, name: String, position: Position, team: String?, games: Int,
@@ -45,6 +52,10 @@ public struct SeasonProfile: Hashable, Sendable {
         self.recentTargetShare = recentTargetShare
         self.airYardsShare = airYardsShare
         self.weeks = weeks
+        let robust = RobustPace.compute(weeks)
+        self.robustPointsPerGame = robust?.robustMean ?? pointsPerGame
+        self.outlier = robust?.outlier ?? false
+        self.topGameShare = robust?.topGameShare
     }
 }
 

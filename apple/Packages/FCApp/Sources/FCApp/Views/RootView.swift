@@ -66,12 +66,14 @@ public struct RootView: View {
         case trades = "Trades"
         case idpStream = "IDP Stream"
         case wrStream = "WR Stream"
+        case teStream = "TE Stream"
         case rbStream = "RB Stream"
         case qbStream = "QB Stream"
         case dstStream = "D/ST Stream"
         case kStream = "K Stream"
         case matchup = "Matchup"
         case sitStart = "Sit/Start"
+        case decide = "Decide"
         case settings = "Settings"
 
         public var id: String { rawValue }
@@ -87,12 +89,14 @@ public struct RootView: View {
             case .trades: return "arrow.triangle.swap"
             case .idpStream: return "shield.lefthalf.filled"
             case .wrStream: return "figure.american.football"
+            case .teStream: return "figure.strengthtraining.functional"
             case .rbStream: return "figure.run"
             case .qbStream: return "football"
             case .dstStream: return "shield"
             case .kStream: return "figure.australian.football"
             case .matchup: return "person.2"
             case .sitStart: return "arrow.left.arrow.right"
+            case .decide: return "scalemass"
             case .settings: return "gearshape"
             }
         }
@@ -100,9 +104,9 @@ public struct RootView: View {
         /// Which sidebar group this screen sits under on desktop.
         var section: SidebarSection {
             switch self {
-            case .board, .dashboard, .sitStart, .injuries: return .team
+            case .board, .dashboard, .sitStart, .decide, .injuries: return .team
             case .matchup: return .week
-            case .planning, .waivers, .trades, .idpStream, .wrStream, .rbStream, .discovery, .qbStream, .dstStream, .kStream:
+            case .planning, .waivers, .trades, .idpStream, .wrStream, .teStream, .rbStream, .discovery, .qbStream, .dstStream, .kStream:
                 return .market
             case .settings: return .settings
             }
@@ -134,6 +138,7 @@ public struct RootView: View {
         .liveUpdates(services)
         .environment(\.appServices, services)
         .environmentObject(services.linkBus)
+        .environment(\.watchlist, services.watchlist)
         .environment(\.openScreen, OpenScreenAction { [router] screen in
             router.open(screen)
         })
@@ -176,7 +181,7 @@ public struct RootView: View {
 
     @ViewBuilder
     private func hubTab(_ hub: PhoneHub) -> some View {
-        let content = PhoneHubView(hub: hub, router: router) { screen in view(for: screen) }
+        let content = PhoneHubView(hub: hub, router: router, services: services) { screen in view(for: screen) }
         switch hub {
         case .lineup: LineupTabBadge(sitStart: services.sitStart, injuries: services.injuries) { content }
         default: content
@@ -261,6 +266,12 @@ public struct RootView: View {
             } else {
                 needsSetup
             }
+        case .decide:
+            if settingsModel.settings.isConfigured {
+                DecideView(services: services)
+            } else {
+                needsSetup
+            }
         case .injuries:
             if settingsModel.settings.isConfigured {
                 InjuryCenterView(model: services.injuries)
@@ -291,6 +302,8 @@ public struct RootView: View {
             } else {
                 needsSetup
             }
+        case .teStream:
+            if settingsModel.settings.isConfigured { TEStreamView(model: services.teStream) } else { needsSetup }
         case .rbStream:
             if settingsModel.settings.isConfigured {
                 RBStreamView(model: services.rbStream)
@@ -316,7 +329,7 @@ public struct RootView: View {
         ContentUnavailableView {
             Label("Connect your league", systemImage: "link")
         } description: {
-            Text("Add your Sleeper username in Settings to load your league.")
+            Text("Connect your Sleeper or ESPN league in Settings to load it.")
         } actions: {
             Button("Open Settings") { router.open(.settings) }
         }

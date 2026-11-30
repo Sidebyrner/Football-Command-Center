@@ -118,7 +118,7 @@ final class ProjectionBasisTests: XCTestCase {
         model.basis = .commandCenter
         let projection = try XCTUnwrap(model.commandCenterProjection(Self.gibbs))
         XCTAssertTrue(projection.isValued)
-        XCTAssertEqual(projection.factors.map(\.name).prefix(3), ["Pace", "Usage", "Matchup"])
+        XCTAssertEqual(projection.factors.map(\.name).prefix(4), ["Pace", "Expected points", "Usage", "Matchup"])
         // This season (one recorded game) regressed toward last season's line.
         XCTAssertTrue(projection.factors[0].detail.contains("last season"))
         let back = try XCTUnwrap(model.lineup.first { $0.slot == "RB" })
@@ -154,5 +154,30 @@ final class ProjectionBasisTests: XCTestCase {
         XCTAssertNil(lookup.source(for: .def))
         XCTAssertTrue(lookup.sleeper.covers(.lb))
         XCTAssertNil(lookup.sleeper.ranked[.lb]?.first, "one recorded week cannot rank anyone")
+    }
+
+    /// The projector paces on the robust mean of the played Sleeper lines,
+    /// keeps the raw mean beside it, and hands the projection a league scale.
+    func testProjectorFeedsTheRobustPaceAndTheLeagueScale() async throws {
+        let (_, loader) = harness(try await transport())
+        let context = try await loader.load(leagueID: "L1", userRosterID: 1)
+        let projector = CommandCenterProjector(context: context, defense: DefenseLookup.build(context: context))
+        let inputs = try XCTUnwrap(projector.inputs(for: Self.gibbs))
+        let pace = try XCTUnwrap(inputs.thisSeasonPace)
+        XCTAssertEqual(inputs.thisSeasonGames, 2)
+        XCTAssertEqual(try XCTUnwrap(inputs.thisSeasonRawPointsPerGame), try XCTUnwrap(context.sleeperPointsPerGame(Self.gibbs)), accuracy: 1e-9)
+        // Two games: below the minimum, so the robust mean is the raw mean.
+        XCTAssertEqual(inputs.thisSeasonPointsPerGame, pace.rawMean)
+        XCTAssertFalse(pace.outlier)
+        XCTAssertEqual(context.inSeason.weeklyPoints(sleeperID: Self.gibbs, scoring: context.league.scoringSettings ?? [:]).map(\.week), [1, 2])
+
+        let scale = LeagueScale.build(context: context)
+        XCTAssertEqual(inputs.leagueScale, scale.scale(.rb))
+        for (position, factor) in scale.byPosition {
+            XCTAssertGreaterThan(factor, 0, "\(position)")
+            XCTAssertGreaterThan(scale.playerWeeks[position] ?? 0, 0)
+        }
+        XCTAssertNil(scale.scale(.def), "no xFP for a defense")
+        XCTAssertNil(scale.scale(.lb), "nor for IDP")
     }
 }

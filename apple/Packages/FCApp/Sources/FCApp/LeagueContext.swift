@@ -72,6 +72,9 @@ public struct LeagueTeam: Hashable, Sendable, Identifiable {
 /// the production data, nflverse team spellings throughout.
 public struct LeagueContext: Sendable {
     public let league: SleeperLeague
+    /// Which platform the league lives on. Set by the loader after assembly;
+    /// screens use it to link to the right site and to label the source.
+    public var provider: LeagueProvider = .sleeper
     /// The season the schedule, byes and opponents come from — the current one.
     public let scheduleSeason: Int
     /// The season the production numbers come from. Early in a year this is
@@ -159,6 +162,13 @@ public struct LeagueContext: Sendable {
     /// league's scoring. The production number DEF and IDP otherwise lack.
     public func sleeperPointsPerGame(_ sleeperID: String) -> Double? {
         inSeason.sleeperPointsPerGame(sleeperID: sleeperID, scoring: league.scoringSettings ?? [:])
+    }
+
+    /// The robust pace over his played Sleeper lines this season, under this
+    /// league's scoring. For ranking and projecting; the displayed season
+    /// ppg stays `sleeperPointsPerGame`. `nil` when he has no line.
+    public func sleeperRobustPace(_ sleeperID: String) -> RobustPace? {
+        RobustPace.compute(inSeason.weeklyPoints(sleeperID: sleeperID, scoring: league.scoringSettings ?? [:]))
     }
 
     /// A player's display name, or `nil` when the pool has never heard of them.

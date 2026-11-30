@@ -33,7 +33,7 @@ struct PanelBody: View {
         case .injuries:
             InjuriesPanel(model: services.injuries, rows: rows)
         case .waiverTargets:
-            WaiverTargetsPanel(model: services.waivers, rows: rows, position: settings.positionFilter.flatMap(Position.init(rawValue:)))
+            WaiverTargetsPanel(model: services.waivers, settings: settings, rows: rows)
         case .tradePartners:
             TradePartnersPanel(screen: services.trades, rows: rows)
         case .byeWeeks:
@@ -42,6 +42,8 @@ struct PanelBody: View {
             StreamPanel(model: services.idpStream, spec: IDPStreamView.spec, rows: rows)
         case .wrStream:
             StreamPanel(model: services.wrStream, spec: WRStreamView.spec, rows: rows)
+        case .teStream:
+            StreamPanel(model: services.teStream, spec: TEStreamView.spec, rows: rows)
         case .rbStream:
             StreamPanel(model: services.rbStream, spec: RBStreamView.spec, rows: rows)
         case .qbStream:

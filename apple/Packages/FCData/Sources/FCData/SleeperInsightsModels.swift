@@ -97,9 +97,15 @@ public struct SleeperProjection: Codable, Hashable, Sendable, Identifiable {
         }
     }
 
-    /// Points under a league's own scoring.
+    /// Points under a league's own scoring, the stats as Rotowire projected them.
     public func score(scoring: [String: Double]) -> SleeperScoredLine {
         SleeperStatScoring.score(stats: stats, scoring: scoring)
+    }
+
+    /// Points under a league's own scoring, each stat corrected first
+    /// (`SleeperStatCorrection`) — how every screen scores a projection.
+    public func correctedPoints(scoring: [String: Double]) -> Double {
+        SleeperStatScoring.score(stats: SleeperStatCorrection.correct(stats), scoring: scoring).points
     }
 }
 

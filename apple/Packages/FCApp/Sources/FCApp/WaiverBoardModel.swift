@@ -33,7 +33,7 @@ public enum WaiverSort: String, CaseIterable, Hashable, Sendable, Identifiable {
 
     public var source: String {
         switch self {
-        case .projectedOverLine, .projected: return "Rotowire via Sleeper, in your scoring"
+        case .projectedOverLine, .projected: return "Rotowire via Sleeper, corrected, in your scoring"
         case .expectedPoints: return "ffopportunity expected fantasy points, a usage measure"
         case .snapShare, .targetShare, .redZone: return "Sleeper weekly stat lines"
         case .sleeperPointsPerGame: return "Sleeper weekly stat lines, in your scoring"
@@ -85,6 +85,23 @@ public struct WaiverRow: Hashable, Sendable, Identifiable {
     public let signals: [SignalHit]
     /// Your short weeks he could actually play in at a position you need.
     public let coversWeeks: [Int]
+    /// The robust paces behind the two pts/gm columns. The columns *show* the
+    /// raw means; they *rank* on these, so one big game can't carry a row up
+    /// the board.
+    public var sleeperRobustPointsPerGame: Double? = nil
+    public var seasonRobustPointsPerGame: Double? = nil
+    /// "1 game = 41% of points" when one game carries his season. Descriptive.
+    public var outlierBadge: String? = nil
+
+    /// What the board ranks on for a column: the shown value, except the
+    /// pts/gm columns, which rank on the robust pace.
+    public func rankValue(_ sort: WaiverSort) -> Double? {
+        switch sort {
+        case .sleeperPointsPerGame: return sleeperRobustPointsPerGame ?? sleeperPointsPerGame
+        case .seasonPointsPerGame: return seasonRobustPointsPerGame ?? seasonPointsPerGame
+        default: return value(sort)
+        }
+    }
 
     public func value(_ sort: WaiverSort) -> Double? {
         switch sort {
@@ -107,8 +124,8 @@ public struct WaiverRow: Hashable, Sendable, Identifiable {
     public var snapShareForSort: Double { snapShare ?? -.infinity }
     public var targetShareForSort: Double { targetShare ?? -.infinity }
     public var redZoneForSort: Double { redZoneTouches ?? -.infinity }
-    public var sleeperPointsForSort: Double { sleeperPointsPerGame ?? -.infinity }
-    public var seasonPointsForSort: Double { seasonPointsPerGame ?? -.infinity }
+    public var sleeperPointsForSort: Double { rankValue(.sleeperPointsPerGame) ?? -.infinity }
+    public var seasonPointsForSort: Double { rankValue(.seasonPointsPerGame) ?? -.infinity }
     public var trendingForSort: Double { trendingAdds.map(Double.init) ?? -.infinity }
     public var availabilityLabel: String { availability.label }
     /// At least one of the nine columns has a number.
@@ -249,16 +266,37 @@ public final class WaiverBoardModel: ObservableObject {
             if !needle.isEmpty, !row.name.lowercased().contains(needle), !(row.team?.lowercased().contains(needle) ?? false) { return false }
             return true
         }
-        let sort = self.sort
-        out.sort { a, b in
-            switch (a.value(sort), b.value(sort)) {
+        rows = Self.sorted(out, by: sort)
+    }
+
+    /// Every free agent at these positions, whatever the board's filters say —
+    /// the Decide hopper must not change when the user sorts the board.
+    public func freeAgents(eligible: Set<Position>) -> [WaiverRow] {
+        allRows.filter { $0.availability == .freeAgent && eligible.contains($0.position) }
+    }
+
+    /// A panel's own cut of the board: its position and sort, leaving out the
+    /// board's search, position and bye filters so the panel stands alone.
+    /// Rival benches follow the board.
+    public func rows(position: Position?, sort: WaiverSort) -> [WaiverRow] {
+        let out = allRows.filter { row in
+            if !includeRivalBenches, row.availability != .freeAgent { return false }
+            if let position, row.position != position { return false }
+            return true
+        }
+        return Self.sorted(out, by: sort)
+    }
+
+    /// Highest first; a missing number sorts after every real one.
+    static func sorted(_ rows: [WaiverRow], by sort: WaiverSort) -> [WaiverRow] {
+        rows.sorted { a, b in
+            switch (a.rankValue(sort), b.rankValue(sort)) {
             case let (x?, y?): return x == y ? a.name < b.name : x > y
             case (_?, nil): return true
             case (nil, _?): return false
             case (nil, nil): return a.name < b.name
             }
         }
-        rows = out
     }
 
     /// Positions the board can filter on: those the league starts, in template order.
@@ -410,7 +448,7 @@ struct RowBuilder {
         var projectedByPosition: [Position: [Double]] = [:]
         for projection in context.inSeason.projections.values {
             guard let position = projection.position else { continue }
-            projectedByPosition[position, default: []].append(projection.score(scoring: scoring).points)
+            projectedByPosition[position, default: []].append(projection.correctedPoints(scoring: scoring))
         }
         projectedLines = Baselines.lines(
             byPosition: projectedByPosition, template: context.template, teamCount: context.teams.count
@@ -473,8 +511,13 @@ struct RowBuilder {
         }
     }
 
+    static func badge(_ profile: SeasonProfile) -> String? {
+        RobustPace.compute(profile.weeks)?.badge
+    }
+
     func row(for player: IndexedPlayer, position: Position, availability: Availability) -> WaiverRow {
         let id = player.id
+        let sleeperPace = context.sleeperRobustPace(id)
         let team = context.nflTeam(of: id)
         let gsis = gsisBySleeper[id]
         let profile = profilesBySleeper[id]
@@ -532,7 +575,10 @@ struct RowBuilder {
             seasonPointsPerGame: profile?.pointsPerGame,
             trendingAdds: trending[id],
             signals: profile.map { AcquisitionSignals.signals(for: $0, baselines: context.baselines) } ?? [],
-            coversWeeks: covers
+            coversWeeks: covers,
+            sleeperRobustPointsPerGame: sleeperPace?.robustMean,
+            seasonRobustPointsPerGame: profile?.robustPointsPerGame,
+            outlierBadge: sleeperPace?.badge ?? (profile?.outlier == true ? profile.flatMap(Self.badge) : nil)
         )
     }
 }

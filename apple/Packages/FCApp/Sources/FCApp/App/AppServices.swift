@@ -15,6 +15,9 @@ import FCData
 @MainActor
 public final class AppServices {
     public let sleeper: SleeperService
+    /// Where the league comes from: Sleeper, or an ESPN service built from
+    /// the saved cookies. Settings swaps what is behind it.
+    public let leagueSource: SwitchableLeagueSource
     public let settingsStore: AppSettingsStore
     public let loader: LeagueContextLoader
     public let settingsModel: SettingsModel
@@ -27,6 +30,7 @@ public final class AppServices {
     public let waivers: WaiverBoardModel
     public let idpStream: IDPStreamScreenModel
     public let wrStream: WRStreamScreenModel
+    public let teStream: TEStreamScreenModel
     public let rbStream: RBStreamScreenModel
     public let qbStream: QBStreamScreenModel
     public let dstStream: DSTStreamScreenModel
@@ -39,6 +43,10 @@ public final class AppServices {
     public let workspaces: WorkspaceStore
     public let linkBus: LinkBus
     public let playerCards: PlayerCardCache
+    /// The saved targets, and the four of them being compared.
+    public let watchlist: WatchlistModel
+    /// One-slot start decisions, derived from the models above.
+    public let decide: DecideModel
 
     private var hasLoaded = false
 
@@ -47,12 +55,38 @@ public final class AppServices {
         staticData: StaticDataStore,
         settingsStore: AppSettingsStore,
         workspacePersistence: WorkspacePersistence = FileWorkspacePersistence(),
+        watchlistStore: WatchlistStore = InMemoryWatchlistStore(),
+        espnSecrets: SecretStore = KeychainSecretStore.espn,
+        cache: DiskCache = DiskCache(),
         now: @escaping @Sendable () -> Date = { Date() }
     ) {
         self.sleeper = sleeper
         self.settingsStore = settingsStore
-        settingsModel = SettingsModel(sleeper: sleeper, store: settingsStore)
-        let loader = LeagueContextLoader(sleeper: sleeper, staticData: staticData, now: now)
+        let leagueSource = SwitchableLeagueSource(sleeper)
+        self.leagueSource = leagueSource
+        // An ESPN service is built per set of cookies, so signing out and
+        // back in never reuses a client that held the old ones.
+        let makeESPN: (ESPNCredentials) -> ESPNLeagueService = { [sleeper, staticData] credentials in
+            ESPNLeagueService(
+                client: ESPNClient(credentials: credentials),
+                cache: cache,
+                season: {
+                    if let season = try? await sleeper.nflState().value.seasonYear { return season }
+                    return Calendar.current.component(.year, from: Date())
+                },
+                playerIndex: { try? await sleeper.playerIndex().value },
+                crosswalk: { try? await staticData.playerCrosswalk().value },
+                bundledCrosswalk: { await staticData.bundledPlayerCrosswalk() }
+            )
+        }
+        settingsModel = SettingsModel(
+            sleeper: sleeper, store: settingsStore, espnSecrets: espnSecrets,
+            leagueSource: leagueSource, makeESPNSource: makeESPN
+        )
+        let loader = LeagueContextLoader(
+            sleeper: sleeper, staticData: staticData, leagueSource: leagueSource,
+            provider: { [settingsStore] in settingsStore.load().provider }, now: now
+        )
         self.loader = loader
         // The relay is optional and every call through it fails soft, so a
         // missing base URL simply means the news section never appears (§0).
@@ -61,13 +95,17 @@ public final class AppServices {
         let relayBaseURL = settingsStore.load().relayBaseURL.flatMap { SettingsModel.usableRelay($0) }
         planning = PlanningModel(loader: loader, sleeper: sleeper)
         planning.relayBaseURL = relayBaseURL
-        dashboard = DashboardModel(loader: loader, sleeper: sleeper, relay: relayBaseURL.map { RelayClient(baseURL: $0) })
-        matchup = MatchupModel(loader: loader, sleeper: sleeper)
+        dashboard = DashboardModel(
+            loader: loader, sleeper: sleeper, leagueSource: leagueSource,
+            relay: relayBaseURL.map { RelayClient(baseURL: $0) }
+        )
+        matchup = MatchupModel(loader: loader, sleeper: sleeper, leagueSource: leagueSource)
         sitStart = SitStartModel(loader: loader)
         injuries = InjuryCenterModel(loader: loader, sleeper: sleeper)
         waivers = WaiverBoardModel(loader: loader, sleeper: sleeper)
         idpStream = IDPStreamScreenModel(loader: loader)
         wrStream = WRStreamScreenModel(loader: loader)
+        teStream = TEStreamScreenModel(loader: loader)
         rbStream = RBStreamScreenModel(loader: loader)
         qbStream = QBStreamScreenModel(loader: loader)
         dstStream = DSTStreamScreenModel(loader: loader)
@@ -76,10 +114,20 @@ public final class AppServices {
         trades.relayBaseURL = relayBaseURL
         discovery = DiscoveryModel(loader: loader, sleeper: sleeper)
         gameDay = GameDayModel(loader: loader, sleeper: sleeper)
+        decide = DecideModel(sitStart: sitStart, waivers: waivers, matchup: matchup, discovery: discovery)
 
         workspaces = WorkspaceStore(persistence: workspacePersistence)
         linkBus = LinkBus()
         playerCards = PlayerCardCache()
+
+        let watchlist = WatchlistModel(store: watchlistStore, now: now)
+        self.watchlist = watchlist
+        watchlist.setLeague(settingsStore.load().leagueID)
+        watchlist.availability = { [discovery] id in discovery.context?.availability(ofSleeperID: id) }
+        linkBus.watchlist = watchlist
+        watchlist.onCompareChange = { [weak linkBus] ids in
+            linkBus?.mirrorCompare(ids, in: LinkBus.watchlistGroup)
+        }
     }
 
     /// Loads every screen once the league is set up. `force` refetches — after
@@ -90,6 +138,7 @@ public final class AppServices {
         guard force || !hasLoaded else { return }
         guard let leagueID = settings.leagueID, let rosterID = settings.rosterID else { return }
         hasLoaded = true
+        watchlist.setLeague(leagueID)
         if force { playerCards.removeAll() }
         // In parallel: they share one league context through the loader's memo,
         // so this is one assembly, and no screen waits behind another.
@@ -101,6 +150,7 @@ public final class AppServices {
         async let waivers: Void = waivers.load(leagueID: leagueID, userRosterID: rosterID, force: force)
         async let idpStream: Void = idpStream.load(leagueID: leagueID, userRosterID: rosterID, force: force)
         async let wrStream: Void = wrStream.load(leagueID: leagueID, userRosterID: rosterID, force: force)
+        async let teStream: Void = teStream.load(leagueID: leagueID, userRosterID: rosterID, force: force)
         async let rbStream: Void = rbStream.load(leagueID: leagueID, userRosterID: rosterID, force: force)
         async let trades: Void = trades.load(leagueID: leagueID, userRosterID: rosterID, force: force)
         async let discovery: Void = discovery.load(leagueID: leagueID, userRosterID: rosterID, force: force)
@@ -108,7 +158,7 @@ public final class AppServices {
         async let dstStream: Void = dstStream.load(leagueID: leagueID, userRosterID: rosterID, force: force)
         async let kStream: Void = kStream.load(leagueID: leagueID, userRosterID: rosterID, force: force)
         async let gameDay: Void = gameDay.load(leagueID: leagueID, userRosterID: rosterID, force: force)
-        _ = await (dashboard, matchup, sitStart, planning, injuries, waivers, idpStream, wrStream, rbStream, trades, discovery,
+        _ = await (dashboard, matchup, sitStart, planning, injuries, waivers, idpStream, wrStream, teStream, rbStream, trades, discovery,
                    qbStream, dstStream, kStream, gameDay)
     }
 

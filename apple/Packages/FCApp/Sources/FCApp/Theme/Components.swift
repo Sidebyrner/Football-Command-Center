@@ -142,6 +142,28 @@ struct PositionChip: View {
     }
 }
 
+/// A quiet, neutral fact about a number — "1 game = 41% of points". Not a
+/// warning: secondary text on a faint neutral capsule, never a status colour.
+struct QuietBadge: View {
+    let text: String
+    var systemImage: String? = nil
+
+    var body: some View {
+        HStack(spacing: 3) {
+            if let systemImage { Image(systemName: systemImage).imageScale(.small) }
+            Text(text)
+        }
+        .font(.caption2.weight(.semibold))
+        .foregroundStyle(.secondary)
+        .padding(.horizontal, 6)
+        .padding(.vertical, 2)
+        .background(Capsule().fill(Color.secondary.opacity(0.12)))
+        .lineLimit(1)
+        .fixedSize()
+        .accessibilityElement(children: .combine)
+    }
+}
+
 /// A small labelled number.
 struct StatPill: View {
     let label: String

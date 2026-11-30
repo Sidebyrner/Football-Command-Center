@@ -67,8 +67,13 @@ public enum AcquisitionSignals {
         guard let baseline = baselines[player.position] else { return [] }
         var out: [SignalHit] = []
 
-        let perGame = display(player.pointsPerGame)
-        if player.pointsPerGame >= baseline.startLine {
+        // Predictive checks run on the robust pace, so one boom game can't
+        // make a player startable. The detail says when it differs from the
+        // raw mean the rest of the app shows.
+        let pace = player.robustPointsPerGame
+        let capped = display(pace) != display(player.pointsPerGame)
+        let perGame = display(pace) + (capped ? " (outlier capped)" : "")
+        if pace >= baseline.startLine {
             out.append(
                 SignalHit(
                     signal: .startable,
@@ -77,7 +82,7 @@ public enum AcquisitionSignals {
                 )
             )
         } else if let replacement = baseline.replacementLine,
-                  player.pointsPerGame >= replacement {
+                  pace >= replacement {
             out.append(
                 SignalHit(
                     signal: .aboveReplacement,
@@ -89,7 +94,7 @@ public enum AcquisitionSignals {
 
         if let share = player.recentTargetShare,
            share >= opportunityTargetShare,
-           player.pointsPerGame < baseline.startLine {
+           pace < baseline.startLine {
             let percent = Int(roundHalfUp(share * 100, places: 0))
             out.append(
                 SignalHit(
@@ -100,9 +105,13 @@ public enum AcquisitionSignals {
             )
         }
 
-        if let form = player.formPointsPerGame,
+        // Form is robust too: one boom game inside the last four used to fire
+        // "hot" on its own.
+        let recent = Array(player.weeks.suffix(formWeeks))
+        let robustForm = recent.count >= RobustPace.minGames ? RobustPace.compute(recent)?.robustMean : nil
+        if let form = robustForm ?? player.formPointsPerGame,
            player.games >= formWeeks,
-           form > player.pointsPerGame * formMultiplier {
+           form > pace * formMultiplier {
             out.append(
                 SignalHit(
                     signal: .form,
@@ -127,7 +136,7 @@ public enum AcquisitionSignals {
         baselines: [Position: PositionBaseline]
     ) -> Double? {
         guard let baseline = baselines[player.position] else { return nil }
-        return player.pointsPerGame - baseline.startLine
+        return player.robustPointsPerGame - baseline.startLine
     }
 
     /// Players that tripped at least one signal, ranked by value over their own

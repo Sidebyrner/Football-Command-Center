@@ -65,7 +65,7 @@ final class AcquisitionSignalTests: XCTestCase {
             guard keys.contains(.opportunity) else { continue }
             fired += 1
             let baseline = try XCTUnwrap(lines[player.position])
-            XCTAssertLessThan(player.pointsPerGame, baseline.startLine, player.name)
+            XCTAssertLessThan(player.robustPointsPerGame, baseline.startLine, player.name)
             XCTAssertGreaterThanOrEqual(
                 try XCTUnwrap(player.recentTargetShare),
                 AcquisitionSignals.opportunityTargetShare,
@@ -191,5 +191,45 @@ final class AcquisitionSignalTests: XCTestCase {
         XCTAssertEqual(hit?.signal, .opportunity)
         XCTAssertEqual(hit?.label, "Opportunity ahead of production")
         XCTAssertEqual(hit?.detail, "24% target share, still under the start line")
+    }
+
+    // MARK: Robust pace
+
+    private func profile(weeks points: [Double]) -> SeasonProfile {
+        let weeks = points.enumerated().map {
+            ScoredWeek(week: $0.offset + 1, team: "PHI", opponent: nil, points: $0.element, breakdown: [])
+        }
+        let ppg = points.reduce(0, +) / Double(points.count)
+        let recent = points.suffix(SeasonScan.formWeeks)
+        return SeasonProfile(
+            gsisID: "test", name: "Test Player", position: .wr, team: "PHI", games: points.count,
+            pointsPerGame: ppg, formPointsPerGame: recent.reduce(0, +) / Double(recent.count),
+            floor: nil, ceiling: nil, median: nil, targetShare: nil, recentTargetShare: nil,
+            airYardsShare: nil, weeks: weeks
+        )
+    }
+
+    func testOneBoomGameDoesNotMakeAPlayerStartable() {
+        // Raw 13.45 clears a 12 start line; the robust 11.63 doesn't.
+        let player = profile(weeks: [15.4, 3.9, 33.0, 6.3, 11.0, 11.1])
+        XCTAssertEqual(player.pointsPerGame, 13.45, accuracy: 1e-9)
+        XCTAssertEqual(player.robustPointsPerGame, 69.8 / 6, accuracy: 1e-9)
+        XCTAssertTrue(player.outlier)
+        let signals = AcquisitionSignals.signals(for: player, baselines: [.wr: line]).map(\.signal)
+        XCTAssertFalse(signals.contains(.startable))
+        XCTAssertTrue(signals.contains(.aboveReplacement))
+        XCTAssertEqual(AcquisitionSignals.valueOverStartLine(player, baselines: [.wr: line])!, 69.8 / 6 - 12, accuracy: 1e-9)
+    }
+
+    func testOneBoomGameInsideTheLastFourDoesNotFireHot() {
+        // Raw: form (9, 9, 38, 9) 16.25 > 1.25 × 12.625 = 15.78 fires "hot".
+        // Robust: 38 is capped at 19 → form 11.5 against 1.25 × 10.25 = 12.81.
+        let player = profile(weeks: [9, 9, 9, 9, 9, 9, 38, 9])
+        XCTAssertGreaterThan(player.formPointsPerGame!, player.pointsPerGame * AcquisitionSignals.formMultiplier)
+        let signals = AcquisitionSignals.signals(for: player, baselines: [.wr: line]).map(\.signal)
+        XCTAssertFalse(signals.contains(.form))
+        // A real heater still fires.
+        let hot = profile(weeks: [6, 7, 6, 7, 14, 15, 16, 14])
+        XCTAssertTrue(AcquisitionSignals.signals(for: hot, baselines: [.wr: line]).map(\.signal).contains(.form))
     }
 }

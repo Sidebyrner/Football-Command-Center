@@ -11,7 +11,7 @@
 //   weekly/index.json      { _meta, seasons: [{ season, file, weeks, complete, bytes }] }
 //   schedule-{season}.json { _meta, byWeek: { "1": [{ home, away, ... }] } }
 //   cohorts.json           { _meta, cohorts: { [position]: { [metric]: number[] } } }
-//   player-ids.json        { _meta, players: { [sleeper_id]: { gsisId, fantasyprosId, ... } } }
+//   player-ids.json        { _meta, players: { [sleeper_id]: { gsisId, fantasyprosId, espnId, ... } } }
 //   adp.json               { _meta, players: { [fantasypros_id]: { ecr, sd, bye, ... } } }
 //   injuries-{season}.json  { _meta, fields, byWeek }        current season only
 //   depth-{season}.json     { _meta, teams: { [team]: { [group]: [gsis] } } }
@@ -327,6 +327,19 @@ function qualifies(metric, s) {
   return true
 }
 
+// A season is usable when every kept position has at least one cohort that
+// survived the qualifiers.
+function pickCohortSeason(seasonIndex, seasons) {
+  const ordered = [...seasons].sort((a, b) => b - a)
+  for (const season of ordered) {
+    const cohorts = buildCohorts(seasonIndex, season)
+    const positions = Object.values(cohorts)
+    if (positions.length === KEEP_POSITIONS.size && positions.every((m) => Object.keys(m).length > 0)) return { season, cohorts }
+    console.log(`  · ${season}: too few games for cohorts yet, trying the season before`)
+  }
+  return { season: ordered[0], cohorts: buildCohorts(seasonIndex, ordered[0]) }
+}
+
 function buildCohorts(seasonIndex, season) {
   const cohorts = {}
   for (const perSeason of Object.values(seasonIndex)) {
@@ -613,10 +626,12 @@ async function main() {
     console.error(`  ✗ schedule failed: ${err.message} (continuing)`)
   }
 
-  // ── 2. Cohorts from the most recent loaded season ──────────────────────────
-  const cohortSeason = Math.max(...loaded)
+  // ── 2. Cohorts from the most recent season with enough games ───────────────
+  // Early in a season nobody has MIN_GAMES yet, so the newest season's cohorts
+  // come back empty and every percentile goes blank. Fall back to the newest
+  // season where every position has a usable cohort.
+  const { season: cohortSeason, cohorts } = pickCohortSeason(seasonIndex, loaded)
   console.log(`\n[2/4] percentile cohorts — ${cohortSeason}`)
-  const cohorts = buildCohorts(seasonIndex, cohortSeason)
   for (const [pos, metrics] of Object.entries(cohorts)) {
     const sizes = Object.values(metrics).map((a) => a.length)
     console.log(`  ✓ ${pos}: ${Object.keys(metrics).length} metrics, n=${Math.min(...sizes)}–${Math.max(...sizes)}`)
@@ -637,13 +652,16 @@ async function main() {
     bySleeper[sleeperId] = {
       gsisId: str(row.gsis_id),
       fantasyprosId: str(row.fantasypros_id),
+      // ESPN's id, so an ESPN league's roster can be keyed by Sleeper ids.
+      espnId: str(row.espn_id),
       name: str(row.name),
       position: str(row.position),
       team: str(row.team),
     }
   }
   const withBoth = Object.values(bySleeper).filter((p) => p.gsisId && p.fantasyprosId).length
-  console.log(`  ✓ ${Object.keys(bySleeper).length} sleeper ids (${withBoth} with gsis + fantasypros)`)
+  const withEspn = Object.values(bySleeper).filter((p) => p.espnId).length
+  console.log(`  ✓ ${Object.keys(bySleeper).length} sleeper ids (${withBoth} with gsis + fantasypros, ${withEspn} with espn)`)
   writeOut('player-ids.json', {
     _meta: { generated, source: 'dynastyprocess/data db_playerids' },
     players: bySleeper,
