@@ -23,7 +23,21 @@ export class DefenseLookup {
     /** The season the nflverse table scores; Sleeper's is always the schedule season. */
     readonly nflverseSeason: number,
     readonly sleeperSeason: number,
+    /**
+     * Team defenses' points keyed by the *offense* they faced — "what do
+     * defenses score against this opponent". Only read by experimental
+     * tuning (`ProjectionTuning.defenseMatchup`); the shipping projection
+     * gives DEF no matchup term.
+     */
+    readonly defenseByOffense: DefenseVsPositionTable = EMPTY_DVP,
   ) {}
+
+  /** Points team defenses have scored against `offense`, with the league average. */
+  defenseAgainst(offense: string | undefined): { allowed: number; average: number } | undefined {
+    const allowed = dvpCell(this.defenseByOffense, offense, 'DEF')?.perGame
+    const average = this.defenseByOffense.leagueAverage.DEF
+    return allowed !== undefined && average !== undefined ? { allowed, average } : undefined
+  }
 
   /** nflverse when it has anyone at the position, Sleeper otherwise. */
   source(position: Position | undefined): DefenseSource | undefined {
@@ -50,14 +64,18 @@ export class DefenseLookup {
     const nflverse = computeDvPFromWeekly(context.weekly, context.scoring.profile)
     const scoring = context.league.scoringSettings ?? {}
     const lines: DefenseFacing[] = []
+    const defenseLines: DefenseFacing[] = []
     for (const [week, byID] of context.inSeason.weekStats) {
       for (const line of byID.values()) {
         const position = linePosition(line)
-        if (!played(line) || !position || position === 'DEF' || !line.opponent) continue
-        lines.push(facing(week, position, line.opponent, scoreLine(line, scoring).points))
+        if (!played(line) || !position || !line.opponent) continue
+        const f = facing(week, position, line.opponent, scoreLine(line, scoring).points)
+        if (position === 'DEF') defenseLines.push(f)
+        else lines.push(f)
       }
     }
     const sleeper = computeDvP(lines, new Set(POSITIONS.filter((p) => p !== 'DEF')))
-    return new DefenseLookup(nflverse, sleeper, context.statsSeason, context.scheduleSeason)
+    const defenseByOffense = computeDvP(defenseLines, new Set<Position>(['DEF']))
+    return new DefenseLookup(nflverse, sleeper, context.statsSeason, context.scheduleSeason, defenseByOffense)
   }
 }
