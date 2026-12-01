@@ -4,14 +4,14 @@
 
 **Update 2026-12-01: v0.4.0 is deployed to CT 107.** Items 1, 2 and 5 are done (see each). A backup of v0.3 is at `/opt/football-mcp.v0.3-backup-20261201` in the container.
 
-**Where it stood (checked 2026-11-30):** the tools are `find_player`, `get_all_rosters`, `get_free_agents`, `get_league_settings`, `get_matchup`, `get_my_roster`, `get_player_log`, `get_week_context`, `list_leagues`, `project_players` and `rank_free_agents`. They all work when given a `league_id`. The server's source is **not in this repo**.
+**Where it stood (checked 2026-11-30):** the tools are `find_player`, `get_all_rosters`, `get_free_agents`, `get_league_settings`, `get_matchup`, `get_my_roster`, `get_player_log`, `get_week_context`, `list_leagues`, `project_players` and `rank_free_agents`. They all work when given a `league_id`. The source was then only on the server; it now lives in `mcp/`.
 
 ## Build
 
 1. ✅ **Every user is a first-class user.** *Done in v0.4: the blank `.env` defaults are filled; a username alone finds the league (or lists them if there are several); errors tell Claude what to ask the user for.* No call works without a `league_id`, and the owner default isn't set ("No league_id given and no default set"). Make the first run friendly: accept a Sleeper username or a league link, then remember it for the session. Let `get_my_roster` and `get_matchup` work from a username alone.
 2. ✅ **Projection parity with the app.** *Done in v0.4: same `CommandCenterProjection`, `RobustPace` and `SleeperStatCorrection` as `main`, with xFP prior, league scale, Vegas totals and the injury report wired in. The one remaining difference: the matchup table comes from Sleeper lines, not nflverse.* The MCP still describes and returns the old factors: pace, usage, matchup and remaining schedule. The retuned engine the app shipped on 2026-11-30 also uses Vegas team totals, an xFP prior, the injury report and the Rotowire/Sleeper stat correction. Point the MCP at the same FCCore engine, so Claude and the app give the same number for the same player. Add a parity check against a few players each week.
 3. **Hosting.** Get a public URL, a rate limit per user, and caching for Sleeper and the `origin/data` branch, so many users don't multiply API calls.
-4. **Decide where the source lives** (still only on the server; a copy of v0.4 should be committed somewhere), either `server/` in this repo or its own repo. Keep it next to the engine it must match.
+4. ✅ **Decide where the source lives.** *Done: v0.4.0 is in `mcp/` in this repo, next to the engine it must match (its `core/` is a byte-for-byte copy of `src/core/` files).*
 
 ## Hone
 
