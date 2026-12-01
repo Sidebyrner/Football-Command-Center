@@ -68,7 +68,8 @@ public final class PlanningModel: ObservableObject {
     @Published public private(set) var tradeTargets: [TradeTarget] = []
     @Published public private(set) var waiverFills: [PlanningPlayer] = []
     @Published public private(set) var waiverTrending: [PlanningPlayer] = []
-    @Published public private(set) var bestAvailable: [PlanningPlayer] = []
+    /// Free agents who would improve your best lineup, when nothing is short.
+    @Published public private(set) var lineupUpgrades: [PlanningUpgrade] = []
     /// Set when trending adds could not be loaded, so the popularity-only
     /// sections can say why they are empty.
     @Published public private(set) var trendingUnavailable = false
@@ -133,7 +134,7 @@ public final class PlanningModel: ObservableObject {
             tradeTargets = buildTradeTargets()
             waiverFills = buildWaiverFills()
             waiverTrending = buildWaiverTrending()
-            bestAvailable = buildBestAvailable()
+            lineupUpgrades = buildLineupUpgrades()
         } catch {
             // Name what failed. "Couldn't load" with no subject is the failure
             // mode §6 exists to prevent.

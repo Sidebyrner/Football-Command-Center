@@ -16,8 +16,8 @@ import type { Availability, LeagueContext, LeagueTeam } from '../league/LeagueCo
 import type { LeagueContextLoader } from '../league/LeagueContextLoader'
 import { Observable } from '../Observable'
 import {
-  buildBestAvailable, buildTradeTargets, buildWaiverFills, buildWaiverTrending, coversWeeks, currentTeam,
-  neededPositions, pickups, shortWeekNumbers, type PlanningMode, type PlanningPlayer, type TradeTarget,
+  buildLineupUpgrades, buildTradeTargets, buildWaiverFills, buildWaiverTrending, coversWeeks, currentTeam,
+  neededPositions, pickups, shortWeekNumbers, type PlanningMode, type PlanningPlayer, type PlanningUpgrade, type TradeTarget,
 } from './PlanningJobs'
 
 /** One cell of the bye-crunch grid: what a team cannot field in a given week. */
@@ -73,7 +73,8 @@ export class PlanningModel extends Observable {
   tradeTargets: TradeTarget[] = []
   waiverFills: PlanningPlayer[] = []
   waiverTrending: PlanningPlayer[] = []
-  bestAvailable: PlanningPlayer[] = []
+  /** Free agents who would improve your best lineup, when nothing is short. */
+  lineupUpgrades: PlanningUpgrade[] = []
   /**
    * Set when trending adds could not be loaded, so the popularity-only
    * sections can say why they are empty.
@@ -173,7 +174,7 @@ export class PlanningModel extends Observable {
       this.tradeTargets = this.buildTradeTargets()
       this.waiverFills = this.buildWaiverFills()
       this.waiverTrending = this.buildWaiverTrending()
-      this.bestAvailable = this.buildBestAvailable()
+      this.lineupUpgrades = this.buildLineupUpgrades()
     } catch (error) {
       // Name what failed. "Couldn't load" with no subject is the failure
       // mode §6 exists to prevent.
@@ -272,7 +273,7 @@ export class PlanningModel extends Observable {
   buildTradeTargets(): TradeTarget[] { return buildTradeTargets(this) }
   buildWaiverFills(limit = 12): PlanningPlayer[] { return buildWaiverFills(this, limit) }
   buildWaiverTrending(): PlanningPlayer[] { return buildWaiverTrending(this) }
-  buildBestAvailable(limit = 10): PlanningPlayer[] { return buildBestAvailable(this, limit) }
+  buildLineupUpgrades(limit = 10): PlanningUpgrade[] { return buildLineupUpgrades(this, limit) }
 }
 
 export function buildGrid(context: LeagueContext): CrunchCell[] {
