@@ -1,0 +1,10 @@
+services:
+  football-mcp:
+    build: .
+    container_name: football-mcp
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "127.0.0.1:3000:3000"   # only reachable inside the LXC; Tailscale Funnel publishes it
+    volumes:
+      - ./data:/data            # caches Sleeper's daily player database
