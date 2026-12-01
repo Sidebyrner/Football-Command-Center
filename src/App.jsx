@@ -2,8 +2,9 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { Shell } from '@ui/shell/Shell'
 import { ScreenView } from './screens/ScreenView'
 import { AppProvider, useApp, useModel } from '@ui/app/AppContext'
-import { ACCENT_THEME_HEX } from '@models/settings/AppSettings'
+import { ACCENT_THEME_HEX, isConfigured } from '@models/settings/AppSettings'
 import { PlayerCardSheet } from './screens/players/PlayerCardSheet'
+import { WhatsNewSheet } from './screens/whatsNew/WhatsNewSheet'
 import { LoadingPlaceholder } from '@ui/components/State'
 import { launchScreen, pathFor } from '@models/navigation/screens'
 import { REDIRECTS } from '@models/navigation/redirects'
@@ -22,10 +23,11 @@ function NewApp() {
 }
 
 function NewShell() {
-  const { services } = useApp()
-  const accent = ACCENT_THEME_HEX[useModel(services.settingsModel).settings.accentTheme]
+  const { services, demo } = useApp()
+  const settings = useModel(services.settingsModel).settings
+  const accent = ACCENT_THEME_HEX[settings.accentTheme]
   return (
-    <Shell accent={accent} overlay={<PlayerCardSheet />}>
+    <Shell accent={accent} overlay={<><PlayerCardSheet /><WhatsNewSheet existingUser={demo || isConfigured(settings)} /></>}>
       {(screen) => <ScreenView screen={screen} />}
     </Shell>
   )

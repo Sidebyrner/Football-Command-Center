@@ -6,7 +6,7 @@
  */
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { Check, ChevronRight, Download, FlaskConical, KeyRound, MessageSquareHeart, Palette, Server, Shield, Upload, UserRound } from 'lucide-react'
+import { Check, ChevronRight, Download, FlaskConical, KeyRound, MessageSquareHeart, Palette, Server, Shield, Sparkles, Upload, UserRound } from 'lucide-react'
 import { ACCENT_THEMES, ACCENT_THEME_HEX, accentThemeLabel, accentThemeSharedStatus, isConfigured } from '@models/settings/AppSettings'
 import { LEAGUE_PROVIDERS, providerLabel } from '@data/LeagueDataSource'
 import { parseCredentials } from '@data/espnCredentials'
@@ -16,6 +16,7 @@ import { enterDemo, leaveDemo } from '@ui/app/createServices'
 import { applyImport, buildExport, downloadExport } from '@ui/app/exportImport'
 import { looksLikeEmail, submitBetaForm } from '@ui/app/betaForms'
 import { useTheme } from '@ui/theme'
+import { whatsNew } from '../whatsNew/WhatsNewSheet'
 import './settings.css'
 
 export function SettingsScreen() {
@@ -57,6 +58,7 @@ export function SettingsScreen() {
         </>
       )}
 
+      <WhatsNewSection />
       <BetaSection />
       <AppearanceSection />
       {!demo && <ExportSection />}
@@ -69,6 +71,19 @@ export function SettingsScreen() {
         )}
       </div>
     </>
+  )
+}
+
+/** The latest announcement, reopenable after it has been dismissed. */
+function WhatsNewSection() {
+  const a = whatsNew.announcement
+  return (
+    <ScreenSection title="What’s new" icon={Sparkles} hue="var(--hue-team)" subtitle={`${a.title} · ${a.date}`}>
+      <div className="card settings-card">
+        <p className="t-body">{a.intro}</p>
+        <button type="button" className="button" onClick={() => whatsNew.show()}>Read what changed</button>
+      </div>
+    </ScreenSection>
   )
 }
 
