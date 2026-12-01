@@ -12,7 +12,7 @@ import { formatFixed } from '@core/numeric'
 import type { LeagueContext } from '@models/league/LeagueContext'
 import { availabilityLabel } from '@models/league/LeagueContext'
 import {
-  PLANNING_MODE_TITLE, PLANNING_MODES, planningModePurpose, type PlanningMode, type PlanningPlayer, type TradeTarget,
+  PLANNING_MODE_TITLE, PLANNING_MODES, planningModePurpose, type PlanningMode, type PlanningPlayer, type PlanningUpgrade, type TradeTarget,
 } from '@models/market/PlanningJobs'
 import type { CrunchCell, PlanningModel } from '@models/market/PlanningModel'
 import { useApp, useModel } from '@ui/app/AppContext'
@@ -320,8 +320,10 @@ function WaiversSection({ model }: { model: PlanningModel }) {
       </button>
       {noShortWeeks ? (
         <div className="card mk-stack-tight">
-          <SectionHeader title="Best available" subtitle="No short weeks — the best free agents by season points per game." />
-          {model.bestAvailable.map((p) => <PlanningPlayerRow key={p.id} player={p} showWeeks={false} showAvailability={false} />)}
+          <SectionHeader title="Upgrades for your lineup" subtitle="Free agents who'd start for you, and how much they'd add a week." />
+          {model.lineupUpgrades.length === 0 && <p className="t-meta muted">No free agent would start for you right now — your lineup beats the wire.</p>}
+          {model.lineupUpgrades.map((u) => <PlanningUpgradeRow key={u.id} upgrade={u} />)}
+          <p className="t-meta faint">Rest-of-season Command Center projection in your league's scoring.</p>
         </div>
       ) : (
         <div className="card mk-stack-tight">
@@ -344,6 +346,36 @@ function WaiversSection({ model }: { model: PlanningModel }) {
 }
 
 // MARK: - Shared rows
+
+/** One lineup upgrade: who, who he'd replace, who you'd drop, and the gain — Swift `PlanningUpgradeRow`. */
+function PlanningUpgradeRow({ upgrade }: { upgrade: PlanningUpgrade }) {
+  const { services, openPlayerCard } = useApp()
+  const context = services.planning.context
+  const { player } = upgrade
+  const detail = [
+    upgrade.replacesName !== undefined ? `Replaces ${upgrade.replacesName}` : undefined,
+    upgrade.dropName !== undefined ? `drop ${upgrade.dropName}` : undefined,
+  ].filter(Boolean).join(' · ')
+  const name = context
+    ? <button type="button" className="player-name mk-name" onClick={() => openPlayerCard(player.id, context)}>{player.name}</button>
+    : <span className="mk-name" style={{ fontWeight: 500 }}>{player.name}</span>
+  return (
+    <div className="mk-planning-row" data-testid="planning.upgrade">
+      <span style={{ width: 40, flex: 'none' }}><PositionChip position={player.position} /></span>
+      <span className="mk-row-text">
+        <span className="mk-row-title">
+          {name}
+          {player.team !== undefined && <span className="t-meta muted">{player.team}</span>}
+        </span>
+        {detail && <span className="t-meta muted">{detail}</span>}
+      </span>
+      <span className="mk-row-value" aria-label={`Adds ${formatFixed(upgrade.gain, 1)} points a game`}>
+        <span className="mk-value" style={{ color: 'var(--accent)' }}>{`+${formatFixed(upgrade.gain, 1)}`}</span>
+        <span className="t-meta muted">pts/gm</span>
+      </span>
+    </div>
+  )
+}
 
 function PlanningPlayerRow({ player, showWeeks = true, showAvailability = true }: { player: PlanningPlayer; showWeeks?: boolean; showAvailability?: boolean }) {
   const { services, openPlayerCard } = useApp()
