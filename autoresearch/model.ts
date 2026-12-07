@@ -21,8 +21,6 @@ const REGRESSION_GAMES = 8
 // When both exist, the prior is this share last season, the rest his xFP level.
 const LAST_SEASON_PRIOR_WEIGHT = 0.5
 const XFP_BLEND = 0.5
-const RECENT_XFP_WEEKS = 4
-const USAGE_BOUNDS: [number, number] = [0.8, 1.2]
 const SCHEDULE_BOUNDS: [number, number] = [0.75, 1.25]
 const SCHEDULE_WEIGHT = 0.5
 const TEAM_TOTAL_WEIGHT = 1
@@ -57,10 +55,9 @@ export function project(view: PregameView, _scoring: ScoringInfo): number | null
   const thisSeason = robustMean(points)
   const games = points.length
 
-  // Expected points (full PPR) this season, all weeks and the last four.
+  // Expected points (full PPR) this season.
   const xfp = view.usage.map((u) => u.xfp).filter((x): x is number => x !== undefined)
   const xfpSeason = xfp.length ? mean(xfp) : undefined
-  const xfpRecent = xfp.length ? mean(xfp.slice(-RECENT_XFP_WEEKS)) : undefined
   const scale = view.leagueScale
 
   // Prior: last season and his xFP level in league scoring (averaged when both exist),
@@ -91,8 +88,6 @@ export function project(view: PregameView, _scoring: ScoringInfo): number | null
     pace = (1 - XFP_BLEND) * pace + XFP_BLEND * xfpSeason * scale
   }
 
-  const usage = xfpRecent !== undefined && xfpSeason !== undefined && xfpSeason > 0 ? clamp(xfpRecent / xfpSeason, USAGE_BOUNDS) : 1
-
   const { opponentAllowedPerGame: allowed, leagueAverageAllowed: avg } = view
   const matchup = allowed !== undefined && avg !== undefined && avg > 0
     ? clamp(1 + (SCHEDULE_WEIGHT * (allowed - avg)) / avg, SCHEDULE_BOUNDS) : 1
@@ -103,6 +98,6 @@ export function project(view: PregameView, _scoring: ScoringInfo): number | null
 
   const availability = view.designation ? AVAILABILITY[view.designation] : 1
 
-  const weekly = roundHalfUp(pace * usage * matchup * environment * availability, 1)
+  const weekly = roundHalfUp(pace * matchup * environment * availability, 1)
   return Number.isFinite(weekly) ? weekly : null
 }
