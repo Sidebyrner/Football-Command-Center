@@ -38,7 +38,7 @@ export const START_SIGNAL_LABEL: Readonly<Record<StartSignal, string>> = {
 
 export const START_SIGNAL_SOURCE: Readonly<Record<StartSignal, string>> = {
   projected: "Rotowire's line via Sleeper, corrected, in your scoring",
-  commandCenter: 'our own: regressed production, usage trend and the matchup',
+  commandCenter: 'our own: regressed production, expected points and the matchup',
   thisSeason: "Sleeper's lines this season, else last season's average",
   form: 'points per game over his last 4',
   usage: 'ffopportunity expected points, last 4',
