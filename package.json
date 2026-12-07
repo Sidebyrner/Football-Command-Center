@@ -18,7 +18,11 @@
     "export-demo": "node scripts/export-demo-league.mjs",
     "backtest:fetch": "vite-node --config vitest.config.ts scripts/backtest/fetch.ts",
     "backtest": "vite-node --config vitest.config.ts scripts/backtest/run.ts",
-    "backtest:validate": "vite-node --config vitest.config.ts scripts/backtest/validate.ts"
+    "backtest:validate": "vite-node --config vitest.config.ts scripts/backtest/validate.ts",
+    "ar:fetch": "node autoresearch/fetch_data.mjs && vite-node --config vitest.config.ts autoresearch/build.ts",
+    "ar:grade": "vite-node --config vitest.config.ts autoresearch/grade.ts",
+    "ar:holdout": "vite-node --config vitest.config.ts autoresearch/score_holdout.ts",
+    "ar:lock": "vite-node --config vitest.config.ts autoresearch/lock.ts"
   },
   "dependencies": {
     "axios": "^1.7.9",
