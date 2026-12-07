@@ -1,0 +1,34 @@
+run	commit	verdict	dev_mae	dev_change_pct	win_rate	train_mae	dev_coverage	dev_spearman	dev_after_big_mae	note
+20261207T203823	06e54e0	discard	4.9724	0.00	0.000	5.0301	1.0000	0.4478	6.108	baseline (unmodified shipping formula)
+20261207T203913	06e54e0	discard	4.9615	0.22	0.800	4.9979	1.0000	0.4415	6.088	replacement prior scale 0.2 -> 0.5
+20261207T203920	06e54e0	discard	4.9694	0.06	0.939	5.0295	1.0000	0.4475	6.109	robust band min half-width 10 -> 6
+20261207T203929	06e54e0	discard	4.9815	-0.18	0.281	5.0328	1.0000	0.4484	6.142	role bump: +25% of out same-position teammates' xFP
+20261207T203937	06e54e0	discard	4.9479	0.49	1.000	5.0142	1.0000	0.4506	6.086	role bump for QB/RB only: +25% of out teammate xFP
+20261207T203945	06e54e0	discard	4.9550	0.35	0.939	5.0222	1.0000	0.4489	6.095	role bump for QB/RB only: +40% of out teammate xFP
+20261207T203950	06e54e0	keep	4.9422	0.61	1.000	5.0141	1.0000	0.4511	6.046	xFP blend 0.25 -> 0.5
+20261207T203954	741a9ca	discard	4.9373	0.10	0.833	5.0223	1.0000	0.4513	6.016	xFP blend 0.5 -> 0.7
+20261207T204002	741a9ca	discard	4.9494	-0.15	0.002	5.0212	1.0000	0.4517	6.114	recency-weighted clipped mean, half-life 4 games
+20261207T204006	741a9ca	discard	4.9412	0.02	0.804	5.0139	1.0000	0.4508	6.027	regression games 8 -> 12
+20261207T204013	741a9ca	discard	4.9188	0.47	0.998	5.0014	1.0000	0.4535	6.027	role bump for QB/RB only: +25% of out teammate xFP (on xFP-0.5 model)
+20261207T204020	741a9ca	discard	4.9682	-0.53	0.000	5.0409	1.0000	0.4492	6.088	RB game script: +1% per point favored
+20261207T204028	741a9ca	discard	4.9228	0.39	0.924	4.9781	1.0000	0.4523	6.039	keep last season as the prior all season
+20261207T204041	741a9ca	keep	4.9146	0.56	0.997	4.9856	1.0000	0.4538	6.012	prior = 50/50 last season and xFP level, last season kept all year
+20261207T204047	4f2d25e	discard	4.9155	-0.02	0.341	4.9802	1.0000	0.4534	6.022	last-season share of the prior 0.5 -> 0.7
+20261207T204053	4f2d25e	discard	4.8967	0.37	0.983	4.9752	1.0000	0.4556	5.991	role bump for QB/RB only: +25% of out teammate xFP (on blended-prior model)
+20261207T204058	4f2d25e	discard	4.9258	-0.23	0.206	4.9899	1.0000	0.4524	6.103	usage factor: recent xFP window 4 -> 3 weeks
+20261207T204103	4f2d25e	discard	4.8907	0.49	0.999	4.9658	1.0000	0.4561	5.976	usage factor bounds 0.8-1.2 -> 0.9-1.1
+20261207T204110	4f2d25e	keep	4.8764	0.78	0.972	4.9610	1.0000	0.4558	5.930	drop the recent-vs-season usage multiplier
+20261207T204117	717e696	discard	4.8587	0.36	0.993	4.9489	1.0000	0.4589	5.905	role bump for QB/RB only: +25% of out teammate xFP (no-usage model)
+20261207T204122	717e696	discard	4.8594	0.35	0.998	4.9389	1.0000	0.4579	5.906	matchup (defense vs position) weight 0.5 -> 0.25
+20261207T204127	717e696	discard	4.8617	0.30	0.896	4.9344	1.0000	0.4566	5.919	matchup (defense vs position) weight 0.5 -> 0 (off)
+20261207T204135	717e696	keep	4.8203	1.15	1.000	4.9017	1.0000	0.4592	5.853	implied team total weight 1 -> 0.6
+20261207T204140	e364f58	discard	4.7979	0.47	0.999	4.8701	1.0000	0.4548	5.836	implied team total weight 0.6 -> 0.3
+20261207T204147	e364f58	discard	4.8096	0.22	0.946	4.8823	1.0000	0.4593	5.824	matchup weight 0.5 -> 0.25 (on Vegas-0.6 model)
+20261207T204152	e364f58	discard	4.8203	0.00	0.000	4.9017	1.0000	0.4592	5.853	clip outlier games from game 2 (was 3)
+20261207T204203	e364f58	discard	4.8201	0.00	0.586	4.9018	1.0000	0.4593	5.852	with 1-2 games, clip each game to prior +/- max(prior,10)
+20261207T204209	e364f58	discard	4.8233	-0.06	0.005	4.9020	1.0000	0.4578	5.855	QB regression games 8 -> 5
+20261207T204214	e364f58	discard	4.8212	-0.02	0.427	4.9143	1.0000	0.4588	5.833	xFP blend 0.5 -> 0.65 (no-usage, Vegas-0.6 model)
+20261207T204223	e364f58	discard	4.8042	0.33	0.982	4.8900	1.0000	0.4619	5.829	role bump for QB/RB only: +25% of out teammate xFP (Vegas-0.6 model)
+20261207T204230	e364f58	discard	4.8096	0.22	0.996	4.8960	1.0000	0.4614	5.812	ramp the matchup weight in over the first 8 weeks
+20261207T204240	e364f58	discard	4.8150	0.11	0.998	4.8983	1.0000	0.4601	5.844	last-season prior uses the clipped (robust) mean of his games
+20261207T204246	e364f58	discard	4.8208	-0.01	0.369	4.9018	1.0000	0.4594	5.834	regression games 8 -> 12 (with blended prior)
