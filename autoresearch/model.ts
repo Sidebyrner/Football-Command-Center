@@ -9,7 +9,7 @@
  * Contract: pure function of the pregame view. Import only types from './view'.
  * Return projected fantasy points, or null for no projection (never a fake 0).
  */
-import type { PregameView, ScoringInfo } from './view'
+import type { PregameView, ScoringInfo, SkillPosition } from './view'
 
 // Robust pace (RobustPace.ts)
 const ROBUST_MIN_GAMES = 3
@@ -22,9 +22,11 @@ const REGRESSION_GAMES = 8
 const LAST_SEASON_PRIOR_WEIGHT = 0.5
 const XFP_BLEND = 0.5
 const SCHEDULE_BOUNDS: [number, number] = [0.75, 1.25]
-const SCHEDULE_WEIGHT = 0.5
+const SCHEDULE_WEIGHT = 0.25
 const TEAM_TOTAL_WEIGHT = 0.6
 const AVAILABILITY = { Out: 0, Doubtful: 1, Questionable: 0.9 } as const
+// Role bump: this share of an Out/Doubtful same-position teammate's xFP (league scale) moves to him.
+const ROLE_BUMP: Record<SkillPosition, number> = { QB: 0.25, RB: 0.25, WR: 0, TE: 0 }
 
 const clamp = (v: number, [lo, hi]: [number, number]) => Math.min(Math.max(v, lo), hi)
 const mean = (xs: number[]) => xs.reduce((s, v) => s + v, 0) / xs.length
@@ -47,6 +49,17 @@ function robustMean(points: number[]): number | undefined {
   const med = median(points)
   const half = Math.max(Math.abs(med), ROBUST_MIN_BAND)
   return mean(points.map((p) => clamp(p, [med - half, med + half])))
+}
+
+/** Expected points freed up by same-position teammates who are Out or Doubtful. */
+function roleBump(view: PregameView): number {
+  const share = ROLE_BUMP[view.position]
+  const scale = view.leagueScale
+  if (share <= 0 || scale === undefined || scale <= 0) return 0
+  const freed = view.teammatesOut
+    .filter((t) => t.position === view.position && t.xfpPerGame !== undefined)
+    .reduce((s, t) => s + t.xfpPerGame!, 0)
+  return share * freed * scale
 }
 
 export function project(view: PregameView, _scoring: ScoringInfo): number | null {
@@ -87,6 +100,8 @@ export function project(view: PregameView, _scoring: ScoringInfo): number | null
   if (XFP_BLEND > 0 && xfpSeason !== undefined && scale !== undefined && scale > 0 && xfp.length > 0) {
     pace = (1 - XFP_BLEND) * pace + XFP_BLEND * xfpSeason * scale
   }
+
+  pace += roleBump(view)
 
   const { opponentAllowedPerGame: allowed, leagueAverageAllowed: avg } = view
   const matchup = allowed !== undefined && avg !== undefined && avg > 0
