@@ -289,12 +289,84 @@ extension PlanningModel {
         }
     }
 
-    /// When nothing is short, the waiver job is simply "who's worth having":
-    /// the best free agents by season points per game.
-    public func buildBestAvailable(limit: Int = 10) -> [PlanningPlayer] {
-        productionPlayers { $0 == .freeAgent }
-            .sorted { ($0.rankingPointsPerGame ?? 0) > ($1.rankingPointsPerGame ?? 0) }
-            .prefix(limit)
-            .map { $0 }
+    /// When nothing is short, the waiver job is "who would make *my* lineup
+    /// better": free agents ranked by what they add to your best legal lineup
+    /// over the rest of the season, net of who you'd drop (`LineupUpgradeFinder`).
+    ///
+    /// The basis is the Command Center rest-of-season points per game in the
+    /// league's scoring, which covers K, DEF and IDP and regresses small
+    /// samples. Players on IR, PUP and the other reserve tags count as unable
+    /// to play, so a long-term-injured starter's replacement shows up.
+    public func buildLineupUpgrades(limit: Int = 10) -> [PlanningUpgrade] {
+        guard let context, let mine = context.userTeam else { return [] }
+        let projector = CommandCenterProjector(context: context, defense: DefenseLookup.build(context: context))
+        let template = context.template
+        let startable = Set(template.starters.flatMap(\.eligible))
+
+        func reserve(_ id: String) -> Bool {
+            InjurySeverity.from(tag: context.players[id]?.injuryStatus, report: context.practiceReport(sleeperID: id)) == .reserve
+        }
+
+        let reserveIDs = Set(mine.reserveIDs)
+        let rosterIDs = mine.roster.map(\.id).filter { !reserveIDs.contains($0) }
+        let candidateIDs = context.players.activePlayers().compactMap { player -> String? in
+            guard let position = player.position, startable.contains(position), player.team != nil,
+                  context.availability(ofSleeperID: player.id) == .freeAgent
+            else { return nil }
+            return player.id
+        }
+
+        // Value everyone once; the finder re-reads these many times.
+        var values: [String: Double] = [:]
+        for id in rosterIDs + candidateIDs where !reserve(id) {
+            if let v = projector.project(id)?.restOfSeasonPerGame { values[id] = v }
+        }
+
+        let upgrades = LineupUpgradeFinder.find(
+            currentStarterIDs: mine.rawStarters,
+            rosterIDs: rosterIDs,
+            dropIDs: mine.benchIDs.filter { !reserve($0) },
+            hasOpenSpot: rosterIDs.count < template.starters.count + template.benchCount,
+            candidateIDs: candidateIDs,
+            template: template,
+            positions: { context.position($0) },
+            valueOf: { values[$0] },
+            name: { context.playerName($0) ?? $0 },
+            tieBreak: { id in
+                let player = context.players[id]
+                return player?.position.map { coversWeeks(position: $0, team: player?.nflverseTeam ?? player?.team).count } ?? 0
+            },
+            limit: limit
+        )
+
+        return upgrades.compactMap { upgrade in
+            guard let player = context.players[upgrade.playerID] else { return nil }
+            let team = player.nflverseTeam ?? player.team
+            return PlanningUpgrade(
+                player: PlanningPlayer(
+                    id: player.id, sleeperID: player.id, name: player.name, position: upgrade.position, team: team,
+                    pointsPerGame: values[player.id], signals: [], availability: .freeAgent,
+                    coversWeeks: coversWeeks(position: upgrade.position, team: team),
+                    popularityOnly: false, trendingAdds: nil
+                ),
+                gain: upgrade.gain,
+                replacesName: upgrade.replacesID.flatMap { context.playerName($0) },
+                dropName: upgrade.dropID.flatMap { context.playerName($0) }
+            )
+        }
     }
+}
+
+/// A lineup upgrade with the names the card shows.
+public struct PlanningUpgrade: Hashable, Sendable, Identifiable {
+    /// `pointsPerGame` is his rest-of-season projection, the basis of `gain`.
+    public let player: PlanningPlayer
+    /// Points per game your best lineup gains, net of the drop.
+    public let gain: Double
+    /// The starter he'd push out of your lineup.
+    public let replacesName: String?
+    /// Who you'd drop; `nil` when you have an open roster spot.
+    public let dropName: String?
+
+    public var id: String { player.id }
 }
