@@ -32,3 +32,15 @@ run	commit	verdict	dev_mae	dev_change_pct	win_rate	train_mae	dev_coverage	dev_sp
 20261207T204230	e364f58	discard	4.8096	0.22	0.996	4.8960	1.0000	0.4614	5.812	ramp the matchup weight in over the first 8 weeks
 20261207T204240	e364f58	discard	4.8150	0.11	0.998	4.8983	1.0000	0.4601	5.844	last-season prior uses the clipped (robust) mean of his games
 20261207T204246	e364f58	discard	4.8208	-0.01	0.369	4.9018	1.0000	0.4594	5.834	regression games 8 -> 12 (with blended prior)
+20261207T211922	a63276b	discard	4.8203	0.00	0.000	4.9017	1.0000	0.4592	5.853	round 2 baseline check (unmodified round-1 winner)
+20261207T211931	a63276b	keep	4.7942	0.54	0.997	4.8704	1.0000	0.4624	5.802	combo: QB/RB role bump 25% of out teammate xFP + matchup weight 0.5 -> 0.25
+20261207T211938	65bcca9	discard	4.7937	0.01	0.539	4.8842	1.0000	0.4640	5.788	matchup weight back to 0.5 but ramped in over the first 8 weeks
+20261207T211946	65bcca9	discard	4.7907	0.07	0.971	4.8704	1.0000	0.4637	5.784	matchup weight 0.25 ramped in over the first 8 weeks
+20261207T211955	65bcca9	discard	4.8001	-0.12	0.199	4.8697	1.0000	0.4599	5.810	matchup weight 0.25 -> 0 (off), with role bump
+20261207T211957	65bcca9	discard	4.7985	-0.09	0.150	4.8796	1.0000	0.4620	5.795	role bump RB share 0.25 -> 0.4
+20261207T211958	65bcca9	discard	4.8001	-0.12	0.019	4.8695	1.0000	0.4604	5.804	role bump QB share 0.25 -> 0.4
+20261207T212004	65bcca9	discard	4.7837	0.22	1.000	4.8542	1.0000	0.4592	5.788	implied team total weight 0.6 -> 0.45
+20261207T212006	65bcca9	discard	4.7954	-0.02	0.359	4.8710	1.0000	0.4639	5.801	role bump WR/TE share 0 -> 0.1
+20261207T212010	65bcca9	discard	4.7796	0.30	0.983	4.8444	1.0000	0.4576	5.794	implied team total weight 0.6 -> 0.3 (with role bump + matchup 0.25)
+20261207T212018	65bcca9	discard	4.8101	-0.33	0.026	4.8898	1.0000	0.4587	5.811	xFP level joins the prior from 1 usage week (was 3)
+20261207T212029	65bcca9	discard	4.7775	0.35	0.987	4.8445	1.0000	0.4592	5.777	implied team total 0.6 -> 0.3 + matchup 0.25 ramped in over 8 weeks
