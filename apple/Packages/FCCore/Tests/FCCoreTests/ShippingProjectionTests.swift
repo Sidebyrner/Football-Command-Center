@@ -31,13 +31,12 @@ final class ShippingProjectionTests: XCTestCase {
                 remainingOpponents: [(allowed: 9, average: 10)], designation: .questionable,
                 teamImpliedPoints: 27, opponentImpliedPoints: 20, averageImpliedPoints: 22
             ),
-            weekly: 16.4, ros: 12.8, pace: 11.25, factors: [
+            weekly: 12, ros: 10.9, pace: 11.17, factors: [
                 "Pace 11.3333: 12.0 this season over 4 games, regressed 67% toward 11.0 (his expected points, 10.0 × league scale 1.10)",
-                "Expected points 11.0000: 25% toward his expected points in league scoring, 11.0",
-                "Usage 1.2000: expected points last 4 (12.0) against the season (10.0)",
-                "Matchup 1.1000: opponent allows 12.0 pts/gm to his position against a 10.0 average",
-                "Remaining schedule 0.9500: mean matchup factor over 1 remaining game",
-                "Game environment 1.2273: team implied for 27.0 against a 22.0 average",
+                "Expected points 11.0000: 50% toward his expected points in league scoring, 11.0",
+                "Matchup 1.0500: opponent allows 12.0 pts/gm to his position against a 10.0 average",
+                "Remaining schedule 0.9750: mean matchup factor over 1 remaining game",
+                "Game environment 1.1364: team implied for 27.0 against a 22.0 average",
                 "Availability 0.9000: listed Questionable on the injury report",
             ]
         )
@@ -52,7 +51,6 @@ final class ShippingProjectionTests: XCTestCase {
             ),
             weekly: 2.8, ros: 2.8, pace: 2.8, factors: [
                 "Pace 2.8000: no line either season — 20% of the replacement line, 2.8",
-                "Usage 1.0000: no expected-points data — no adjustment",
                 "Matchup 1.0000: no defense-vs-position for this opponent — no adjustment",
             ]
         )
@@ -62,10 +60,9 @@ final class ShippingProjectionTests: XCTestCase {
                 replacementLine: 14, expectedPointsRecent: 15, expectedPointsSeason: 15, expectedPointsWeeks: 1,
                 leagueScale: 1.2, opponentAllowedPerGame: nil, leagueAverageAllowed: nil
             ),
-            weekly: 8, ros: 8, pace: 8.03, factors: [
+            weekly: 11.4, ros: 11.4, pace: 11.36, factors: [
                 "Pace 4.7111: 20.0 this season over 1 game, regressed 89% toward 2.8 (20% of the replacement line)",
-                "Expected points 18.0000: 25% toward his expected points in league scoring, 18.0",
-                "Usage 1.0000: expected points last 4 (15.0) against the season (15.0)",
+                "Expected points 18.0000: 50% toward his expected points in league scoring, 18.0",
                 "Matchup 1.0000: no defense-vs-position for this opponent — no adjustment",
             ]
         )
@@ -91,7 +88,6 @@ final class ShippingProjectionTests: XCTestCase {
             ),
             weekly: 8.9, ros: 7.3, pace: 7.27, factors: [
                 "Pace 7.2727: 8.0 this season over 3 games, regressed 73% toward 7.0 (the position average)",
-                "Usage 1.0000: no expected-points data — no adjustment",
                 "Matchup 1.0000: no defense-vs-position for this opponent — no adjustment",
                 "Game environment 1.2273: opponent implied for 17.0 against a 22.0 average",
             ]
@@ -118,11 +114,10 @@ final class ShippingProjectionTests: XCTestCase {
                 opponentAllowedPerGame: nil, leagueAverageAllowed: nil, priorSeasonPointsPerGame: 18,
                 designation: .doubtful, teamImpliedPoints: 30, averageImpliedPoints: 22
             ),
-            weekly: 26.3, ros: 21, pace: 21, factors: [
+            weekly: 25.6, ros: 21, pace: 21, factors: [
                 "Pace 21.0000: 25.0 this season over 2 games, regressed 80% toward 20.0 (last season)",
-                "Usage 1.0000: no expected-points data — no adjustment",
                 "Matchup 1.0000: no defense-vs-position for this opponent — no adjustment",
-                "Game environment 1.2500: team implied for 30.0 against a 22.0 average",
+                "Game environment 1.2182: team implied for 30.0 against a 22.0 average",
             ]
         )
     }
@@ -137,10 +132,48 @@ final class ShippingProjectionTests: XCTestCase {
             ),
             weekly: 7.9, ros: 7.9, pace: 7.86, factors: [
                 "Pace 7.8571: 9.0 this season over 6 games, regressed 57% toward 7.0 (the replacement line)",
-                "Usage 1.0000: no expected-points data — no adjustment",
                 "Matchup 1.0000: no defense-vs-position for this opponent — no adjustment",
             ]
         )
+    }
+
+    func testBlendedPrior() {
+        assertSummary(
+            CommandCenterInputs(
+                position: .wr, thisSeasonPointsPerGame: 14, thisSeasonGames: 6, lastSeasonPointsPerGame: nil,
+                replacementLine: nil, expectedPointsRecent: 12, expectedPointsSeason: 12, expectedPointsWeeks: 6,
+                leagueScale: 1, opponentAllowedPerGame: nil, leagueAverageAllowed: nil, priorSeasonPointsPerGame: 10
+            ),
+            weekly: 12.1, ros: 12.1, pace: 12.14, factors: [
+                "Pace 12.2857: 14.0 this season over 6 games, regressed 57% toward 11.0 (50% last season's 10.0, 50% his expected points 12.0)",
+                "Expected points 12.0000: 50% toward his expected points in league scoring, 12.0",
+                "Matchup 1.0000: no defense-vs-position for this opponent — no adjustment",
+            ]
+        )
+    }
+
+    func testRoleBump() {
+        let back = CommandCenterInputs(
+            position: .rb, thisSeasonPointsPerGame: 12, thisSeasonGames: 4, lastSeasonPointsPerGame: nil,
+            replacementLine: nil, expectedPointsRecent: 10, expectedPointsSeason: 10, expectedPointsWeeks: 4,
+            leagueScale: 1, opponentAllowedPerGame: nil, leagueAverageAllowed: nil, teammatesOutExpectedPoints: 8
+        )
+        assertSummary(
+            back,
+            weekly: 12.3, ros: 10.3, pace: 10.33, factors: [
+                "Pace 10.6667: 12.0 this season over 4 games, regressed 67% toward 10.0 (his expected points, 10.0 × league scale 1.00)",
+                "Expected points 10.0000: 50% toward his expected points in league scoring, 10.0",
+                "Role 2.0000: this week, 25% of the 8.0 expected points a game of teammates at his position listed Out or Doubtful",
+                "Matchup 1.0000: no defense-vs-position for this opponent — no adjustment",
+            ]
+        )
+        // Receivers and tight ends get no bump.
+        let receiver = CommandCenterInputs(
+            position: .wr, thisSeasonPointsPerGame: 12, thisSeasonGames: 4, lastSeasonPointsPerGame: nil,
+            replacementLine: nil, expectedPointsRecent: 10, expectedPointsSeason: 10, expectedPointsWeeks: 4,
+            leagueScale: 1, opponentAllowedPerGame: nil, leagueAverageAllowed: nil, teammatesOutExpectedPoints: 8
+        )
+        XCTAssertEqual(CommandCenterProjection.project(receiver).weekly, 10.3)
     }
 
     func testStatCorrection() {
