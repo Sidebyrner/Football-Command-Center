@@ -23,7 +23,7 @@ const LAST_SEASON_PRIOR_WEIGHT = 0.5
 const XFP_BLEND = 0.5
 const SCHEDULE_BOUNDS: [number, number] = [0.75, 1.25]
 const SCHEDULE_WEIGHT = 0.5
-const TEAM_TOTAL_WEIGHT = 1
+const TEAM_TOTAL_WEIGHT = 0.6
 const AVAILABILITY = { Out: 0, Doubtful: 1, Questionable: 0.9 } as const
 
 const clamp = (v: number, [lo, hi]: [number, number]) => Math.min(Math.max(v, lo), hi)
