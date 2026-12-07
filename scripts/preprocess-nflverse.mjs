@@ -56,7 +56,8 @@ import {
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const ROOT = join(__dirname, '..')
-const OUT_DIR = join(ROOT, 'public', 'data')
+// FCC_DATA_OUT lets the autoresearch harness build historical seasons into its own cache.
+const OUT_DIR = process.env.FCC_DATA_OUT ?? join(ROOT, 'public', 'data')
 
 // ── CLI args ──────────────────────────────────────────────────────────────────
 const args = process.argv.slice(2)

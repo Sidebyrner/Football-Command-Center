@@ -28,3 +28,6 @@ apple/**/*.xcodeproj/xcuserdata/
 backtest-data/**
 !backtest-data/*/
 !backtest-data/*/manifest.json
+autoresearch/data/
+autoresearch/.incumbent/
+autoresearch/runs/

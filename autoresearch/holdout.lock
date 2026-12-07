@@ -1,0 +1,50 @@
+{
+  "createdAt": "2026-12-07T20:38:07.761Z",
+  "scoringKey": "half-b037d350",
+  "holdout": {
+    "season": 2026,
+    "weeks": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13
+    ],
+    "note": "Completed 2026 weeks. Weeks 2–11 were used to tune the shipping settings before this project (reported separately); the loop never sees any of them."
+  },
+  "files": {
+    "view.ts": "7a37cc4de30444bf03aa7d663294772a92d829e8e4ab732ffd0941260e4bf73d",
+    "build_views.ts": "b192c0364de0280014094b192479737aa47721a805d513dc106eac8f4b701a9b",
+    "build.ts": "40bc5ce0dd6b5e6f93ac5f3a64684b2b4f180360b9377dbe544261a969d57a03",
+    "metrics.ts": "2a70780dfa20be28b458c23f9cf91f7caf2fed13e67f564ade937797e3f78220",
+    "leak_check.ts": "9802ee85cb4d69c3017f00b17b3dcd88b9d5eaf3b01300b6c984c913b112ad83",
+    "lockfile.ts": "19e3ccfb90ac44e0fd26d4f28c55590eb69901f8fc3af8c17b0e1641aaf3ef2e",
+    "grader.ts": "bfcd8d98c5b979017ab9da1d1671a8142a259d7502af1e8a441ea111e8387820",
+    "grade.ts": "084a836e0a61f47c503b3eaf1d92dbb6bb977dfcc756eded47697d6457955f3e",
+    "holdout.ts": "5864d75fa0468c508f3851407d42f34e606244cc2dd1918769615e0a41678cf6",
+    "score_holdout.ts": "0ca2918485bd8959b96f86850d0056c68eaa3c87b9093a3f081d3a68df00fd7e",
+    "lock.ts": "d3596309e4578462eddcd170d8db632f8bd7da0fde7d361bd908c2149fea1e65",
+    "model.baseline.ts": "2cb24c240da04474888d6fee72a046618e457603ca5193812fb3dbd40a4ea332",
+    "fetch_data.mjs": "916b3484f67e9506b03c53710372b995d2580467bcea944998549a13305e0c1f",
+    "program.md": "cc1f62ce944d483161a570a18464017c610bd0590697f7db333fabdba7161cc6",
+    "__tests__/parity.spec.ts": "39147caccae8cb38d29e9dd8146979db6d8c76ee7295b8bd227da224cda9871b",
+    "__tests__/lookahead.spec.ts": "1304db5dc7f887ce63816a3024d9578e5ba3444d082a807ea9ba429c62b2c4ef",
+    "__tests__/grader.spec.ts": "1a51d509d82e561ead7c8936d7b28a16c27da8b016e3b0b63abba147875f3629",
+    "../src/backtest/asOfWeek.ts": "29f96198083bb3633e138f96b511f26c11c72e5c81918761c70f4e4de28df5be",
+    "../src/backtest/sources.ts": "2b66a1c6b568b21f83acc65b2b114f37bc36ab4753d6f6e7a744113ab59f8d0f",
+    "../src/models/player/CommandCenterProjector.ts": "50eeb443695b980d1a8892602e543d365078591f5d7dcf86d5a4ef8d710de0d2",
+    "../src/core/CommandCenterProjection.ts": "c4d2f1f5bc6cc0a14dc0070e45a2b1091e44790bb66148d686750df9affe4365",
+    "../src/core/RobustPace.ts": "6f62ee4d86a49f2376607f8d3348a72e6f773918ebba6cf2d248e6fd131f96dc",
+    "../scripts/preprocess-nflverse.mjs": "09ebad254cee7351718c96f62a4f5e781c70b7eb658af5334f8667c94eebb2d5",
+    "../scripts/lib/inSeasonContext.mjs": "33359ebfb63b456a8c459806cbb0fbf73825cb0bc2861637026c63935662ca95"
+  },
+  "data": "e3a78bb08b6f0266183093bbcb06f88a50a814c7cb5ce9ba19122d7245978d50"
+}
