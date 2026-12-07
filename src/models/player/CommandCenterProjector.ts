@@ -17,6 +17,8 @@ export class CommandCenterProjector {
   private readonly profilesBySleeper = new Map<string, SeasonProfile>()
   private readonly thisWeekLines: Record<string, TeamGameLine>
   private readonly averageImplied: number | undefined
+  /** Players listed Out or Doubtful this week, by `team|position`, with their expected points a game. */
+  private readonly sidelined = new Map<string, { id: string; expectedPoints: number }[]>()
 
   readonly leagueScale: LeagueScale
 
@@ -41,6 +43,23 @@ export class CommandCenterProjector {
     this.thisWeekLines = weekLines(context.schedule, context.currentWeek)
     const implied = Object.values(this.thisWeekLines).map((l) => l.impliedTotal).filter((x): x is number => x !== undefined)
     this.averageImplied = implied.length ? implied.reduce((s, v) => s + v, 0) / implied.length : undefined
+    for (const [gsis, report] of context.inSeason.practiceReports) {
+      if (report.designation !== 'Out' && report.designation !== 'Doubtful') continue
+      const id = context.sleeperIDsByGSIS[gsis]
+      const player = id ? context.players.players[id] : undefined
+      const team = id ? context.nflTeam(id) : undefined
+      const expectedPoints = this.seasonExpectedPoints(gsis)
+      if (!id || !player || !team || expectedPoints === undefined) continue
+      const key = `${team}|${playerPosition(player)}`
+      this.sidelined.set(key, [...(this.sidelined.get(key) ?? []), { id, expectedPoints }])
+    }
+    for (const list of this.sidelined.values()) list.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+  }
+
+  /** His mean full-PPR expected points a game this season, from the usage file. */
+  private seasonExpectedPoints(gsis: string): number | undefined {
+    const all = this.context.inSeason.usage?.weeks(gsis).map((w) => w.expectedPoints).filter((x): x is number => x !== undefined) ?? []
+    return all.length ? all.reduce((s, v) => s + v, 0) / all.length : undefined
   }
 
   /** The inputs, or `undefined` when the player is unknown to the pool. */
@@ -88,6 +107,8 @@ export class CommandCenterProjector {
       }
     }
 
+    const teammatesOut = team ? (this.sidelined.get(`${team}|${position}`) ?? []).filter((t) => t.id !== id) : []
+
     const opponent = team ? this.thisWeekLines[team]?.opponent : undefined
     const cell = defense.cell(opponent, position)
     const average = defense.leagueAverage(position)
@@ -124,6 +145,7 @@ export class CommandCenterProjector {
       leagueAverageAllowed: cell?.perGame !== undefined ? average : undefined,
       remainingOpponents: remaining,
       usageLoaded: context.inSeason.usage !== undefined,
+      teammatesOutExpectedPoints: teammatesOut.length ? teammatesOut.reduce((s, t) => s + t.expectedPoints, 0) : undefined,
     }
   }
 

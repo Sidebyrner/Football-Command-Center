@@ -26,6 +26,10 @@ export const SHIPPING_CASES: Record<string, CommandCenterInputs> = {
     position: 'WR', thisSeasonPointsPerGame: 14, thisSeasonGames: 6, priorSeasonPointsPerGame: 10,
     expectedPointsRecent: 12, expectedPointsSeason: 12, expectedPointsWeeks: 6, leagueScale: 1,
   },
+  roleBump: {
+    position: 'RB', thisSeasonPointsPerGame: 12, thisSeasonGames: 4,
+    expectedPointsRecent: 10, expectedPointsSeason: 10, expectedPointsWeeks: 4, leagueScale: 1, teammatesOutExpectedPoints: 8,
+  },
 }
 
 describe('shipping projection', () => {
@@ -37,11 +41,11 @@ describe('shipping projection', () => {
 
   it('a receiver: xFP prior and blend, matchup, game environment, questionable', () => {
     expect(summary('receiver')).toEqual({
-      weekly: 12.6, ros: 10.6, pace: 11.17, factors: [
+      weekly: 12, ros: 10.9, pace: 11.17, factors: [
         'Pace 11.3333: 12.0 this season over 4 games, regressed 67% toward 11.0 (his expected points, 10.0 × league scale 1.10)',
         'Expected points 11.0000: 50% toward his expected points in league scoring, 11.0',
-        'Matchup 1.1000: opponent allows 12.0 pts/gm to his position against a 10.0 average',
-        'Remaining schedule 0.9500: mean matchup factor over 1 remaining game',
+        'Matchup 1.0500: opponent allows 12.0 pts/gm to his position against a 10.0 average',
+        'Remaining schedule 0.9750: mean matchup factor over 1 remaining game',
         'Game environment 1.1364: team implied for 27.0 against a 22.0 average',
         'Availability 0.9000: listed Questionable on the injury report',
       ],
@@ -112,5 +116,18 @@ describe('shipping projection', () => {
         'Matchup 1.0000: no defense-vs-position for this opponent — no adjustment',
       ],
     })
+  })
+
+  it('a running back whose teammate at his position is out gets a quarter of his expected points this week only', () => {
+    expect(summary('roleBump')).toEqual({
+      weekly: 12.3, ros: 10.3, pace: 10.33, factors: [
+        'Pace 10.6667: 12.0 this season over 4 games, regressed 67% toward 10.0 (his expected points, 10.0 × league scale 1.00)',
+        'Expected points 10.0000: 50% toward his expected points in league scoring, 10.0',
+        'Role 2.0000: this week, 25% of the 8.0 expected points a game of teammates at his position listed Out or Doubtful',
+        'Matchup 1.0000: no defense-vs-position for this opponent — no adjustment',
+      ],
+    })
+    // Receivers and tight ends get no bump.
+    expect(projectCommandCenter({ ...SHIPPING_CASES.roleBump!, position: 'WR' }).weekly).toBe(10.3)
   })
 })
