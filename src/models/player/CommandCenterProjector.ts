@@ -23,13 +23,13 @@ export class CommandCenterProjector {
   /**
    * `leagueScale` defaults to one built from the context, once per projector.
    * `priorSeason` is last season's points per game by Sleeper id, in league
-   * scoring, for the experimental in-season last-season prior.
+   * scoring, for the in-season last-season prior; it defaults to the context's.
    */
   constructor(
     readonly context: LeagueContext,
     readonly defense: DefenseLookup,
     leagueScale?: LeagueScale,
-    readonly priorSeason: ReadonlyMap<string, number> = new Map(),
+    readonly priorSeason: ReadonlyMap<string, number> = context.priorSeasonPointsPerGame,
   ) {
     this.leagueScale = leagueScale ?? buildLeagueScale(context)
     const byGSIS = new Map<string, SeasonProfile>()

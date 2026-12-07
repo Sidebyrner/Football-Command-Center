@@ -98,6 +98,7 @@ public struct CommandCenterProjector: Sendable {
             opponentAllowedPerGame: cell?.perGame,
             leagueAverageAllowed: cell?.perGame != nil ? average : nil,
             remainingOpponents: remaining,
+            priorSeasonPointsPerGame: context.priorSeasonPointsPerGame[id],
             designation: context.practiceReport(sleeperID: id)?.designation,
             teamImpliedPoints: team.flatMap { thisWeekLines[$0]?.impliedTotal },
             opponentImpliedPoints: opponent.flatMap { thisWeekLines[$0]?.impliedTotal },

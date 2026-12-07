@@ -137,6 +137,13 @@ export interface ProjectionTuning {
   qbRegressionGames?: number
   /** Apply the recent-vs-season usage multiplier. */
   usageFactor: boolean
+  /**
+   * QB, RB, WR and TE only: keep last season as a prior all year, and when he
+   * also has an xFP prior, use this share of last season and the rest of his
+   * expected points. `undefined` = last season alone, and only before this
+   * season is the stats season.
+   */
+  lastSeasonPriorWeight?: number
 }
 
 /** The formula before the 2026 tuning — the backtest's "shipping" baseline, so its reports reproduce. */
@@ -170,15 +177,25 @@ export const DEFAULT_TUNING: ProjectionTuning = {
   specialistReplacementPriorScale: 1,
   xfpPriorMinWeeks: XFP_PRIOR_MIN_WEEKS,
   regressionGames: 8,
-  xfpBlend: 0.25,
+  xfpBlend: 0.5,
   availability: { Out: 0, Doubtful: 1, Questionable: 0.9 },
   defenseMatchup: false,
   positionMeanPrior: true,
-  teamTotalWeight: 1,
+  teamTotalWeight: 0.6,
   defenseVegasWeight: 1,
   inSeasonLastSeasonPrior: false,
   qbRegressionGames: undefined,
+  usageFactor: false,
+  lastSeasonPriorWeight: 0.5,
+}
+
+/** `DEFAULT_TUNING` before the December 2026 autoresearch run, kept so old reports reproduce. */
+export const PRE_AUTORESEARCH_TUNING: ProjectionTuning = {
+  ...DEFAULT_TUNING,
+  xfpBlend: 0.25,
+  teamTotalWeight: 1,
   usageFactor: true,
+  lastSeasonPriorWeight: undefined,
 }
 
 export const isValued = (p: CommandCenterProjection) => p.weekly !== undefined
@@ -203,9 +220,11 @@ export function projectCommandCenter(
   if (note) notes.push(note)
 
   const { expectedPointsSeason: xfpSeason, leagueScale: scale } = inputs
+  const skill = inputs.position === 'QB' || inputs.position === 'RB' || inputs.position === 'WR' || inputs.position === 'TE'
+  const blendWeight = skill ? tuning.lastSeasonPriorWeight : undefined
   const lastSeason = inputs.lastSeasonPointsPerGame
-    ?? (tuning.inSeasonLastSeasonPrior ? inputs.priorSeasonPointsPerGame : undefined)
-  const xfpPrior = priorSource === 'xfp' && lastSeason === undefined
+    ?? (tuning.inSeasonLastSeasonPrior || blendWeight !== undefined ? inputs.priorSeasonPointsPerGame : undefined)
+  const xfpPrior = priorSource === 'xfp' && (lastSeason === undefined || blendWeight !== undefined)
     && (inputs.expectedPointsWeeks ?? 0) >= tuning.xfpPriorMinWeeks
     && xfpSeason !== undefined && scale !== undefined && scale > 0
     ? { prior: xfpSeason * scale, xfp: xfpSeason, scale } : undefined
@@ -216,8 +235,12 @@ export function projectCommandCenter(
   const replacementName = replacementScale === 1
     ? 'the replacement line' : `${(replacementScale * 100).toFixed(0)}% of the replacement line`
   const meanPrior = tuning.positionMeanPrior ? inputs.positionAverage : undefined
-  const prior = lastSeason ?? xfpPrior?.prior ?? replacementPrior ?? meanPrior
-  const priorName = lastSeason !== undefined ? 'last season'
+  const blended = blendWeight !== undefined && lastSeason !== undefined && xfpPrior
+    ? blendWeight * lastSeason + (1 - blendWeight) * xfpPrior.prior : undefined
+  const prior = blended ?? lastSeason ?? xfpPrior?.prior ?? replacementPrior ?? meanPrior
+  const priorName = blended !== undefined && lastSeason !== undefined && xfpPrior
+    ? `${(blendWeight! * 100).toFixed(0)}% last season's ${f1(lastSeason)}, ${((1 - blendWeight!) * 100).toFixed(0)}% his expected points ${f1(xfpPrior.prior)}`
+    : lastSeason !== undefined ? 'last season'
     : xfpPrior ? `his expected points, ${f1(xfpPrior.xfp)} × league scale ${xfpPrior.scale.toFixed(2)}`
     : replacementPrior !== undefined ? replacementName
     : 'the position average'
@@ -252,7 +275,8 @@ export function projectCommandCenter(
     pace = prior
     factors.push({
       name: 'Pace', value: prior,
-      detail: lastSeason !== undefined
+      detail: blended !== undefined ? `no games yet this season — ${f1(prior)} (${priorName})`
+        : lastSeason !== undefined
         ? `no games yet this season — last season's ${f1(prior)}`
         : xfpPrior ? `no games yet this season — ${f1(prior)} (${priorName})`
         : replacementPrior !== undefined ? `no line either season — ${replacementName}, ${f1(prior)}`
@@ -274,7 +298,7 @@ export function projectCommandCenter(
   if (tuning.usageFactor && recent !== undefined && season !== undefined && season > 0) {
     usage = clamp(recent / season, USAGE_BOUNDS)
     factors.push({ name: 'Usage', value: usage, detail: `expected points last 4 (${f1(recent)}) against the season (${f1(season)})` })
-  } else {
+  } else if (tuning.usageFactor) {
     factors.push({ name: 'Usage', value: 1, detail: 'no expected-points data — no adjustment' })
   }
 

@@ -169,6 +169,12 @@ export interface LeagueContextInit {
   inSeason?: InSeasonData
   /** Which platform the league lives on; screens link to the right site and label the source. */
   provider?: LeagueProvider
+  /**
+   * Last season's points per game in league scoring by Sleeper id (players
+   * with enough games for a line), kept after this season becomes the stats
+   * season so the projection can still lean on it.
+   */
+  priorSeasonPointsPerGame?: ReadonlyMap<string, number>
 }
 
 /** The current season becomes the stats season once it has this many weeks. */
@@ -206,6 +212,7 @@ export class LeagueContext {
   readonly staticProvenance!: Provenance
   leagueFacts: LeagueFacts = UNKNOWN_FACTS
   inSeason: InSeasonData = EMPTY_IN_SEASON
+  priorSeasonPointsPerGame: ReadonlyMap<string, number> = new Map()
   private reverseCrosswalk?: Map<string, string>
 
   constructor(init: LeagueContextInit) {
@@ -213,6 +220,7 @@ export class LeagueContext {
     this.leagueFacts = init.leagueFacts ?? UNKNOWN_FACTS
     this.inSeason = init.inSeason ?? EMPTY_IN_SEASON
     this.provider = init.provider ?? 'sleeper'
+    this.priorSeasonPointsPerGame = init.priorSeasonPointsPerGame ?? new Map()
   }
 
   /** What a starting position can be valued from in this context. */

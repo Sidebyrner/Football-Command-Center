@@ -39,7 +39,7 @@ describe('projection tuning options', () => {
 
   it('can drop the usage factor', () => {
     const off = projectCommandCenter(base, 'xfp', tuned({ usageFactor: false }))
-    expect(off.factors.find((f) => f.name === 'Usage')!.value).toBe(1)
+    expect(off.factors.find((f) => f.name === 'Usage')).toBeUndefined()
     expect(weekly(base)).toBeGreaterThan(off.weekly!)
   })
 

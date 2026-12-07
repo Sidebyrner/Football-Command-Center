@@ -128,6 +128,10 @@ public struct LeagueContext: Sendable {
     /// Projections, current-season Sleeper stats, practice reports, depth
     /// charts, usage and team context. Every part optional; see `InSeasonData`.
     public var inSeason: InSeasonData = .empty
+    /// Last season's points per game in league scoring by Sleeper id (players
+    /// with enough games for a line), kept after this season becomes the stats
+    /// season so the projection can still lean on it.
+    public var priorSeasonPointsPerGame: [String: Double] = [:]
 
     /// What a starting position can be valued from in this context. DEF and
     /// IDP have no nflverse rows, but once Sleeper's own weekly lines are in

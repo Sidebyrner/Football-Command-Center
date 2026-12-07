@@ -174,12 +174,18 @@ public struct ProjectionTuning: Hashable, Sendable {
     public var qbRegressionGames: Double?
     /// Apply the recent-vs-season usage multiplier.
     public var usageFactor: Bool
+    /// QB, RB, WR and TE only: keep last season as a prior all year, and when he
+    /// also has an xFP prior, use this share of last season and the rest of his
+    /// expected points. `nil` = last season alone, and only before this season
+    /// is the stats season.
+    public var lastSeasonPriorWeight: Double?
 
     public init(
         replacementPriorScale: Double, specialistReplacementPriorScale: Double? = nil, xfpPriorMinWeeks: Int,
         regressionGames: Double, xfpBlend: Double, availability: [InjuryDesignation: Double],
         defenseMatchup: Bool, positionMeanPrior: Bool, teamTotalWeight: Double, defenseVegasWeight: Double,
-        inSeasonLastSeasonPrior: Bool, qbRegressionGames: Double? = nil, usageFactor: Bool
+        inSeasonLastSeasonPrior: Bool, qbRegressionGames: Double? = nil, usageFactor: Bool,
+        lastSeasonPriorWeight: Double? = nil
     ) {
         self.replacementPriorScale = replacementPriorScale
         self.specialistReplacementPriorScale = specialistReplacementPriorScale
@@ -194,6 +200,7 @@ public struct ProjectionTuning: Hashable, Sendable {
         self.inSeasonLastSeasonPrior = inSeasonLastSeasonPrior
         self.qbRegressionGames = qbRegressionGames
         self.usageFactor = usageFactor
+        self.lastSeasonPriorWeight = lastSeasonPriorWeight
     }
 
     /// The formula before the 2026 tuning.
@@ -210,7 +217,22 @@ public struct ProjectionTuning: Hashable, Sendable {
     /// `.legacy`, at about the same average miss. Kickers keep the whole
     /// replacement line: the smaller prior was tuned on QB, RB, WR and TE, and
     /// left kickers 15 points a week low on 2026's training weeks.
+    ///
+    /// December 2026 autoresearch (autoresearch/REPORT.md): QB/RB/WR/TE half
+    /// the way to expected points (was 25%), last season kept as a prior all
+    /// year and blended 50/50 with expected points, no usage multiplier, and
+    /// 0.6 on the implied team total (was 1). Dev 2025 MAE 4.97 → 4.82;
+    /// holdout 2026 weeks 1–13 5.03 → 4.88. Kickers and defenses unchanged.
     public static let shipping = ProjectionTuning(
+        replacementPriorScale: 0.2, specialistReplacementPriorScale: 1, xfpPriorMinWeeks: 3,
+        regressionGames: 8, xfpBlend: 0.5,
+        availability: [.out: 0, .doubtful: 1, .questionable: 0.9],
+        defenseMatchup: false, positionMeanPrior: true, teamTotalWeight: 0.6, defenseVegasWeight: 1,
+        inSeasonLastSeasonPrior: false, usageFactor: false, lastSeasonPriorWeight: 0.5
+    )
+
+    /// `.shipping` before the December 2026 autoresearch run.
+    public static let preAutoresearch = ProjectionTuning(
         replacementPriorScale: 0.2, specialistReplacementPriorScale: 1, xfpPriorMinWeeks: 3,
         regressionGames: 8, xfpBlend: 0.25,
         availability: [.out: 0, .doubtful: 1, .questionable: 0.9],
@@ -300,10 +322,12 @@ public struct CommandCenterProjection: Hashable, Sendable {
 
         // Prior: last season, else his expected points in league scoring, else
         // (a share of) the replacement line, else the position average.
+        let skill = inputs.position == .qb || inputs.position == .rb || inputs.position == .wr || inputs.position == .te
+        let blendWeight = skill ? tuning.lastSeasonPriorWeight : nil
         let lastSeason = inputs.lastSeasonPointsPerGame
-            ?? (tuning.inSeasonLastSeasonPrior ? inputs.priorSeasonPointsPerGame : nil)
+            ?? (tuning.inSeasonLastSeasonPrior || blendWeight != nil ? inputs.priorSeasonPointsPerGame : nil)
         let xfpPrior: (prior: Double, xfp: Double, scale: Double)? = {
-            guard priorSource == .xfp, lastSeason == nil,
+            guard priorSource == .xfp, lastSeason == nil || blendWeight != nil,
                   inputs.expectedPointsWeeks >= tuning.xfpPriorMinWeeks,
                   let xfp = inputs.expectedPointsSeason, let scale = inputs.leagueScale, scale > 0
             else { return nil }
@@ -317,8 +341,15 @@ public struct CommandCenterProjection: Hashable, Sendable {
         let replacementName = replacementScale == 1
             ? "the replacement line" : String(format: "%.0f%% of the replacement line", replacementScale * 100)
         let meanPrior = tuning.positionMeanPrior ? inputs.positionAverage : nil
-        let prior = lastSeason ?? xfpPrior?.prior ?? replacementPrior ?? meanPrior
+        let blended: Double? = {
+            guard let w = blendWeight, let last = lastSeason, let x = xfpPrior else { return nil }
+            return w * last + (1 - w) * x.prior
+        }()
+        let prior = blended ?? lastSeason ?? xfpPrior?.prior ?? replacementPrior ?? meanPrior
         let priorLabel: String = {
+            if blended != nil, let w = blendWeight, let last = lastSeason, let x = xfpPrior {
+                return String(format: "%.0f%% last season's %.1f, %.0f%% his expected points %.1f", w * 100, last, (1 - w) * 100, x.prior)
+            }
             if lastSeason != nil { return "last season" }
             if let x = xfpPrior { return String(format: "his expected points, %.1f × league scale %.2f", x.xfp, x.scale) }
             if replacementPrior != nil { return replacementName }
@@ -364,7 +395,9 @@ public struct CommandCenterProjection: Hashable, Sendable {
         case let (nil, prior?):
             pace = prior
             let detail: String
-            if lastSeason != nil {
+            if blended != nil {
+                detail = String(format: "no games yet this season — %.1f (%@)", prior, priorLabel)
+            } else if lastSeason != nil {
                 detail = String(format: "no games yet this season — last season's %.1f", prior)
             } else if xfpPrior != nil {
                 detail = String(format: "no games yet this season — %.1f (%@)", prior, priorLabel)
@@ -401,7 +434,7 @@ public struct CommandCenterProjection: Hashable, Sendable {
                 name: "Usage", value: usage,
                 detail: String(format: "expected points last 4 (%.1f) against the season (%.1f)", recent, season)
             ))
-        } else {
+        } else if tuning.usageFactor {
             factors.append(ProjectionFactor(name: "Usage", value: 1, detail: "no expected-points data — no adjustment"))
         }
 
