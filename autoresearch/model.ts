@@ -18,6 +18,8 @@ const ROBUST_MIN_BAND = 10
 const XFP_PRIOR_MIN_WEEKS = 3
 const REPLACEMENT_PRIOR_SCALE = 0.2
 const REGRESSION_GAMES = 8
+// When both exist, the prior is this share last season, the rest his xFP level.
+const LAST_SEASON_PRIOR_WEIGHT = 0.5
 const XFP_BLEND = 0.5
 const RECENT_XFP_WEEKS = 4
 const USAGE_BOUNDS: [number, number] = [0.8, 1.2]
@@ -61,13 +63,16 @@ export function project(view: PregameView, _scoring: ScoringInfo): number | null
   const xfpRecent = xfp.length ? mean(xfp.slice(-RECENT_XFP_WEEKS)) : undefined
   const scale = view.leagueScale
 
-  // Prior: last season, else his xFP in league scoring, else part of the replacement line.
-  const lastSeason = view.lastSeasonPointsPerGame
-  const xfpPrior = lastSeason === undefined && xfp.length >= XFP_PRIOR_MIN_WEEKS
+  // Prior: last season and his xFP level in league scoring (averaged when both exist),
+  // else part of the replacement line. Last season stays in play all year.
+  const lastSeason = view.lastSeasonPointsPerGame ?? view.priorSeasonPointsPerGame
+  const xfpPrior = xfp.length >= XFP_PRIOR_MIN_WEEKS
     && xfpSeason !== undefined && scale !== undefined && scale > 0 ? xfpSeason * scale : undefined
   const replacementScale = view.usageLoaded ? REPLACEMENT_PRIOR_SCALE : 1
   const replacementPrior = view.replacementLine !== undefined ? view.replacementLine * replacementScale : undefined
-  const prior = lastSeason ?? xfpPrior ?? replacementPrior
+  const prior = lastSeason !== undefined && xfpPrior !== undefined
+    ? LAST_SEASON_PRIOR_WEIGHT * lastSeason + (1 - LAST_SEASON_PRIOR_WEIGHT) * xfpPrior
+    : lastSeason ?? xfpPrior ?? replacementPrior
 
   let pace: number
   if (thisSeason !== undefined && prior !== undefined) {
