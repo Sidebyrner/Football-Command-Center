@@ -12,6 +12,18 @@ struct FantasyCommandCenterApp: App {
 
     private var composition: Composition { session.composition }
 
+    init() {
+        #if os(macOS)
+        // AppKit treats any launch argument that isn't a `-key value` pair as a
+        // file to open, and SwiftUI then skips the main window, so the app
+        // launches with none. The bare switch `-FCCDemoLeague` pairs with the
+        // next flag as its value, which strands the one after it: `-FCCDemoLeague
+        // -FCCTab planning` left "planning" as a "file". This app opens no
+        // documents, so arguments are never files.
+        UserDefaults.standard.register(defaults: ["NSTreatUnknownArgumentsAsOpen": "NO"])
+        #endif
+    }
+
     var body: some Scene {
         WindowGroup {
             RootView(services: composition.services, router: composition.router)
