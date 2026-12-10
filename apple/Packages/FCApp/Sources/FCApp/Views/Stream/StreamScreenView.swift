@@ -68,11 +68,7 @@ struct StreamScreenView<Kind: StreamKind>: View {
                 if model.context == nil, model.isLoading || model.errorMessage == nil {
                     LoadingPlaceholder(label: "Projecting \(Kind.playerNoun)s…")
                 } else if model.context == nil, let error = model.errorMessage {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Label("Could not load your league", systemImage: "exclamationmark.triangle")
-                            .font(.headline)
-                        Text(error).font(.footnote).foregroundStyle(.secondary)
-                    }
+                    LoadFailureView(title: "Could not load your league", message: error) { await model.refresh() }
                 } else if let context = model.context {
                     if !model.leagueStartsKind {
                         ContentUnavailableView(
@@ -481,8 +477,8 @@ struct StreamCompareTray<P: StreamProjection>: View {
                         .minimumScaleFactor(0.8)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 10)
-                        .foregroundStyle(.white)
-                        .background(Capsule().fill(Color.accentColor))
+                        .foregroundStyle(Palette.onFill)
+                        .background(Capsule().fill(.tint))
                 }
                 .buttonStyle(PressableStyle(scale: 0.97))
                 .disabled(players.count < 2)
@@ -507,7 +503,7 @@ struct PressableStyle: ButtonStyle {
         configuration.label
             .scaleEffect(configuration.isPressed ? scale : 1)
             .opacity(configuration.isPressed ? 0.85 : 1)
-            .animation(.snappy(duration: 0.18), value: configuration.isPressed)
+            .animation(Motion.gate(.snappy(duration: 0.18)), value: configuration.isPressed)
     }
 }
 
@@ -568,10 +564,10 @@ struct StreamRowView<P: StreamProjection>: View {
                     PlayerAvatar(sleeperID: row.playerID, name: row.name, position: row.platform, size: 44)
                     Text("\(rank)")
                         .font(.caption2.weight(.bold).monospacedDigit())
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Palette.onFill)
                         .frame(minWidth: 18, minHeight: 18)
                         .padding(.horizontal, 2)
-                        .background(Capsule().fill(Color.secondary))
+                        .background(Capsule().fill(Palette.neutralFill))
                         .offset(x: 4, y: 4)
                 }
                 VStack(alignment: .leading, spacing: 5) {

@@ -8,10 +8,10 @@
  * tagged starters as trade leverage. "Find a fill" on one of your players
  * opens the Replacement Finder, ranked on one named basis at a time.
  */
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import {
   ArrowLeftRight, ArrowRight, BriefcaseMedical, CircleArrowOutUpRight, Eye, Lock, LockOpen, OctagonAlert,
-  SquareArrowOutUpRight, UserCog, X,
+  SquareArrowOutUpRight, UserCog,
 } from 'lucide-react'
 import { formatNumber } from '@core/numeric'
 import { formatCountdown, kickoffLabel, teamLink } from '@models/league/GameDayWindow'
@@ -26,9 +26,9 @@ import { useApp, useModel } from '@ui/app/AppContext'
 import { AboutThisData, Callout, ScreenHero, ScreenSection, StatusLabel, type StatusTone } from '@ui/components/Screen'
 import { PlayerAvatar, PlayerName, PositionChip, SlidingPicker, StatPill } from '@ui/components/Player'
 import { CoverageNote, FreshnessBanner, InlineErrorBanner, LoadingPlaceholder } from '@ui/components/State'
+import { Sheet } from '@ui/components/Sheet'
 import { LineupHubHeader } from './LineupHubHeader'
 import { LoadFailure, RefreshButton, relativeNamed, useLeagueNow, weekdayTime } from './shared'
-import '../players/sheet.css'
 import './lineup.css'
 
 const HUE = 'var(--hue-lineup)'
@@ -330,18 +330,9 @@ function RivalsSection({ model, context }: { model: InjuryCenterModel; context: 
 export function ReplacementFinder({ model, context, injured, onClose }: {
   model: InjuryCenterModel; context: LeagueContext; injured: InjuredPlayer; onClose: () => void
 }) {
-  const close = useRef<HTMLButtonElement>(null)
-  useEffect(() => {
-    close.current?.focus()
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
   const candidates = model.candidates(injured)
   return (
-    <div className="sheet-scrim" onClick={onClose}>
-      <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="finder-title" onClick={(e) => e.stopPropagation()}>
-        <button ref={close} type="button" className="icon-button sheet-close" onClick={onClose} aria-label="Done"><X size={18} /></button>
+    <Sheet onClose={onClose} labelledBy="finder-title" closeLabel="Done" initialFocus="first">
         <div className="finder">
           <div className="t-micro muted" id="finder-title">Replacement Finder</div>
           <div className="lineup-stack" style={{ gap: 4 }}>
@@ -369,8 +360,7 @@ export function ReplacementFinder({ model, context, injured, onClose }: {
             <SquareArrowOutUpRight size={13} aria-hidden /> Make the move in {providerLabel(context.provider)}
           </a>
         </div>
-      </div>
-    </div>
+    </Sheet>
   )
 }
 

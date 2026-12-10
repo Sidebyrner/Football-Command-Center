@@ -23,11 +23,7 @@ public struct WaiverBoardView: View {
                 if model.context == nil, model.isLoading || model.errorMessage == nil {
                     LoadingPlaceholder(label: "Ranking the waiver wire…")
                 } else if model.context == nil, let error = model.errorMessage {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Label("Could not load your league", systemImage: "exclamationmark.triangle")
-                            .font(.headline)
-                        Text(error).font(.footnote).foregroundStyle(.secondary)
-                    }
+                    LoadFailureView(title: "Could not load your league", message: error) { await model.refresh() }
                 } else if let context = model.context {
                     hero
                     ScreenSection(title: "Rank by", systemImage: "arrow.up.arrow.down") { controls }
@@ -164,7 +160,7 @@ public struct WaiverBoardView: View {
                         .playerCardMenu(row.id, context: model.context)
                         if let watchlist {
                             WatchButton(watchlist: watchlist, playerID: row.id, name: row.name)
-                                .frame(width: 30)
+                                .frame(width: 44)
                         }
                     }
                     .appear(index: min(offset, 12))
@@ -268,6 +264,9 @@ struct WaiverRowView: View {
         }
         .card(padding: 10)
         .contentShape(Rectangle())
+        // Read the row as one item, so the number is heard with its unit
+        // rather than as a loose figure after the name.
+        .accessibilityElement(children: .combine)
     }
 
     private var subtitle: String {

@@ -168,7 +168,7 @@ struct WorkspaceGridView: View {
             .offset(x: frame.minX, y: frame.minY)
             .zIndex(1)
             .allowsHitTesting(false)
-            .animation(.snappy(duration: 0.14), value: rect)
+            .animation(Motion.gate(.snappy(duration: 0.14)), value: rect)
     }
 
     // MARK: - Editing

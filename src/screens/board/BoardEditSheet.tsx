@@ -4,11 +4,12 @@
  * handles become drag-and-drop plus Move up / Move down buttons, so reordering
  * also works from the keyboard.
  */
-import { useEffect, useRef, useState, type DragEvent } from 'react'
+import { useRef, useState, type DragEvent } from 'react'
 import { ChevronDown, ChevronUp, GripVertical } from 'lucide-react'
 import { BoardLayout, boardTileBlurb, boardTileTitle, type BoardTile } from '@models/team/BoardTile'
 import { boardTileIcon } from './BoardTiles'
 import './board.css'
+import { useModal } from '@ui/components/useModal'
 
 const copy = (l: BoardLayout) => new BoardLayout([...l.order], new Set(l.hidden))
 
@@ -21,20 +22,8 @@ export function BoardEditSheet({ layout, onSave, onClose }: {
   const [dragging, setDragging] = useState<BoardTile>()
   const dialogRef = useRef<HTMLDivElement>(null)
 
-  const closeRef = useRef(onClose)
-  closeRef.current = onClose
-
   // Focus moves into the dialog on open and back to the Edit button on close; Escape cancels.
-  useEffect(() => {
-    const previous = document.activeElement as HTMLElement | null
-    dialogRef.current?.focus()
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') closeRef.current() }
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('keydown', onKey)
-      previous?.focus?.()
-    }
-  }, [])
+  useModal(dialogRef, true, onClose)
 
   const update = (change: (d: BoardLayout) => void) => {
     const next = copy(draft)
@@ -108,7 +97,7 @@ export function BoardEditSheet({ layout, onSave, onClose }: {
                     id={id}
                     type="checkbox"
                     role="switch"
-                    className="bt-switch"
+                    className="switch"
                     checked={shown}
                     onChange={(e) => setShown(tile, e.target.checked)}
                   />

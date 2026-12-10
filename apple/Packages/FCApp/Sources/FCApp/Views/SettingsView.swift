@@ -149,7 +149,7 @@ public struct SettingsView: View {
                                 if selected {
                                     Image(systemName: "checkmark")
                                         .font(.caption.weight(.bold))
-                                        .foregroundStyle(.white)
+                                        .foregroundStyle(Palette.onFill)
                                         .transition(.scale.combined(with: .opacity))
                                 }
                             }

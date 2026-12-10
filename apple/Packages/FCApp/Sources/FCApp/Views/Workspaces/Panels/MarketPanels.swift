@@ -83,8 +83,8 @@ struct WaiverTargetsPanel: View {
                 .font(.caption2.weight(.semibold))
                 .padding(.horizontal, 8)
                 .padding(.vertical, 3)
-                .foregroundStyle(selected ? Color.white : .primary)
-                .background(Capsule().fill(selected ? Color.accentColor : Palette.surface))
+                .foregroundStyle(selected ? AnyShapeStyle(Palette.onFill) : AnyShapeStyle(.primary))
+                .background(Capsule().fill(selected ? AnyShapeStyle(.tint) : AnyShapeStyle(Palette.surface)))
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])

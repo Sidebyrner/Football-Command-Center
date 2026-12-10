@@ -39,7 +39,7 @@
 /* Bye strip */
 .tp-bye-strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(22px, 30px)); gap: 6px 4px; }
 .tp-bye-week { display: grid; gap: 2px; justify-items: center; }
-.tp-bye-square { width: 100%; height: 20px; border-radius: 4px; display: grid; place-items: center; color: #fff; font-size: 0.6875rem; font-weight: 700; }
+.tp-bye-square { width: 100%; height: 20px; border-radius: 4px; display: grid; place-items: center; color: var(--on-fill); font-size: 0.6875rem; font-weight: 700; }
 .tp-bye-league { width: 100%; height: 2px; }
 .tp-bye-league > span { display: block; height: 100%; border-radius: 999px; background: color-mix(in srgb, var(--text-2) 45%, transparent); }
 

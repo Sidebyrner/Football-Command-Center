@@ -83,6 +83,6 @@
     background: transparent; color: var(--text); text-align: left; cursor: pointer; font: inherit;
   }
   .sidebar-row:hover { background: var(--inset); }
-  .sidebar-row-on { background: var(--accent); color: #fff; font-weight: 600; }
+  .sidebar-row-on { background: var(--accent); color: var(--on-fill); font-weight: 600; }
   .sidebar-row-on:hover { background: var(--accent); }
 }
