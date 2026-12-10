@@ -131,7 +131,8 @@ struct CameFromSubtitle: ViewModifier {
     }
 }
 
-/// The Go menu: Back ⌘[ and Forward ⌘].
+/// The Go menu: Back ⌘[ and Forward ⌘], then the five hubs on ⌘1–⌘5, each
+/// opening on the section you last used there.
 public struct GoCommands: Commands {
     @ObservedObject var router: AppRouter
 
@@ -147,6 +148,100 @@ public struct GoCommands: Commands {
             Button("Forward") { router.goForward() }
                 .keyboardShortcut("]", modifiers: .command)
                 .disabled(!router.canGoForward)
+            Divider()
+            ForEach(Array(PhoneHub.allCases.enumerated()), id: \.element) { index, hub in
+                Button(hub == .team ? "My Team" : hub.title) { router.open(router.segment(in: hub)) }
+                    .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: .command)
+            }
+        }
+    }
+}
+
+/// Edit ▸ Find a Player… ⌘F: focus the screen's search, or Discover's.
+public struct FindCommands: Commands {
+    @ObservedObject var router: AppRouter
+
+    public init(router: AppRouter) {
+        self.router = router
+    }
+
+    public var body: some Commands {
+        CommandGroup(after: .textEditing) {
+            Button("Find a Player…") { router.requestSearch() }
+                .keyboardShortcut("f", modifiers: .command)
+        }
+    }
+}
+
+/// Find (⌘F) asking the screen to focus its search field: `count` changes
+/// with each Find, and `take` answers true once per Find.
+struct SearchRequest: Equatable {
+    var count = 0
+    var take: () -> Bool = { false }
+
+    static func == (lhs: Self, rhs: Self) -> Bool { lhs.count == rhs.count }
+}
+
+private struct SearchRequestKey: EnvironmentKey {
+    static let defaultValue = SearchRequest()
+}
+
+extension EnvironmentValues {
+    var searchRequest: SearchRequest {
+        get { self[SearchRequestKey.self] }
+        set { self[SearchRequestKey.self] = newValue }
+    }
+}
+
+/// Focuses the nearest `.searchable` field when Find is chosen. Needs iOS 18
+/// or macOS 15 to move focus; before that, Find still opens a searchable
+/// screen and the field is a click away.
+struct FocusSearchOnFind: ViewModifier {
+    @Environment(\.searchRequest) private var request
+
+    func body(content: Content) -> some View {
+        if #available(iOS 18, macOS 15, *) {
+            Focusing(content: content, request: request)
+        } else {
+            content
+        }
+    }
+
+    @available(iOS 18, macOS 15, *)
+    private struct Focusing: View {
+        let content: Content
+        let request: SearchRequest
+        @FocusState private var focused: Bool
+
+        var body: some View {
+            content
+                .searchFocused($focused)
+                .onChange(of: request) { if request.take() { focused = true } }
+                // Opened by Find from another screen: the request came first.
+                .task { if request.take() { focused = true } }
+        }
+    }
+}
+
+extension View {
+    func focusSearchOnFind() -> some View { modifier(FocusSearchOnFind()) }
+}
+
+/// View ▸ Refresh ⌘R: reload the league and every screen's data.
+public struct RefreshCommands: Commands {
+    let services: AppServices
+
+    public init(services: AppServices) {
+        self.services = services
+    }
+
+    public var body: some Commands {
+        CommandGroup(before: .toolbar) {
+            Button("Refresh") {
+                Task { await services.loadIfConfigured(force: true) }
+            }
+            .keyboardShortcut("r", modifiers: .command)
+            Divider()
         }
     }
 }

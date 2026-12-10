@@ -160,8 +160,18 @@ struct ByesSection: View {
             }
 
             DisclosureGroup {
-                LeagueGrid(model: model, context: context)
-                    .padding(.top, 8)
+                Group {
+                    #if os(macOS)
+                    if #available(macOS 14.4, *) {
+                        LeagueTable(model: model, context: context)
+                    } else {
+                        LeagueGrid(model: model, context: context)
+                    }
+                    #else
+                    LeagueGrid(model: model, context: context)
+                    #endif
+                }
+                .padding(.top, 8)
             } label: {
                 SectionHeader(
                     title: "League view",
@@ -296,7 +306,7 @@ struct LeagueGrid: View {
                 RoundedRectangle(cornerRadius: 4, style: .continuous)
                     .fill(colour(cell))
             )
-            .foregroundStyle(cell?.isShort == true ? Color.white : Color.secondary)
+            .foregroundStyle(cell?.isShort == true ? Palette.onFill : Color.secondary)
     }
 
     private func colour(_ cell: CrunchCell?) -> Color {
@@ -304,6 +314,82 @@ struct LeagueGrid: View {
         return cell.shortfall >= 2 ? Palette.sit.opacity(0.9) : Palette.caution.opacity(0.9)
     }
 }
+
+#if os(macOS)
+/// The Mac's league view: the same team-by-week grid as a table you can sort —
+/// by team, by how many weeks a team is short, or by any one week, to see who
+/// is hurting that week (and who might trade).
+@available(macOS 14.4, *)
+struct LeagueTable: View {
+    @ObservedObject var model: PlanningModel
+    let context: LeagueContext
+    @State private var order: [KeyPathComparator<Row>] = [KeyPathComparator(\.shortWeeks, order: .reverse)]
+
+    struct Row: Identifiable {
+        let team: LeagueTeam
+        let cells: [Int: CrunchCell]
+        var id: Int { team.rosterID }
+        var manager: String { team.manager }
+        var shortWeeks: Int { cells.values.filter(\.isShort).count }
+        subscript(week week: Int) -> Int { cells[week]?.shortfall ?? 0 }
+    }
+
+    private var rows: [Row] {
+        context.teams.map { team in
+            Row(team: team, cells: Dictionary(uniqueKeysWithValues: context.remainingWeeks.compactMap { week in
+                model.cell(rosterID: team.rosterID, week: week).map { (week, $0) }
+            }))
+        }
+        .sorted(using: order)
+    }
+
+    var body: some View {
+        Table(rows, sortOrder: $order) {
+            TableColumn("Team", value: \.manager) { row in
+                Text(row.team.isUser ? "\(row.manager) (you)" : row.manager)
+                    .fontWeight(row.team.isUser ? .semibold : .regular)
+                    .lineLimit(1)
+            }
+            .width(min: 110, ideal: 150)
+            TableColumn("Short", value: \.shortWeeks) { row in
+                Text(row.shortWeeks == 0 ? "—" : "\(row.shortWeeks) wk")
+                    .monospacedDigit()
+                    .foregroundStyle(row.shortWeeks == 0 ? .tertiary : .primary)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .help("Remaining weeks this team can't field a full lineup")
+            }
+            .width(52)
+            TableColumnForEach(context.remainingWeeks, id: \.self) { week in
+                TableColumn("W\(week)", value: \Row.[week: week]) { row in
+                    cell(row.cells[week], team: row.team)
+                }
+                .width(34)
+            }
+        }
+        .tableStyle(.inset(alternatesRowBackgrounds: false))
+        .scrollDisabled(true)
+        .frame(height: CGFloat(context.teams.count) * 26 + 34)
+        .accessibilityLabel("Byes across the league: open starting slots per team per week")
+    }
+
+    private func cell(_ cell: CrunchCell?, team: LeagueTeam) -> some View {
+        let short = cell?.isShort == true
+        return Text(cell.map { $0.shortfall > 0 ? "\($0.shortfall)" : "·" } ?? "–")
+            .font(.caption.weight(short ? .bold : .regular).monospacedDigit())
+            .frame(maxWidth: .infinity, minHeight: 18)
+            .background(
+                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                    .fill(short ? ((cell?.shortfall ?? 0) >= 2 ? Palette.sit.opacity(0.9) : Palette.caution.opacity(0.9)) : .clear)
+            )
+            .foregroundStyle(short ? Palette.onFill : Color.secondary)
+            .help(cell.map { c in
+                c.isShort
+                    ? "\(team.manager), week \(c.week): \(c.shortfall) open — \(c.shortPositions.map(\.rawValue).joined(separator: ", "))"
+                    : "\(team.manager), week \(c.week): full lineup"
+            } ?? "")
+    }
+}
+#endif
 
 // MARK: - Trades
 

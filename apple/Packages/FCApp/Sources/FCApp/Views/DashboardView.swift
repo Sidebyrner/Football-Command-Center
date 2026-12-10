@@ -94,6 +94,7 @@ public struct DashboardView: View {
             .padding(.horizontal, Space.l)
             .padding(.vertical, Space.m)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .readableWidth()
             .motion(Motion.snappy, value: model.zoom)
         }
         .background(Surface.page.ignoresSafeArea())
@@ -303,6 +304,22 @@ public struct DashboardView: View {
 
     @ViewBuilder
     private var standingsSection: some View {
+        #if os(macOS)
+        if !model.standings.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                SectionHeader(title: "Standings", systemImage: "list.number")
+                    .padding(.bottom, 4)
+                StandingsTable(rows: model.standings)
+            }
+            .card()
+        }
+        #else
+        phoneStandings
+        #endif
+    }
+
+    @ViewBuilder
+    private var phoneStandings: some View {
         if !model.standings.isEmpty {
             let shown = showAllStandings ? model.standings : Array(model.standings.prefix(5))
             VStack(alignment: .leading, spacing: 4) {
@@ -573,3 +590,69 @@ struct BoardCard: View {
         .accessibilityIdentifier("myteam.board")
     }
 }
+
+
+#if os(macOS)
+/// The Mac's standings: the whole league in a table you can sort by record,
+/// points for or points against. It sits inside the page's scroll, so it is
+/// sized to its rows and doesn't scroll itself.
+struct StandingsTable: View {
+    let rows: [StandingsRow]
+    @State private var order: [KeyPathComparator<Ranked>] = [KeyPathComparator(\.rank)]
+
+    struct Ranked: Identifiable {
+        let rank: Int
+        let row: StandingsRow
+        var id: Int { row.id }
+        var manager: String { row.manager }
+        var winPct: Double {
+            let games = row.wins + row.losses + row.ties
+            return games == 0 ? 0 : (Double(row.wins) + Double(row.ties) / 2) / Double(games)
+        }
+        var pointsFor: Double { row.pointsFor }
+        var pointsAgainst: Double { row.pointsAgainst }
+    }
+
+    private var ranked: [Ranked] {
+        rows.enumerated().map { Ranked(rank: $0.offset + 1, row: $0.element) }.sorted(using: order)
+    }
+
+    private static let rowHeight: CGFloat = 26
+
+    var body: some View {
+        Table(ranked, sortOrder: $order) {
+            TableColumn("#", value: \.rank) { item in
+                Text("\(item.rank)").monospacedDigit().foregroundStyle(.secondary)
+            }
+            .width(28)
+            TableColumn("Team", value: \.manager) { item in
+                Text(item.row.isUser ? "\(item.manager) (you)" : item.manager)
+                    .fontWeight(item.row.isUser ? .semibold : .regular)
+                    .lineLimit(1)
+            }
+            TableColumn("Record", value: \.winPct) { item in
+                Text(item.row.record).monospacedDigit()
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+            }
+            .width(min: 60, ideal: 70, max: 90)
+            TableColumn("PF", value: \.pointsFor) { item in
+                Text(String(format: "%.1f", item.pointsFor)).monospacedDigit()
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .help("Points for")
+            }
+            .width(min: 60, ideal: 72, max: 96)
+            TableColumn("PA", value: \.pointsAgainst) { item in
+                Text(String(format: "%.1f", item.pointsAgainst)).monospacedDigit()
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .help("Points against")
+            }
+            .width(min: 60, ideal: 72, max: 96)
+        }
+        .tableStyle(.inset(alternatesRowBackgrounds: true))
+        .scrollDisabled(true)
+        .frame(height: CGFloat(rows.count) * Self.rowHeight + 34)
+        .accessibilityLabel("Standings")
+    }
+}
+#endif

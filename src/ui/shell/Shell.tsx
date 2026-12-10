@@ -1,5 +1,5 @@
-import { Fragment, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { ChevronLeft, ChevronRight, MessageSquareHeart, Settings as SettingsIcon, Wrench } from 'lucide-react'
+import { Fragment, useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { ChevronLeft, ChevronRight, MessageSquareHeart, Search, Settings as SettingsIcon, Wrench } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { hubs, hubScreens, hubTitle, hubFor, screenTitle, segmentLabel, toolScreens, type Screen } from '@models/navigation/screens'
 import { shortLabel, trailLabel, type Place } from '@models/navigation/NavigationHistory'
@@ -12,6 +12,7 @@ import { useNavigation, useNavigationPlaceSync } from './navigationStore'
 import { lineupBadgeCount } from '../../screens/lineup/LineupHubHeader'
 import { useIsWide, WorkspaceRoute, WorkspaceToolbar } from '../../screens/workspaces/WorkspaceScreen'
 import { WorkspaceSidebarSection } from '../../screens/workspaces/WorkspaceSidebar'
+import { PlayerFinder, finderShortcut, usePlayerFinderShortcut } from './PlayerFinder'
 import './shell.css'
 
 /** A workspace's name for the trail and titles, looked up live so a rename shows at once. */
@@ -49,12 +50,15 @@ export function Shell({ children, accent, overlay }: { children: (screen: Screen
   const hub = hubFor(screen)
   const hue = workspaceID ? 'var(--accent)' : hueForScreen(screen)
   useGoCommands()
+  const [finding, setFinding] = useState(false)
+  const openFinder = useCallback(() => setFinding(true), [])
+  usePlayerFinderShortcut(openFinder)
 
   return (
     <div className="fcc shell" data-theme={resolved} style={{ '--screen-hue': hue, ...(accent ? { '--accent': accent[resolved] } : {}) } as CSSProperties}>
       <Sidebar current={place ?? { kind: 'screen', screen }} />
       <div className="shell-main">
-        <TopBar screen={screen} workspaceID={workspaceID} />
+        <TopBar screen={screen} workspaceID={workspaceID} onFind={openFinder} />
         {/* Lineup draws its own status header, which switches sections, as on the phone. */}
         {!workspaceID && hubScreens[hub].length > 1 && hub !== 'lineup' && <Segments screen={screen} wide={wideScreens.has(screen)} />}
         <main className={`shell-content${workspaceID ? ' shell-content-workspace' : wideScreens.has(screen) ? ' shell-content-wide' : ''}`}>
@@ -62,6 +66,7 @@ export function Shell({ children, accent, overlay }: { children: (screen: Screen
         </main>
       </div>
       <TabBar current={screen} />
+      {finding && <PlayerFinder onClose={() => setFinding(false)} />}
       {overlay}
     </div>
   )
@@ -75,7 +80,7 @@ const wideScreens: ReadonlySet<Screen> = new Set<Screen>([
   'board', 'dashboard', 'planning', 'draft', 'draftPlan', 'research', 'powerRankings', 'odds',
 ])
 
-function TopBar({ screen, workspaceID }: { screen: Screen; workspaceID?: string }) {
+function TopBar({ screen, workspaceID, onFind }: { screen: Screen; workspaceID?: string; onFind: () => void }) {
   const { router, goForward } = useNavigation()
   const name = useWorkspaceName()
   const wide = useIsWide()
@@ -97,6 +102,13 @@ function TopBar({ screen, workspaceID }: { screen: Screen; workspaceID?: string 
       <div className="topbar-trailing">
         {workspaceID && wide && <WorkspaceToolbar id={workspaceID} />}
         {!wide && <ToolsMenu />}
+        {wide && (
+          <button type="button" className="icon-button" onClick={onFind}
+            aria-label="Find a player" aria-keyshortcuts={finderShortcut === '⌘K' ? 'Meta+K' : 'Control+K'}
+            title={`Find a player (${finderShortcut})`}>
+            <Search size={18} />
+          </button>
+        )}
         <Link to="/settings#beta" className="icon-button topbar-beta" aria-label="Join the beta or send feedback" title="Beta & feedback">
           <MessageSquareHeart size={18} />
         </Link>

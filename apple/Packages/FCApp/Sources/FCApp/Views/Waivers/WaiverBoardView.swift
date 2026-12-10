@@ -9,6 +9,9 @@ public struct WaiverBoardView: View {
     @ObservedObject var model: WaiverBoardModel
     @State private var adding: WaiverRow?
     @State private var shown = WaiverBoardView.page
+    /// The Mac's bench-and-sources inspector. Closed by default, so every
+    /// column of the table fits; it remembers being opened.
+    @AppStorage("waivers.inspector") private var showInspector = false
     @Environment(\.openPlayerCard) private var openPlayerCard
     private static let page = 60
     @Environment(\.watchlist) private var watchlist
@@ -18,6 +21,25 @@ public struct WaiverBoardView: View {
     }
 
     public var body: some View {
+        Group {
+            #if os(macOS)
+            if let context = model.context { macBoard(context: context) } else { scrollingBoard }
+            #else
+            scrollingBoard
+            #endif
+        }
+        .background(Surface.page.ignoresSafeArea())
+        .refreshable { await model.refresh() }
+        .sensoryFeedback(.success, trigger: model.refreshCount)
+        .hubTitle("Waivers")
+        .searchable(text: $model.query, prompt: "Player or team")
+        .focusSearchOnFind()
+        .sheet(item: $adding) { row in
+            AddDropSheet(model: model, add: row)
+        }
+    }
+
+    private var scrollingBoard: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Space.xl) {
                 if let error = model.errorMessage, model.context != nil {
@@ -52,15 +74,63 @@ public struct WaiverBoardView: View {
             .onChange(of: model.sort) { shown = Self.page }
             .onChange(of: model.positionFilter) { shown = Self.page }
         }
-        .background(Surface.page.ignoresSafeArea())
-        .refreshable { await model.refresh() }
-        .sensoryFeedback(.success, trigger: model.refreshCount)
-        .hubTitle("Waivers")
-        .searchable(text: $model.query, prompt: "Player or team")
-        .sheet(item: $adding) { row in
-            AddDropSheet(model: model, add: row)
+    }
+
+    #if os(macOS)
+    /// The Mac: the answer and filters on top, then every free agent in a
+    /// sortable table that fills the window. Your bench and the sources move
+    /// to an inspector, so the table keeps the height.
+    private func macBoard(context: LeagueContext) -> some View {
+        VStack(alignment: .leading, spacing: Space.m) {
+            if let error = model.errorMessage {
+                InlineErrorBanner(message: error)
+            }
+            hero
+            controls
+            if model.rows.isEmpty {
+                boardList(context: context)
+            } else {
+                WaiverTable(model: model, context: context, adding: $adding)
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .frame(minHeight: 240, idealHeight: 480, maxHeight: .infinity)
+                if model.unvaluedCount > 0 {
+                    Text("\(model.unvaluedCount) listed without this measure, at the bottom — absent, not zero.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .padding(.horizontal, Space.l)
+        .padding(.vertical, Space.m)
+        .frame(minHeight: 0, maxHeight: .infinity, alignment: .topLeading)
+        .inspector(isPresented: $showInspector) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: Space.l) {
+                    dropSection
+                    AboutThisData {
+                        if let facts = model.facts {
+                            CoverageNote(text: WaiverFactsStrip.detail(facts))
+                        }
+                        FreshnessBanner(provenance: context.provenance)
+                        ForEach(model.sourceNotes, id: \.self) { CoverageNote(text: $0) }
+                    }
+                }
+                .padding(Space.m)
+            }
+            .inspectorColumnWidth(min: 260, ideal: 300, max: 380)
+        }
+        .toolbar {
+            ToolbarItem {
+                Button {
+                    showInspector.toggle()
+                } label: {
+                    Label("Your bench and sources", systemImage: "sidebar.trailing")
+                }
+                .help(showInspector ? "Hide your bench and sources" : "Show your bench and sources")
+            }
         }
     }
+    #endif
 
     // MARK: - Hero
 

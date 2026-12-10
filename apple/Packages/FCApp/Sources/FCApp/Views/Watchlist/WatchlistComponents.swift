@@ -6,6 +6,9 @@ struct WatchButton: View {
     @ObservedObject var watchlist: WatchlistModel
     let playerID: String
     var name: String?
+    /// Table-row size for the Mac's pointer; everywhere else keeps the
+    /// 44-point touch target.
+    var compact = false
 
     var body: some View {
         let watched = watchlist.isWatched(playerID)
@@ -15,10 +18,11 @@ struct WatchButton: View {
             Image(systemName: watched ? "star.fill" : "star")
                 .font(.body.weight(.semibold))
                 .foregroundStyle(watched ? Palette.caution : Color.secondary)
-                .frame(width: 36, height: 44)
+                .frame(width: compact ? 22 : 36, height: compact ? 22 : 44)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .help(watched ? "Remove from watchlist" : "Add to watchlist")
         .sensoryFeedback(.selection, trigger: watched)
         .accessibilityLabel(watched ? "Remove \(name ?? "player") from watchlist" : "Add \(name ?? "player") to watchlist")
         .accessibilityIdentifier("watch.\(playerID)")

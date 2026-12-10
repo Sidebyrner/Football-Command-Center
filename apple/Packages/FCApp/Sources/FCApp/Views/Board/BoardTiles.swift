@@ -70,6 +70,7 @@ struct BoardTileCard<Content: View>: View {
                     .overlay(shape.strokeBorder(Surface.stroke, lineWidth: 0.5))
                     .shadow(color: .black.opacity(colorScheme == .light ? 0.06 : 0), radius: 3, y: 1)
             }
+            .hoverTint(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
             .contentShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
         }
         .buttonStyle(.plain)
