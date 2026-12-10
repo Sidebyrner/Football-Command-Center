@@ -112,13 +112,20 @@ public struct RootView: View {
             }
         }
 
-        /// Every screen except Settings, which becomes a `Settings` scene on
-        /// macOS rather than a sidebar row — not yet built, so it stays here
-        /// for now and is filtered only where noted.
-        static var sidebarCases: [Screen] { allCases.filter { $0 != .board } }
+        /// The sidebar's screens. The Board is the phone's home; on the Mac,
+        /// Settings is its own window (⌘,) rather than a sidebar row.
+        static var sidebarCases: [Screen] {
+            allCases.filter { screen in
+                #if os(macOS)
+                if screen == .settings { return false }
+                #endif
+                return screen != .board
+            }
+        }
     }
 
     @Environment(\.demoControls) private var demo
+    @Environment(\.openWindow) private var openWindow
 
     public var body: some View {
         Group {
@@ -136,6 +143,7 @@ public struct RootView: View {
         .environment(\.appServices, services)
         .environmentObject(services.linkBus)
         .environment(\.watchlist, services.watchlist)
+        .environment(\.searchRequest, SearchRequest(count: router.searchRequest) { [router] in router.takeSearchRequest() })
         .environment(\.openScreen, OpenScreenAction { [router] screen in
             router.open(screen)
         })
@@ -145,8 +153,16 @@ public struct RootView: View {
             router.open(.trades)
             Task { await services.trades.open(prefill) }
         })
-        .environment(\.openPlayerCard, OpenPlayerCardAction { [router, services] id, context in
+        .environment(\.openPlayerCard, OpenPlayerCardAction { [router, services, openWindow] id, context in
+            #if os(macOS)
+            // The Mac opens each card in its own window, so you can keep
+            // several open beside the screen you came from.
+            _ = services.playerCard(id, context: context)
+            openWindow(id: PlayerCardWindow.sceneID, value: id)
+            _ = router
+            #else
             router.playerCard = services.playerCard(id, context: context)
+            #endif
         })
         .sheet(item: $router.playerCard) { model in
             PlayerCardSheet(model: model)
@@ -224,6 +240,16 @@ public struct RootView: View {
                         ToolbarItemGroup(placement: .navigation) {
                             HistoryButtons(router: router, store: services.workspaces)
                         }
+                        #if os(macOS)
+                        ToolbarItem(placement: .primaryAction) {
+                            Button {
+                                Task { await services.loadIfConfigured(force: true) }
+                            } label: {
+                                Label("Refresh", systemImage: "arrow.clockwise")
+                            }
+                            .help("Refresh league data (⌘R)")
+                        }
+                        #endif
                     }
                     .modifier(CameFromSubtitle(router: router, store: services.workspaces))
             }

@@ -60,6 +60,7 @@ public struct SettingsView: View {
                 }
             }
         }
+        .formStyle(.grouped)
         .hubTitle(connectOnly ? "Connect your league" : "Settings")
         .onChange(of: model.stage) { _, stage in
             if stage == .ready { onReady() }

@@ -94,6 +94,7 @@ struct StreamScreenView<Kind: StreamKind>: View {
             .padding(.horizontal, Space.l)
             .padding(.vertical, Space.m)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .readableWidth()
             .motion(Motion.snappy, value: model.positionFilter)
             .motion(Motion.snappy, value: model.risk)
             .motion(Motion.snappy, value: model.horizon)
@@ -107,6 +108,7 @@ struct StreamScreenView<Kind: StreamKind>: View {
         .sensoryFeedback(.success, trigger: model.refreshCount)
         .hubTitle(spec.title)
         .searchable(text: $model.query, prompt: "Player or team")
+        .focusSearchOnFind()
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 Button {

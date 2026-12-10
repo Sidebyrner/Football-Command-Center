@@ -12,7 +12,10 @@ struct DiscoverView: View {
     @EnvironmentObject private var linkBus: LinkBus
     @State private var scope: Scope = .freeAgents
     @State private var comparing = false
+    @Environment(\.openWindow) private var openWindow
     @State private var shownFreeAgents = 100
+    /// A player opened from the Mac's table (a table row can't be a link).
+    @State private var opened: DiscoverPlayer?
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     #endif
@@ -30,7 +33,11 @@ struct DiscoverView: View {
     var body: some View {
         Group {
             if model.context != nil {
+                #if os(macOS)
+                if scope == .freeAgents { macFreeAgents } else { list }
+                #else
                 list
+                #endif
             } else if let error = model.errorMessage, !model.isLoading {
                 ScrollView {
                     LoadFailureView(title: "Could not load players", message: error) {
@@ -44,8 +51,12 @@ struct DiscoverView: View {
         }
         .hubTitle("Discover")
         .searchable(text: $model.query, prompt: scope == .freeAgents ? "Free agent or team" : "Any player")
+        .focusSearchOnFind()
         .toolbar { toolbar }
         .navigationDestination(for: DiscoverPlayer.self) { player in
+            DiscoverPlayerView(playerID: player.id, services: services, discovery: model)
+        }
+        .navigationDestination(item: $opened) { player in
             DiscoverPlayerView(playerID: player.id, services: services, discovery: model)
         }
         .sheet(isPresented: $comparing) { compareSheet }
@@ -114,6 +125,66 @@ struct DiscoverView: View {
     private func chip(_ label: String, selected: Bool, action: @escaping () -> Void) -> some View {
         FilterChip(title: label, isSelected: selected, action: action)
     }
+
+    #if os(macOS)
+    /// The Mac: every free agent in one sortable table that fills the window,
+    /// instead of a paged list.
+    private var macFreeAgents: some View {
+        VStack(alignment: .leading, spacing: Space.m) {
+            hero
+            SlidingPicker(options: Scope.allCases, selection: $scope) { $0.rawValue }
+            positionChips
+            if model.visible.isEmpty {
+                Text(model.query.isEmpty ? "No free agents at the positions your league starts." : "Nobody matches “\(model.query)”.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                Spacer()
+            } else {
+                FreeAgentTable(
+                    rows: model.visible,
+                    sort: Binding(
+                        get: {
+                            switch model.sort {
+                            case .name: return nil
+                            case .column(let column): return column
+                            }
+                        },
+                        set: { model.sort = $0.map(DiscoverySort.column) ?? .name }
+                    ),
+                    sortsByName: true,
+                    open: { opened = DiscoverPlayer(id: $0.id) },
+                    actions: { row in
+                        let comparing = linkBus.isComparing(row.id, in: Self.compareGroup)
+                        Button {
+                            toggleCompare(row.id)
+                        } label: {
+                            Image(systemName: comparing ? "person.2.fill" : "person.2")
+                                .foregroundStyle(comparing ? Color.accentColor : Color.secondary)
+                        }
+                        .buttonStyle(.borderless)
+                        .disabled(!comparing && !linkBus.canAddToCompare(in: Self.compareGroup))
+                        .help(comparing ? "Remove from compare" : "Add to compare")
+                        .accessibilityLabel(comparing ? "Remove \(row.name) from compare" : "Compare \(row.name)")
+                    },
+                    menu: { row in
+                        Button("Open \(row.name)") { opened = DiscoverPlayer(id: row.id) }
+                        compareButton(row.id)
+                    },
+                    actionsWidth: 34
+                )
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .frame(minHeight: 240, idealHeight: 480, maxHeight: .infinity)
+                Text("\(model.visible.count) free agents · sorted by \(model.sort.label.lowercased()). Click a column to rank by it; double-click a player to open him.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(.horizontal, Space.l)
+        .padding(.vertical, Space.m)
+        .frame(minHeight: 0, maxHeight: .infinity, alignment: .topLeading)
+        .background(Surface.page.ignoresSafeArea())
+    }
+    #endif
 
     private var freeAgents: some View {
         let rows = Array(model.visible.prefix(shownFreeAgents))
@@ -262,12 +333,19 @@ struct DiscoverView: View {
             }
             .disabled(scope == .everyone)
             Button {
+                #if os(macOS)
+                openWindow(id: CompareWindow.sceneID)
+                #else
                 comparing = true
+                #endif
             } label: {
                 let count = linkBus.compareList(for: Self.compareGroup).count
                 Label(count == 0 ? "Compare" : "Compare \(count)", systemImage: "person.2.crop.square.stack")
             }
             .accessibilityIdentifier("discover.compare")
+            #if os(macOS)
+            .help("Open the comparison in its own window")
+            #endif
         }
     }
 }

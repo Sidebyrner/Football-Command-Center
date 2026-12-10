@@ -121,6 +121,19 @@ struct AboutThisData<Content: View>: View {
     }
 }
 
+extension View {
+    /// On the Mac, a card screen stops at a readable width and sits centred in
+    /// a wide window, instead of stretching cards and rows edge to edge. Does
+    /// nothing on iPhone and iPad.
+    func readableWidth(_ limit: CGFloat = 980) -> some View {
+        #if os(macOS)
+        frame(maxWidth: limit).frame(maxWidth: .infinity)
+        #else
+        self
+        #endif
+    }
+}
+
 /// A screen's frame: a hero, then its sections with room between them, then
 /// the reference block, on the recessed page.
 struct ScreenScaffold<Hero: View, Content: View, About: View>: View {
@@ -138,6 +151,7 @@ struct ScreenScaffold<Hero: View, Content: View, About: View>: View {
             .padding(.horizontal, Space.l)
             .padding(.vertical, Space.m)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .readableWidth()
         }
         .background(Surface.page.ignoresSafeArea())
     }

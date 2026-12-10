@@ -12,16 +12,25 @@ struct FantasyCommandCenterApp: App {
 
     private var composition: Composition { session.composition }
 
+    init() {
+        #if os(macOS)
+        // AppKit treats any launch argument that isn't a `-key value` pair as a
+        // file to open, and SwiftUI then skips the main window, so the app
+        // launches with none. The bare switch `-FCCDemoLeague` pairs with the
+        // next flag as its value, which strands the one after it: `-FCCDemoLeague
+        // -FCCTab planning` left "planning" as a "file". This app opens no
+        // documents, so arguments are never files.
+        UserDefaults.standard.register(defaults: ["NSTreatUnknownArgumentsAsOpen": "NO"])
+        #endif
+    }
+
     var body: some Scene {
         WindowGroup {
             RootView(services: composition.services, router: composition.router)
                 // A new composition is a new app: rebuild the shell's state.
                 .id(ObjectIdentifier(composition))
-                .environment(\.demoControls, DemoControls(
-                    isActive: composition.isDemo,
-                    enter: { [session] in session.enterDemo() },
-                    leave: { [session] in session.leaveDemo() }
-                ))
+                .environment(\.demoControls, demoControls)
+                .preferredColorScheme(Composition.debugColorScheme)
         }
         .onChange(of: scenePhase) { _, phase in
             // Pick up watchlist changes made on the other device.
@@ -34,7 +43,55 @@ struct FantasyCommandCenterApp: App {
         .commands {
             WorkspaceCommands(router: composition.router, store: composition.services.workspaces)
             GoCommands(router: composition.router)
+            RefreshCommands(services: composition.services)
+            FindCommands(router: composition.router)
         }
+
+        #if os(macOS)
+        // A Player Card per window, opened from any row.
+        WindowGroup("Player Card", id: PlayerCardWindow.sceneID, for: String.self) { $playerID in
+            if let playerID {
+                PlayerCardWindow(playerID: playerID, services: composition.services, router: composition.router)
+                    .id(ObjectIdentifier(composition))
+                    .environment(\.demoControls, demoControls)
+                    .preferredColorScheme(Composition.debugColorScheme)
+            }
+        }
+        .defaultSize(width: 480, height: 720)
+        .windowResizability(.contentMinSize)
+        .commandsRemoved()
+
+        // Discover's comparison, one window beside the table.
+        Window("Compare", id: CompareWindow.sceneID) {
+            CompareWindow(services: composition.services, router: composition.router)
+                .id(ObjectIdentifier(composition))
+                .environment(\.demoControls, demoControls)
+                .preferredColorScheme(Composition.debugColorScheme)
+        }
+        .defaultSize(width: 760, height: 640)
+        .windowResizability(.contentMinSize)
+
+        // App ▸ Settings… (⌘,): its own window, as Mac apps do, instead of a
+        // sidebar row.
+        Settings {
+            SettingsView(model: composition.services.settingsModel) { [services = composition.services] in
+                Task { await services.loadIfConfigured(force: true) }
+            }
+            .id(ObjectIdentifier(composition))
+            .environment(\.demoControls, demoControls)
+            .tint(composition.services.settingsModel.settings.accentTheme.color)
+            .frame(width: 520)
+            .frame(minHeight: 420, idealHeight: 620)
+        }
+        #endif
+    }
+
+    private var demoControls: DemoControls {
+        DemoControls(
+            isActive: composition.isDemo,
+            enter: { [session] in session.enterDemo() },
+            leave: { [session] in session.leaveDemo() }
+        )
     }
 }
 
@@ -105,6 +162,22 @@ final class Composition {
         #else
         return .screen(.dashboard)
         #endif
+    }
+
+    /// Debug-only `-FCCAppearance dark|light` forces the app's appearance, for
+    /// screenshots without changing the system setting. Nil follows the system.
+    static var debugColorScheme: ColorScheme? {
+        #if DEBUG
+        let arguments = ProcessInfo.processInfo.arguments
+        if let flag = arguments.firstIndex(of: "-FCCAppearance"), arguments.indices.contains(flag + 1) {
+            switch arguments[flag + 1] {
+            case "dark": return .dark
+            case "light": return .light
+            default: break
+            }
+        }
+        #endif
+        return nil
     }
 
     /// The app's clock. Debug-only `-FCCNow <ISO8601>` fixes it; the demo league

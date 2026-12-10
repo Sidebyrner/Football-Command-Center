@@ -34,6 +34,8 @@ struct TrendComparisonChart: View {
     var projection: [Int: Double] = [:]
     var reference: (label: String, value: Double)? = nil
     var height: CGFloat = 180
+    /// The week under the pointer (Mac) or finger (iPhone and iPad).
+    @State private var selection: Double?
 
     private var lines: [TrendComparison.Line] {
         comparison.lines.filter { !hidden.contains($0.id) && !$0.points.isEmpty }
@@ -76,6 +78,15 @@ struct TrendComparisonChart: View {
                         .symbolSize(line.isFocused || single ? 34 : 20)
                 }
             }
+            if let week = selectedWeek(in: weeks) {
+                RuleMark(x: .value("Week", Double(week)))
+                    .foregroundStyle(Color.secondary.opacity(0.35))
+                    .lineStyle(StrokeStyle(lineWidth: 1))
+                    .annotation(position: .top, spacing: 0,
+                                overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) {
+                        readout(week: week, metric: metric)
+                    }
+            }
             if let reference {
                 RuleMark(y: .value("Reference", reference.value))
                     .foregroundStyle(Color.secondary.opacity(0.55))
@@ -98,9 +109,41 @@ struct TrendComparisonChart: View {
             }
         }
         .chartXScale(domain: ChartPalette.weekDomain(weeks))
+        .chartXSelection(value: $selection)
         .frame(height: height)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(metric.label) by week for \(lines.map(\.name).joined(separator: ", "))")
+    }
+}
+
+extension TrendComparisonChart {
+    /// The charted week nearest the pointer, if it has any value.
+    fileprivate func selectedWeek(in weeks: [Int]) -> Int? {
+        guard let selection else { return nil }
+        let nearest = weeks.min { abs(Double($0) - selection) < abs(Double($1) - selection) }
+        guard let nearest, lines.contains(where: { line in line.points.contains { $0.week == nearest } }) else { return nil }
+        return nearest
+    }
+
+    /// Each line's value that week, in its colour.
+    fileprivate func readout(week: Int, metric: PlayerMetric) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("Week \(week)").font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+            ForEach(lines) { line in
+                if let point = line.points.first(where: { $0.week == week }) {
+                    HStack(spacing: 4) {
+                        Circle().fill(ChartPalette.color(for: line)).frame(width: 6, height: 6)
+                        Text(StreamFormat.shortName(line.name)).font(.caption2)
+                        Spacer(minLength: 6)
+                        Text(metric.format(point.value)).font(.caption2.weight(.semibold).monospacedDigit())
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 6)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .fixedSize()
     }
 }
 

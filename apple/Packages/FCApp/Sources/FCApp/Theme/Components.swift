@@ -63,10 +63,29 @@ struct PressableCardStyle: ButtonStyle {
                 shape.fill(configuration.isPressed ? Palette.surfaceRaised : Surface.card)
                     .overlay(shape.strokeBorder(Surface.stroke, lineWidth: 0.5))
             )
+            .hoverTint(shape)
             .scaleEffect(configuration.isPressed ? 0.985 : 1)
             .animation(Motion.snappy, value: configuration.isPressed)
             .contentShape(shape)
     }
+}
+
+/// A faint wash over a clickable card or tile while the pointer is on it —
+/// the Mac's (and an iPad pointer's) sign that it opens something.
+struct HoverTint<S: Shape>: ViewModifier {
+    let shape: S
+    @State private var hovering = false
+
+    func body(content: Content) -> some View {
+        content
+            .overlay(shape.fill(Color.primary.opacity(hovering ? 0.035 : 0)).allowsHitTesting(false))
+            .onHover { hovering = $0 }
+            .animation(Motion.gate(.easeOut(duration: 0.12)), value: hovering)
+    }
+}
+
+extension View {
+    func hoverTint<S: Shape>(_ shape: S) -> some View { modifier(HoverTint(shape: shape)) }
 }
 
 // MARK: - Headers

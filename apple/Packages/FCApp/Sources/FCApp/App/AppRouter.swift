@@ -80,6 +80,36 @@ public final class AppRouter: ObservableObject {
         selection = .screen(screen)
     }
 
+    /// Bumped by Find (⌘F); a searchable screen focuses its search field
+    /// when it changes.
+    @Published public private(set) var searchRequest = 0
+    /// Set by Find, cleared by the screen that focuses its field, so a screen
+    /// Find opened focuses once and not on every later visit.
+    private var searchPending = false
+
+    /// Find: focus this screen's search field, or open Discover's if this
+    /// screen has none.
+    public func requestSearch() {
+        if selection.screen.map(Self.hasSearch) != true { open(.discovery) }
+        searchPending = true
+        searchRequest += 1
+    }
+
+    /// True once per Find.
+    func takeSearchRequest() -> Bool {
+        defer { searchPending = false }
+        return searchPending
+    }
+
+    static func hasSearch(_ screen: RootView.Screen) -> Bool {
+        switch screen {
+        case .discovery, .waivers, .idpStream, .wrStream, .teStream, .rbStream, .qbStream, .dstStream, .kStream:
+            return true
+        default:
+            return false
+        }
+    }
+
     public func open(workspace id: UUID) {
         if selection != .workspace(id) {
             workspaceEditing = false

@@ -29,6 +29,12 @@ public final class PlayerCardCache {
         return model
     }
 
+    /// The card already built for this player, if any — what a Player Card
+    /// window shows, so it is the same card the click built.
+    public func cached(_ id: String) -> PlayerCardModel? {
+        models[id]
+    }
+
     public func removeAll() {
         models.removeAll()
         order.removeAll()
