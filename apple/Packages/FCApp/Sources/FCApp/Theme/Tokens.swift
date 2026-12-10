@@ -169,10 +169,12 @@ enum StatusTone: Hashable, Sendable {
 /// you always know where you are. The hues are kept clear of the status
 /// colours; Streams take the position's own colour.
 enum HubStyle {
-    static let board = Color(hex: 0x6366F1)
-    static let team = Color(hex: 0x3B82F6)
-    static let lineup = Color(hex: 0x14B8A6)
-    static let market = Color(hex: 0x9333EA)
+    // Deeper in light mode, brighter in dark, so a hue reads as text (a hero
+    // overline, a selected tab label) at 4.5:1 or better — as tokens.css.
+    static let board = Color.dynamic(light: 0x5154C6, dark: 0x8C8EF5)
+    static let team = Color.dynamic(light: 0x2B5FB4, dark: 0x669CF3)
+    static let lineup = Color.dynamic(light: 0x206B6F, dark: 0x14B8A6)
+    static let market = Color.dynamic(light: 0x842ED3, dark: 0xBC7FF2)
 
     static func tint(_ hub: PhoneHub) -> Color {
         switch hub {

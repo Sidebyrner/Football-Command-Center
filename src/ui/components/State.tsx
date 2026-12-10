@@ -38,12 +38,16 @@ export function InlineErrorBanner({ message }: { message: string }) {
   )
 }
 
-/** Nothing loaded and the load failed. */
-export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
+/**
+ * Nothing loaded and the load failed: what failed, why, and a way to try
+ * again. Every screen uses this, so a failure looks and behaves the same
+ * everywhere.
+ */
+export function ErrorState({ title = 'Couldn’t load this screen', message, onRetry }: { title?: string; message: string; onRetry?: () => void }) {
   return (
     <div className="card error-state" role="alert">
       <AlertTriangle size={20} color="var(--sit)" aria-hidden />
-      <div className="t-body">Couldn’t load this screen</div>
+      <div className="t-section">{title}</div>
       <div className="t-meta muted">{message}</div>
       {onRetry && <button type="button" className="button" onClick={onRetry}>Try again</button>}
     </div>

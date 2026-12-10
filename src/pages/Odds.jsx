@@ -18,6 +18,7 @@ import { makeImpliedResolver, withLiveLines } from '../utils/oddsHelpers'
 import useAppStore from '../store/useAppStore'
 import { kickoffIso } from '../utils/gameClock'
 import { findMyTeam } from '../utils/leagueTeams'
+import { ErrorState } from '@ui/components/State'
 
 function formatSpread(spread) {
   if (spread == null) return '—'
@@ -181,7 +182,7 @@ export default function Odds() {
         </Callout>
       )}
 
-      {error && <p className="t-body" role="alert" style={{ margin: 0, color: 'var(--sit)' }}>Failed to load odds: {error}</p>}
+      {error && <ErrorState title="Couldn’t load odds" message={error} onRetry={() => fetchOdds()} />}
 
       {oddsApiKey && loading && games.length === 0 && (
         <p className="t-body muted" role="status" style={{ margin: 0 }}>Loading odds…</p>

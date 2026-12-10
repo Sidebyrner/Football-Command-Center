@@ -135,16 +135,8 @@ export function SearchField({ value, onChange, placeholder, label }: {
   )
 }
 
-/** A `Toggle` in switch style. */
-export function Switch({ checked, onChange, label, disabled }: { checked: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {
-  return (
-    <label className={`mk-switch t-meta${disabled ? ' disabled' : ''}`}>
-      <input type="checkbox" role="switch" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
-      <span className="mk-switch-track" aria-hidden><span className="mk-switch-thumb" /></span>
-      <span>{label}</span>
-    </label>
-  )
-}
+/** The shared switch, re-exported for the Market screens. */
+export { Switch } from '@ui/components/Switch'
 
 /** A picker `Menu` as a native select, labelled for screen readers. */
 export function SelectMenu<T extends string>({ value, options, label, onChange, ariaLabel, disabled, icon }: {

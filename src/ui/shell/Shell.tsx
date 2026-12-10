@@ -39,7 +39,7 @@ function useGoCommands() {
  * at the top-left; wider screens a sidebar and back/forward buttons. Each
  * hub's segments sit under the title.
  */
-export function Shell({ children, accent, overlay }: { children: (screen: Screen) => ReactNode; accent?: string; overlay?: ReactNode }) {
+export function Shell({ children, accent, overlay }: { children: (screen: Screen) => ReactNode; accent?: { light: string; dark: string }; overlay?: ReactNode }) {
   const place = useNavigationPlaceSync()
   const workspaceID = place?.kind === 'workspace' ? place.id : undefined
   // A workspace has no screen of its own; the phone's tabs show My Team under it.
@@ -50,7 +50,7 @@ export function Shell({ children, accent, overlay }: { children: (screen: Screen
   useGoCommands()
 
   return (
-    <div className="fcc shell" data-theme={resolved} style={{ '--screen-hue': hue, ...(accent ? { '--accent': accent } : {}) } as CSSProperties}>
+    <div className="fcc shell" data-theme={resolved} style={{ '--screen-hue': hue, ...(accent ? { '--accent': accent[resolved] } : {}) } as CSSProperties}>
       <Sidebar current={place ?? { kind: 'screen', screen }} />
       <div className="shell-main">
         <TopBar screen={screen} workspaceID={workspaceID} />
@@ -208,7 +208,7 @@ function Sidebar({ current: place }: { current: Place }) {
             return (
               <button key={s} type="button" className={`sidebar-row t-body${on ? ' sidebar-row-on' : ''}`}
                 aria-current={on ? 'page' : undefined} onClick={() => open(s)}>
-                <Icon size={17} color={on ? '#fff' : (hub === 'streams' ? hueForScreen(s) : hueForHub(hub))} aria-hidden />
+                <Icon size={17} color={on ? 'var(--on-fill)' : (hub === 'streams' ? hueForScreen(s) : hueForHub(hub))} aria-hidden />
                 {s === 'dashboard' ? 'My Team' : segmentLabel(s).length <= 4 ? `${segmentLabel(s)} Stream` : segmentLabel(s)}
               </button>
             )
@@ -226,7 +226,7 @@ function Sidebar({ current: place }: { current: Place }) {
           return (
             <button key={s} type="button" className={`sidebar-row t-body${on ? ' sidebar-row-on' : ''}`}
               aria-current={on ? 'page' : undefined} onClick={() => open(s)}>
-              <Icon size={17} color={on ? '#fff' : 'var(--hue-team)'} aria-hidden />
+              <Icon size={17} color={on ? 'var(--on-fill)' : 'var(--hue-team)'} aria-hidden />
               {screenTitle[s]}
             </button>
           )
