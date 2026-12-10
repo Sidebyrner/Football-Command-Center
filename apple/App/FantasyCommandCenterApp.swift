@@ -7,12 +7,21 @@ import FCData
 /// what lets the whole app be tested without a simulator.
 @main
 struct FantasyCommandCenterApp: App {
-    @StateObject private var composition = Composition()
+    @StateObject private var session = AppSession()
     @Environment(\.scenePhase) private var scenePhase
+
+    private var composition: Composition { session.composition }
 
     var body: some Scene {
         WindowGroup {
             RootView(services: composition.services, router: composition.router)
+                // A new composition is a new app: rebuild the shell's state.
+                .id(ObjectIdentifier(composition))
+                .environment(\.demoControls, DemoControls(
+                    isActive: composition.isDemo,
+                    enter: { [session] in session.enterDemo() },
+                    leave: { [session] in session.leaveDemo() }
+                ))
         }
         .onChange(of: scenePhase) { _, phase in
             // Pick up watchlist changes made on the other device.
@@ -36,8 +45,33 @@ struct FantasyCommandCenterApp: App {
 /// at build time are the fallback: a first launch works with no network, and if
 /// the data host is unreachable — or the branch doesn't exist yet — nothing
 /// breaks; the screens just say the data shipped with the app.
+/// Which composition is live: the user's own league, or the demo. Switching
+/// builds a fresh one — every service, cache and model — rather than patching
+/// the old one, so nothing from the demo can leak into a real league.
 @MainActor
-final class Composition: ObservableObject {
+final class AppSession: ObservableObject {
+    @Published private(set) var composition: Composition
+
+    init() {
+        composition = Composition(demo: DemoMode.isActiveAtLaunch)
+    }
+
+    func enterDemo() {
+        guard !composition.isDemo else { return }
+        UserDefaults.standard.set(true, forKey: DemoMode.defaultsKey)
+        composition = Composition(demo: true)
+    }
+
+    func leaveDemo() {
+        guard composition.isDemo else { return }
+        UserDefaults.standard.removeObject(forKey: DemoMode.defaultsKey)
+        composition = Composition(demo: false)
+    }
+}
+
+@MainActor
+final class Composition {
+    let isDemo: Bool
     let sleeper: SleeperService
     let staticData: StaticDataStore
     let settingsStore: AppSettingsStore
@@ -74,25 +108,25 @@ final class Composition: ObservableObject {
     }
 
     /// The app's clock. Debug-only `-FCCNow <ISO8601>` fixes it; the demo league
-    /// defaults to week 7's Sunday afternoon, so some games are locked.
-    static var clock: @Sendable () -> Date {
+    /// is frozen on week 7's Sunday afternoon, so some games are locked.
+    static func clock(demo: Bool) -> @Sendable () -> Date {
         #if DEBUG
         let arguments = ProcessInfo.processInfo.arguments
         if let flag = arguments.firstIndex(of: "-FCCNow"), arguments.indices.contains(flag + 1),
            let fixed = ISO8601DateFormatter().date(from: arguments[flag + 1]) {
             return { fixed }
         }
-        if DemoMode.isActive {
-            let sundayAfternoon = ISO8601DateFormatter().date(from: "2025-10-19T18:30:00Z")!
+        #endif
+        if demo {
+            let sundayAfternoon = DemoMode.frozenNow
             return { sundayAfternoon }
         }
-        #endif
         return { Date() }
     }
 
-    init() {
-        #if DEBUG
-        if DemoMode.isActive {
+    init(demo: Bool) {
+        self.isDemo = demo
+        if demo {
             let cache = DiskCache(directory: DemoMode.cacheDirectory())
             self.sleeper = SleeperService(
                 client: SleeperClient(transport: DemoTransport(), retries: 0), cache: cache
@@ -101,16 +135,17 @@ final class Composition: ObservableObject {
                 bundle: .main, bundleSubdirectory: nil, cache: cache,
                 transport: DemoTransport(), baseURL: nil
             )
-            self.settingsStore = InMemorySettingsStore(DemoMode.settings)
+            // The demo keeps the user's accent, and never touches their settings.
+            let accent = UserDefaultsSettingsStore().load().accentTheme
+            self.settingsStore = InMemorySettingsStore(DemoMode.settings(accent: accent))
             self.services = AppServices(
                 sleeper: sleeper, staticData: staticData, settingsStore: settingsStore,
                 workspacePersistence: InMemoryWorkspacePersistence(),
-                watchlistStore: DemoMode.watchlistStore(), now: Composition.clock
+                watchlistStore: DemoMode.watchlistStore(), now: Composition.clock(demo: true)
             )
             self.router = AppRouter(selection: Composition.initialSelection(in: services.workspaces))
             return
         }
-        #endif
 
         let cache = DiskCache()
         self.sleeper = SleeperService(client: SleeperClient(), cache: cache)
@@ -124,7 +159,7 @@ final class Composition: ObservableObject {
         self.settingsStore = UserDefaultsSettingsStore()
         self.services = AppServices(
             sleeper: sleeper, staticData: staticData, settingsStore: settingsStore,
-            watchlistStore: WatchlistStoreFactory.make(), now: Composition.clock
+            watchlistStore: WatchlistStoreFactory.make(), now: Composition.clock(demo: false)
         )
         self.router = AppRouter(selection: Composition.initialSelection(in: services.workspaces))
     }

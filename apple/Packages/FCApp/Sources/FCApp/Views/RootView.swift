@@ -118,20 +118,17 @@ public struct RootView: View {
         static var sidebarCases: [Screen] { allCases.filter { $0 != .board } }
     }
 
+    @Environment(\.demoControls) private var demo
+
     public var body: some View {
         Group {
-            #if os(iOS)
-            let layout = ShellLayout.resolve(
-                isPhone: UIDevice.current.userInterfaceIdiom == .phone,
-                horizontalSizeClass: horizontalSizeClass == .compact ? .compact : .regular
-            )
-            switch layout {
-            case .tabs: phoneLayout
-            case .split: splitLayout
+            if settingsModel.settings.isConfigured {
+                shell
+            } else {
+                // Nothing to show until a league (or the demo) is loaded, so a
+                // new user sees only the welcome — no tabs of empty screens.
+                welcome
             }
-            #else
-            splitLayout
-            #endif
         }
         .tint(settingsModel.settings.accentTheme.color)
         // One loop keeps every live score current while the app is in front.
@@ -160,6 +157,30 @@ public struct RootView: View {
         }
     }
 
+    private var welcome: some View {
+        WelcomeView(model: settingsModel) {
+            Task { await services.loadIfConfigured(force: true) }
+        }
+    }
+
+    @ViewBuilder
+    private var shell: some View {
+        Group {
+            #if os(iOS)
+            let layout = ShellLayout.resolve(
+                isPhone: UIDevice.current.userInterfaceIdiom == .phone,
+                horizontalSizeClass: horizontalSizeClass == .compact ? .compact : .regular
+            )
+            switch layout {
+            case .tabs: phoneLayout
+            case .split: splitLayout
+            }
+            #else
+            splitLayout
+            #endif
+        }
+    }
+
     // MARK: - Layouts
 
     /// Five hubs — Board · Team · Lineup · Market · Streams — so nothing
@@ -171,12 +192,14 @@ public struct RootView: View {
                     // Controls inside keep the accent; the tab bar below takes
                     // the selected tab's hue.
                     .tint(settingsModel.settings.accentTheme.color)
+                    .modifier(DemoBannerAboveTabBar(demo: demo))
                     .tabItem { Label(hub.title, systemImage: hub.systemImage) }
                     .tag(hub)
             }
         }
         .tint(HubStyle.tint(for: router.phoneScreen))
         .sensoryFeedback(.selection, trigger: router.phoneHub)
+        .modifier(DemoTabAccessory(demo: demo))
     }
 
     @ViewBuilder
@@ -203,6 +226,9 @@ public struct RootView: View {
                         }
                     }
                     .modifier(CameFromSubtitle(router: router, store: services.workspaces))
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if demo.isActive { DemoBanner(demo: demo, style: .bar) }
             }
             #if os(macOS)
             .frame(minWidth: 620)
@@ -325,13 +351,7 @@ public struct RootView: View {
         }
     }
 
-    private var needsSetup: some View {
-        ContentUnavailableView {
-            Label("Connect your league", systemImage: "link")
-        } description: {
-            Text("Connect your Sleeper or ESPN league in Settings to load it.")
-        } actions: {
-            Button("Open Settings") { router.open(.settings) }
-        }
-    }
+    /// A screen reached before setup finished (a workspace restored, say)
+    /// shows the same welcome as the empty shell.
+    private var needsSetup: some View { welcome }
 }

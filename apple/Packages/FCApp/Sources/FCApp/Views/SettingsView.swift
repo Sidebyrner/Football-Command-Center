@@ -5,28 +5,36 @@ import FCData
 /// Setup: username, then league, then which team is theirs.
 public struct SettingsView: View {
     @ObservedObject var model: SettingsModel
+    /// Only the league steps — the welcome screen's connect sheet.
+    var connectOnly: Bool
     /// Called once setup is complete, so the shell can move on.
     var onReady: () -> Void
 
-    public init(model: SettingsModel, onReady: @escaping () -> Void = {}) {
+    public init(model: SettingsModel, connectOnly: Bool = false, onReady: @escaping () -> Void = {}) {
         self.model = model
+        self.connectOnly = connectOnly
         self.onReady = onReady
     }
 
     @State private var showESPNSignIn = false
+    @Environment(\.demoControls) private var demo
 
     public var body: some View {
         Form {
-            providerSection
+            if demo.isActive {
+                demoSection
+            } else {
+                providerSection
 
-            switch model.settings.provider {
-            case .sleeper:
-                usernameSection
-                if !model.leagues.isEmpty {
-                    leagueSection
+                switch model.settings.provider {
+                case .sleeper:
+                    usernameSection
+                    if !model.leagues.isEmpty {
+                        leagueSection
+                    }
+                case .espn:
+                    espnSection
                 }
-            case .espn:
-                espnSection
             }
 
             if model.stage == .pickingTeam && !model.teams.isEmpty {
@@ -41,16 +49,18 @@ public struct SettingsView: View {
                 }
             }
 
-            appearanceSection
-            relaySection
+            if !connectOnly {
+                appearanceSection
+                relaySection
 
-            if model.settings.isConfigured {
-                Section {
-                    Button("Switch league", role: .destructive) { model.changeLeague() }
+                if model.settings.isConfigured && !demo.isActive {
+                    Section {
+                        Button("Switch league", role: .destructive) { model.changeLeague() }
+                    }
                 }
             }
         }
-        .hubTitle("Settings")
+        .hubTitle(connectOnly ? "Connect your league" : "Settings")
         .onChange(of: model.stage) { _, stage in
             if stage == .ready { onReady() }
         }
@@ -58,6 +68,24 @@ public struct SettingsView: View {
             ESPNSignInView { credentials in
                 model.saveESPNCredentials(credentials)
             }
+        }
+    }
+
+    // MARK: - Demo
+
+    private var demoSection: some View {
+        Section {
+            Text("Leave the demo to connect your own league.")
+            Button {
+                demo.leave()
+            } label: {
+                Label("Leave the demo", systemImage: "rectangle.portrait.and.arrow.right")
+            }
+            .accessibilityIdentifier("settings.leaveDemo")
+        } header: {
+            Text("Demo")
+        } footer: {
+            Text("A generated league, frozen on Sunday of week 7 2025, so you can try every screen. Nothing you do here touches a real league.")
         }
     }
 

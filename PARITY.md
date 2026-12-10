@@ -65,6 +65,7 @@ Legend: ✅ ported with its Swift tests · 🟡 ported, tests partial · ⬜ not
 | Streams: all seven, with compare, snapshots, game context and editors | ✅ Release 1 |
 | Player Card sheet (status, news, schedule, log, projections, grade) | ✅ Release 1 |
 | Settings: connect a league, demo league, accent, light/dark, relay, export/import | ✅ Release 1 |
+| First run: welcome (Connect Sleeper, Connect ESPN, Try the demo), demo league in release builds, Leave demo | ✅ — native hides the shell until a league or the demo is loaded (see below) |
 | Installable app with offline support | ✅ Release 1 |
 | Desktop workspaces: 12-column grid, drag and resize with push-and-float, panel tray and library, five presets, link colours, compare lists of four, sidebar list, ⌘[ ⌘] | ✅ Release 2 |
 | All 26 workspace panels (team, market, streams, discovery, player detail, compare, metric, trend) | ✅ Release 2 |
@@ -77,6 +78,7 @@ Legend: ✅ ported with its Swift tests · 🟡 ported, tests partial · ⬜ not
 - **ESPN sign-in:** the phone signs in on ESPN's page in a throwaway web view and reads the two cookies out; a browser page cannot read another site's cookies, so the web asks the user to paste `espn_s2` and `SWID` from dev tools. The web also needs the site's Netlify function as a proxy for private leagues; public leagues are read straight from the browser. Settings, Board layout and workspaces move between devices with an export file.
 - **Sort stability:** JavaScript's sort is stable and Swift's isn't. Where Swift relies on an explicit tie-break the port copies it; exact ties with no tie-break (display-only breakdown lists) may order differently.
 - **Stream snapshots** are stored in a web-specific JSON shape; they don't move between devices yet.
+- **First run:** with no league connected, the web shows its welcome card inside the shell on every screen; the native app shows only the welcome, with no tab bar or sidebar, until a league or the demo is loaded. Connecting happens in a sheet over the welcome rather than on the Settings screen. The native demo is remembered across launches until the user leaves it (the web's lasts for the browser session), and its "Demo league · Leave demo" strip rides on the tab bar (iOS 26's bottom accessory; above the tab bar before 26) or along the bottom of the window on iPad and Mac.
 - **Number formatting** rounds exact halves to even, as Foundation does (`formatNumber`).
 - **Web adaptations:** pull to refresh is a Refresh button; swipe actions and context menus are menu buttons; haptics are dropped; the Discover row opens the Player Card rather than the desktop player page (that arrives with workspaces).
 - **Decide:** the phone's compare sheet is generic over a watchlist or a Decide session; the web has no watchlist, so the shared compare dialog takes Discover's compare list (link group Blue) or a Decide session. The phone's Sit/Start row context menu is just the row's Decide button, and the "Replace" menu on a full Decide set is an inline list of Replace buttons.
