@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { ChevronLeft, ChevronRight, MessageSquareHeart, Settings as SettingsIcon } from 'lucide-react'
+import { ChevronLeft, ChevronRight, MessageSquareHeart, Settings as SettingsIcon, Wrench } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { hubs, hubScreens, hubTitle, hubFor, screenTitle, segmentLabel, toolScreens, type Screen } from '@models/navigation/screens'
 import { shortLabel, trailLabel, type Place } from '@models/navigation/NavigationHistory'
@@ -9,6 +9,7 @@ import { hubIcon, screenIcon } from '@ui/icons'
 import { hueForHub, hueForScreen } from '@ui/hues'
 import { useTheme } from '@ui/theme'
 import { useNavigation, useNavigationPlaceSync } from './navigationStore'
+import { lineupBadgeCount } from '../../screens/lineup/LineupHubHeader'
 import { useIsWide, WorkspaceRoute, WorkspaceToolbar } from '../../screens/workspaces/WorkspaceScreen'
 import { WorkspaceSidebarSection } from '../../screens/workspaces/WorkspaceSidebar'
 import './shell.css'
@@ -55,8 +56,8 @@ export function Shell({ children, accent, overlay }: { children: (screen: Screen
       <div className="shell-main">
         <TopBar screen={screen} workspaceID={workspaceID} />
         {/* Lineup draws its own status header, which switches sections, as on the phone. */}
-        {!workspaceID && hubScreens[hub].length > 1 && hub !== 'lineup' && <Segments screen={screen} />}
-        <main className={`shell-content${workspaceID ? ' shell-content-workspace' : ''}`}>
+        {!workspaceID && hubScreens[hub].length > 1 && hub !== 'lineup' && <Segments screen={screen} wide={wideScreens.has(screen)} />}
+        <main className={`shell-content${workspaceID ? ' shell-content-workspace' : wideScreens.has(screen) ? ' shell-content-wide' : ''}`}>
           {workspaceID ? <WorkspaceRoute id={workspaceID} /> : children(screen)}
         </main>
       </div>
@@ -65,6 +66,14 @@ export function Shell({ children, accent, overlay }: { children: (screen: Screen
     </div>
   )
 }
+
+/**
+ * Screens that use a wide desktop (1200px and up): the Board and My Team go to
+ * two columns, and the table screens get room so they stop scrolling sideways.
+ */
+const wideScreens: ReadonlySet<Screen> = new Set<Screen>([
+  'board', 'dashboard', 'planning', 'draft', 'draftPlan', 'research', 'powerRankings', 'odds',
+])
 
 function TopBar({ screen, workspaceID }: { screen: Screen; workspaceID?: string }) {
   const { router, goForward } = useNavigation()
@@ -87,7 +96,8 @@ function TopBar({ screen, workspaceID }: { screen: Screen; workspaceID?: string 
       <h1 className="t-title topbar-title">{title}</h1>
       <div className="topbar-trailing">
         {workspaceID && wide && <WorkspaceToolbar id={workspaceID} />}
-        <Link to="/settings#beta" className="icon-button" aria-label="Join the beta or send feedback" title="Beta & feedback">
+        {!wide && <ToolsMenu />}
+        <Link to="/settings#beta" className="icon-button topbar-beta" aria-label="Join the beta or send feedback" title="Beta & feedback">
           <MessageSquareHeart size={18} />
         </Link>
         <Link to="/settings" className="icon-button" aria-label="Settings" title="Settings">
@@ -162,11 +172,61 @@ function BackPill() {
   )
 }
 
-function Segments({ screen }: { screen: Screen }) {
+/**
+ * The web-only tools on a phone, where there's no sidebar: a menu in the top
+ * bar, so Draft or Odds is one tap from anywhere instead of the bottom of My Team.
+ */
+function ToolsMenu() {
+  const { open } = useNavigation()
+  const [shown, setShown] = useState(false)
+  const button = useRef<HTMLButtonElement>(null)
+  const close = (refocus: boolean) => { setShown(false); if (refocus) button.current?.focus() }
+  return (
+    <div className="tools-menu-wrap">
+      <button ref={button} type="button" className="icon-button" aria-label="Tools" title="Tools"
+        aria-haspopup="menu" aria-expanded={shown} onClick={() => setShown((v) => !v)}>
+        <Wrench size={18} />
+      </button>
+      {shown && (
+        <>
+          <div className="menu-scrim" onClick={() => close(false)} />
+          <div className="menu card tools-menu" role="menu" aria-label="Tools"
+            onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); close(true) } }}>
+            <div className="t-micro muted menu-heading">Tools</div>
+            {toolScreens.map((s, i) => {
+              const Icon = screenIcon[s]
+              return (
+                <button key={s} type="button" role="menuitem" className="menu-item t-body" autoFocus={i === 0}
+                  onClick={() => { setShown(false); open(s) }}>
+                  <Icon size={16} color="var(--hue-team)" aria-hidden /> {screenTitle[s]}
+                </button>
+              )
+            })}
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
+
+/** Lineup's badge: lineup changes to make plus starters ruled out, as on the phone's tab. */
+function useLineupBadge(): number {
+  const { services } = useApp()
+  const sitStart = useModel(services.sitStart)
+  const injuries = useModel(services.injuries)
+  return lineupBadgeCount(sitStart, injuries)
+}
+
+function Badge({ count }: { count: number }) {
+  if (count <= 0) return null
+  return <span className="tab-badge" aria-hidden>{count > 9 ? '9+' : count}</span>
+}
+
+function Segments({ screen, wide }: { screen: Screen; wide: boolean }) {
   const { open } = useNavigation()
   const hub = hubFor(screen)
   return (
-    <div className="segments-bar">
+    <div className={`segments-bar${wide ? ' segments-wide' : ''}`}>
       <SegmentBar options={hubScreens[hub]} value={screen} label={segmentLabel} onChange={open} ariaLabel={`${hubTitle[hub]} sections`} />
     </div>
   )
@@ -175,15 +235,21 @@ function Segments({ screen }: { screen: Screen }) {
 function TabBar({ current }: { current: Screen }) {
   const { selectHub } = useNavigation()
   const active = hubFor(current)
+  const badge = useLineupBadge()
   return (
     <nav className="tabbar" aria-label="Tabs">
       {hubs.map((hub) => {
         const Icon = hubIcon[hub]
         const on = hub === active
+        const count = hub === 'lineup' ? badge : 0
         return (
           <button key={hub} type="button" className={`tab${on ? ' tab-on' : ''}`} aria-current={on ? 'page' : undefined}
+            aria-label={count > 0 ? `${hubTitle[hub]}, ${count} to fix` : undefined}
             style={on ? { color: hueForScreen(current) } : undefined} onClick={() => selectHub(hub)}>
-            <Icon size={22} strokeWidth={on ? 2.4 : 2} aria-hidden />
+            <span className="tab-icon">
+              <Icon size={22} strokeWidth={on ? 2.4 : 2} aria-hidden />
+              <Badge count={count} />
+            </span>
             <span>{hubTitle[hub]}</span>
           </button>
         )
@@ -195,6 +261,7 @@ function TabBar({ current }: { current: Screen }) {
 function Sidebar({ current: place }: { current: Place }) {
   const { open } = useNavigation()
   const current = place.kind === 'screen' ? place.screen : undefined
+  const badge = useLineupBadge()
   return (
     <nav className="sidebar" aria-label="Sections">
       <div className="sidebar-title t-section">Command Center</div>
@@ -205,11 +272,15 @@ function Sidebar({ current: place }: { current: Place }) {
           {hubScreens[hub].map((s) => {
             const Icon = screenIcon[s]
             const on = s === current
+            const count = s === 'sitStart' ? badge : 0
+            const label = s === 'dashboard' ? 'My Team' : segmentLabel(s).length <= 4 ? `${segmentLabel(s)} Stream` : segmentLabel(s)
             return (
               <button key={s} type="button" className={`sidebar-row t-body${on ? ' sidebar-row-on' : ''}`}
-                aria-current={on ? 'page' : undefined} onClick={() => open(s)}>
+                aria-current={on ? 'page' : undefined} aria-label={count > 0 ? `${label}, ${count} to fix` : undefined}
+                onClick={() => open(s)}>
                 <Icon size={17} color={on ? 'var(--on-fill)' : (hub === 'streams' ? hueForScreen(s) : hueForHub(hub))} aria-hidden />
-                {s === 'dashboard' ? 'My Team' : segmentLabel(s).length <= 4 ? `${segmentLabel(s)} Stream` : segmentLabel(s)}
+                <span style={{ flex: 1 }}>{label}</span>
+                <Badge count={count} />
               </button>
             )
           })}

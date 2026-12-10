@@ -244,7 +244,7 @@ const BAR_LABEL: Partial<Record<ComparisonMetric, string>> = {
 function CompareBars({ comparison }: { comparison: PlayerComparison }) {
   const groups = BAR_MEASURES.map((m) => ({ m, values: comparison.players.map((p) => p.values[m]) }))
     .filter((g) => g.values.some((v) => v !== undefined))
-  if (groups.length === 0) return <p className="t-meta muted">No per-game numbers yet.</p>
+  if (groups.length === 0) return <p className="t-body muted">No per-game numbers yet.</p>
   const top = Math.max(...groups.flatMap((g) => g.values.filter((v): v is number => v !== undefined)), 1)
   return (
     <div className="inset mk-stack-tight">

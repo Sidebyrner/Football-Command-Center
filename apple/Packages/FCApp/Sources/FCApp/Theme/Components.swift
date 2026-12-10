@@ -275,6 +275,7 @@ struct ChipRow<Content: View>: View {
             HStack(spacing: Space.s) { content }
                 .padding(.vertical, 1)
         }
+        .trailingEdgeFade()
     }
 }
 
@@ -319,5 +320,51 @@ struct SlidingPicker<Option: Hashable>: View {
         .background(Capsule().fill(Surface.inset))
         .motion(Motion.snappy, value: selection)
         .sensoryFeedback(.selection, trigger: selection)
+    }
+}
+
+// MARK: - Show more
+
+/// "Show 60 more · 60 of 212" under a long list, in place of a hard cap. The
+/// list draws `shown` rows; each tap adds a page.
+struct ShowMoreButton: View {
+    @Binding var shown: Int
+    let total: Int
+    let page: Int
+
+    var body: some View {
+        let remaining = total - shown
+        if remaining > 0 {
+            Button {
+                withAnimation(Motion.snappy) { shown += page }
+            } label: {
+                HStack(spacing: 4) {
+                    Text("Show \(min(page, remaining)) more")
+                    Text("· \(min(shown, total)) of \(total)")
+                        .foregroundStyle(.secondary)
+                }
+                .font(.subheadline.weight(.medium))
+                .frame(maxWidth: .infinity, minHeight: 44)
+            }
+            .buttonStyle(.bordered)
+        }
+    }
+}
+
+// MARK: - Edge fade
+
+extension View {
+    /// Fades the trailing edge of a sideways-scrolling chip row so a chip cut
+    /// off there reads as "scroll for more". The extra trailing margin lets the
+    /// last chip scroll clear of the fade.
+    func trailingEdgeFade(_ width: CGFloat = 28) -> some View {
+        contentMargins(.trailing, width, for: .scrollContent)
+            .mask {
+                HStack(spacing: 0) {
+                    Rectangle()
+                    LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
+                        .frame(width: width)
+                }
+            }
     }
 }

@@ -8,6 +8,9 @@ import FCData
 public struct WaiverBoardView: View {
     @ObservedObject var model: WaiverBoardModel
     @State private var adding: WaiverRow?
+    @State private var shown = WaiverBoardView.page
+    @Environment(\.openPlayerCard) private var openPlayerCard
+    private static let page = 60
     @Environment(\.watchlist) private var watchlist
 
     public init(model: WaiverBoardModel) {
@@ -46,11 +49,13 @@ public struct WaiverBoardView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .motion(Motion.snappy, value: model.sort)
             .motion(Motion.snappy, value: model.positionFilter)
+            .onChange(of: model.sort) { shown = Self.page }
+            .onChange(of: model.positionFilter) { shown = Self.page }
         }
         .background(Surface.page.ignoresSafeArea())
         .refreshable { await model.refresh() }
         .sensoryFeedback(.success, trigger: model.refreshCount)
-        .navigationTitle("Waivers")
+        .hubTitle("Waivers")
         .searchable(text: $model.query, prompt: "Player or team")
         .sheet(item: $adding) { row in
             AddDropSheet(model: model, add: row)
@@ -125,6 +130,7 @@ public struct WaiverBoardView: View {
                     }
                 }
             }
+            .trailingEdgeFade()
             Text(model.sort.source)
                 .font(.caption2)
                 .foregroundStyle(.secondary)
@@ -147,17 +153,30 @@ public struct WaiverBoardView: View {
                 .card()
         } else {
             VStack(alignment: .leading, spacing: 6) {
-                ForEach(Array(model.rows.prefix(60).enumerated()), id: \.element.id) { offset, row in
-                    // The star sits beside the row's button, not inside it, so
-                    // a tap on it never opens the add/drop sheet.
+                ForEach(Array(model.rows.prefix(shown).enumerated()), id: \.element.id) { offset, row in
+                    // A tap on the row opens the Player Card; claiming is its own
+                    // button, and the star sits beside both.
                     HStack(spacing: 2) {
                         Button {
-                            adding = row
+                            openPlayerCard(row.id, context: context)
                         } label: {
                             WaiverRowView(row: row, sort: model.sort)
                         }
                         .buttonStyle(.plain)
+                        .accessibilityHint("Opens the player card")
                         .playerCardMenu(row.id, context: model.context)
+                        Button {
+                            adding = row
+                        } label: {
+                            Image(systemName: "plus.circle.fill")
+                                .font(.title3)
+                                .foregroundStyle(Color.accentColor)
+                                .frame(width: 44, height: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Claim \(row.name)")
+                        .accessibilityHint("Shows what each drop does")
                         if let watchlist {
                             WatchButton(watchlist: watchlist, playerID: row.id, name: row.name)
                                 .frame(width: 44)
@@ -165,19 +184,15 @@ public struct WaiverBoardView: View {
                     }
                     .appear(index: min(offset, 12))
                 }
+                ShowMoreButton(shown: $shown, total: model.rows.count, page: Self.page)
                 if watchlist != nil {
                     Text("Tap ☆ to shortlist a player for side-by-side comparison.")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                }
-                if model.rows.count > 60 {
-                    Text("Showing 60 of \(model.rows.count). Filter by position or search to narrow it.")
-                        .font(.caption2)
+                        .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
                 if model.unvaluedCount > 0 {
                     Text("\(model.unvaluedCount) listed without this measure, at the bottom — absent, not zero.")
-                        .font(.caption2)
+                        .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
             }

@@ -95,6 +95,11 @@
 .mk-row-card { display: flex; align-items: center; gap: 2px; background: var(--card); border: 0.5px solid var(--stroke); border-radius: var(--radius-card); box-shadow: var(--shadow); padding-right: 4px; }
 .mk-row-card-main { flex: 1; min-width: 0; padding: 10px; border-radius: var(--radius-card); }
 .mk-row-card-main:hover { background: color-mix(in srgb, var(--inset) 60%, transparent); }
+.mk-claim {
+  flex: none; display: inline-grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 999px;
+  background: transparent; color: var(--accent); cursor: pointer;
+}
+.mk-claim:hover { background: var(--inset); }
 .mk-waiver-row { display: flex; align-items: center; gap: 10px; min-width: 0; width: 100%; }
 .mk-secondary { display: inline-flex; gap: 8px; flex: none; }
 .mk-secondary .t-title { font-size: 0.875rem; }

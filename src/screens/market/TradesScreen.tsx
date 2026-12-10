@@ -21,6 +21,7 @@ import { Callout, FilterChip, StatusLabel } from '@ui/components/Screen'
 import { CoverageNote, ErrorState, LoadingPlaceholder } from '@ui/components/State'
 import { deltaColor, GradeChip, InjuryBadge, PlayerMenu, SearchField, SectionHeader, SelectMenu } from './shared'
 import './market.css'
+import { useScrollFades } from '@ui/components/scrollFades'
 
 const HUE = 'var(--hue-market)'
 const one = TradeWizardModel.oneDecimal
@@ -197,7 +198,7 @@ function PlayerSearch({ model, query, setQuery }: { model: TradeWizardModel; que
     <div className="mk-stack-tight">
       <SearchField value={query} onChange={setQuery} placeholder="Find a player on any team" />
       {query !== '' && results.length === 0 && (
-        <p className="t-meta muted">{`Nobody on a rival's roster matches “${query}”.`}</p>
+        <p className="t-body muted">{`Nobody on a rival's roster matches “${query}”.`}</p>
       )}
       {results.length > 0 && (
         <div className="card mk-list-plain">
@@ -246,7 +247,7 @@ function PartnerStep({ model }: { model: TradeWizardModel }) {
         </div>
       ) : (
         <>
-          <p className="t-meta muted">{TradeWizardModel.partnerSortRule}</p>
+          <p className="t-body muted">{TradeWizardModel.partnerSortRule}</p>
           {model.partners.map((fit, offset) => (
             <button key={fit.rival.rosterID} type="button" className="mk-select-card" data-testid={`trade-partner-${offset}`}
               aria-pressed={model.partner?.rival.rosterID === fit.rival.rosterID} onClick={() => model.choosePartner(fit)}>
@@ -318,7 +319,7 @@ function DealStep({ model }: { model: TradeWizardModel }) {
         onClick={() => model.advanceToApproach()}>
         {closed ? 'Trades are closed' : 'Write the pitch'}
       </button>
-      {!closed && !model.canApproach && <p className="t-meta muted">Pick at least one player on each side.</p>}
+      {!closed && !model.canApproach && <p className="t-body muted">Pick at least one player on each side.</p>}
     </div>
   )
 }
@@ -339,7 +340,7 @@ function BasisPicker({ model }: { model: TradeWizardModel }) {
           icon={<ArrowUpDown size={14} aria-hidden />}
         />
       </div>
-      <p className="t-meta muted">{hint.slice(0, 1).toUpperCase() + hint.slice(1) + '.'}</p>
+      <p className="t-body muted">{hint.slice(0, 1).toUpperCase() + hint.slice(1) + '.'}</p>
     </div>
   )
 }
@@ -441,6 +442,7 @@ function PlayerPicker(props: {
   toggle: (id: string) => void
 }) {
   const { title, identifier, subtitle, players, selected, model, toggle } = props
+  const fades = useScrollFades<HTMLElement>()
   const [position, setPosition] = useState<TradePlayer['position']>()
   const [showAll, setShowAll] = useState(false)
   const positions: NonNullable<TradePlayer['position']>[] = []
@@ -450,7 +452,7 @@ function PlayerPicker(props: {
   return (
     <div className="card mk-stack-tight">
       <SectionHeader title={title} subtitle={subtitle} />
-      <div className="mk-chips" role="group" aria-label={`${title}: position`}>
+      <div ref={fades} className="mk-chips" role="group" aria-label={`${title}: position`}>
         <FilterChip label="All" selected={position === undefined} onClick={() => setPosition(undefined)} />
         {positions.map((p) => (
           <FilterChip key={p} label={p} selected={position === p} onClick={() => setPosition(position === p ? undefined : p)} />
@@ -524,7 +526,7 @@ function EffectsCard({ model }: { model: TradeWizardModel }) {
     <div className="card mk-stack-tight">
       <SectionHeader title="What it does" subtitle="Computed on both rosters as they'd be after the trade. IR slots don't count as depth." />
       {effects.yourWeeks.length === 0 && effects.theirWeeks.length === 0 && (
-        <p className="t-meta muted">Neither team has a short week before or after.</p>
+        <p className="t-body muted">Neither team has a short week before or after.</p>
       )}
       {effects.yourWeeks.length > 0 && <ShortfallRows title="Your short weeks" changes={effects.yourWeeks} />}
       {effects.theirWeeks.length > 0 && <ShortfallRows title={`${rival}'s short weeks`} changes={effects.theirWeeks} />}
@@ -594,7 +596,7 @@ function ApproachStep({ model }: { model: TradeWizardModel }) {
           )}
         </div>
         <p className="t-body mk-pitch" data-testid="trade-pitch" aria-live="polite">{shown}</p>
-        {rewritten && <p className="t-meta muted">Built only from the facts below. Read it before you send it.</p>}
+        {rewritten && <p className="t-body muted">Built only from the facts below. Read it before you send it.</p>}
       </div>
       <div className="mk-button-row">
         <button type="button" className="button mk-grow" onClick={() => void copy()}>
@@ -616,7 +618,7 @@ function ApproachStep({ model }: { model: TradeWizardModel }) {
           <ExternalLink size={16} aria-hidden /> Open in {providerLabel(model.context.provider)}
         </a>
       )}
-      <p className="t-meta muted">{providerLabel(model.context.provider)} doesn't let other apps send offers. Propose the trade there, then paste this message into the trade.</p>
+      <p className="t-body muted">{providerLabel(model.context.provider)} doesn't let other apps send offers. Propose the trade there, then paste this message into the trade.</p>
       <div className="card mk-stack-tight">
         <SectionHeader title="The facts it uses" subtitle="Only what helps them say yes — your own reasons stay with you." />
         {model.pitchFacts.map((fact) => (

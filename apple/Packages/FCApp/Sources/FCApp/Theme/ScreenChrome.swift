@@ -15,18 +15,30 @@ struct ScreenHero<Trailing: View>: View {
     var tone: StatusTone?
     @ViewBuilder var trailing: Trailing
     @Environment(\.hubTint) private var hubTint
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    private var compact: Bool { sizeClass == .compact }
+    #else
+    private let compact = false
+    #endif
 
     private var tint: Color { hubTint ?? .accentColor }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.m) {
-            HStack(spacing: 6) {
-                Image(systemName: systemImage).font(.caption.weight(.bold))
-                Text(overline).textStyle(.micro)
-                Spacer(minLength: 0)
-                trailing
+            // On an iPhone the inline title and segment bar already say where
+            // you are, so the overline's label goes; anything trailing stays.
+            if !(compact && Trailing.self == EmptyView.self) {
+                HStack(spacing: 6) {
+                    if !compact {
+                        Image(systemName: systemImage).font(.caption.weight(.bold))
+                        Text(overline).textStyle(.micro)
+                    }
+                    Spacer(minLength: 0)
+                    trailing
+                }
+                .foregroundStyle(tint)
             }
-            .foregroundStyle(tint)
             VStack(alignment: .leading, spacing: Space.xs) {
                 HStack(alignment: .firstTextBaseline, spacing: Space.s) {
                     if let tone {
@@ -56,7 +68,7 @@ struct ScreenHero<Trailing: View>: View {
                 }
             }
         }
-        .padding(Space.l + 2)
+        .padding(compact ? Space.l : Space.l + 2)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(ScreenHeroBackground(tint: tint))
         .accessibilityElement(children: .combine)
@@ -144,5 +156,20 @@ struct ScreenSection<Content: View>: View {
             SectionHeader(title: title, subtitle: subtitle, systemImage: systemImage, count: count)
             content
         }
+    }
+}
+
+// MARK: - Hub titles
+
+extension View {
+    /// A hub screen's title. Inline on iPhone and iPad: the tab, segment bar and
+    /// hero already say where you are, so a large title only pushed the answer
+    /// down and left a blurred band under the toolbar. The Mac shows it in the
+    /// window's toolbar as usual.
+    func hubTitle(_ title: String) -> some View {
+        navigationTitle(title)
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
     }
 }

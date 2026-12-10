@@ -55,7 +55,7 @@ public struct InjuryCenterView: View {
         }
         .refreshable { await model.refresh() }
         .sensoryFeedback(.success, trigger: model.refreshCount)
-        .navigationTitle("Injuries")
+        .hubTitle("Injuries")
         .sheet(item: $finding) { injured in
             ReplacementFinderSheet(model: model, injured: injured)
         }

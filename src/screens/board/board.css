@@ -129,3 +129,9 @@
   .bt-live-dot, .bt-tile-spinner, .bt-sheet-backdrop, .bt-board-sheet { animation: none; }
   .bt-tile, .bt-share-mine { transition: none; }
 }
+
+/* Wide desktop: the Board's rows flow into two columns. */
+@media (min-width: 1200px) {
+  .bt-board-grid { display: block; columns: 2; column-gap: 12px; }
+  .bt-board-grid > .bt-board-row { break-inside: avoid; margin-bottom: 12px; }
+}

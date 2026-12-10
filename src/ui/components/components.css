@@ -18,6 +18,13 @@
     var(--card);
 }
 .hero-overline { display: flex; align-items: center; gap: 6px; color: var(--hue); }
+.hero-overline-label { display: inline-flex; align-items: center; gap: 6px; }
+/* Phones: the top bar and segments already say where you are. */
+@media (max-width: 899px) {
+  .hero { padding: var(--space-l); gap: var(--space-s); }
+  .hero-overline-label { display: none; }
+  .hero-overline-bare { display: none; }
+}
 .hero-answer { display: flex; align-items: baseline; gap: var(--space-s); }
 .hero-answer h2 { margin: 0; }
 .hero p { margin: 0; }
@@ -128,3 +135,11 @@ input:focus-visible, select:focus-visible, textarea:focus-visible,
     width: max(100%, 44px); height: max(100%, 44px);
   }
 }
+
+/* "Show 50 more · 50 of 212" under a long list. */
+.button.show-more { align-self: center; display: inline-flex; gap: 4px; align-items: baseline; }
+
+/* A sideways row with more off-screen fades at that edge (see scrollFades.ts). */
+[data-fade='end'] { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+[data-fade='start'] { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent); }
+[data-fade='both'] { -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); }

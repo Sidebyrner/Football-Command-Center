@@ -99,7 +99,7 @@ public struct DashboardView: View {
         .background(Surface.page.ignoresSafeArea())
         .refreshable { await model.refresh() }
         .sensoryFeedback(.success, trigger: model.refreshCount)
-        .navigationTitle("My Team")
+        .hubTitle("My Team")
     }
 
     // MARK: - Alerts

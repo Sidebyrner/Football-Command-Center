@@ -57,7 +57,7 @@ struct DecideView: View {
                 LoadingPlaceholder(label: "Loading your roster…")
             }
         }
-        .navigationTitle("Decide")
+        .hubTitle("Decide")
         .sheet(item: $session) { DecideSheet(services: services, session: $0) }
     }
 

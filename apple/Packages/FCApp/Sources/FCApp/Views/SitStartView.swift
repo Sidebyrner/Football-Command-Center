@@ -71,7 +71,7 @@ public struct SitStartView: View {
         .refreshable { await model.refresh() }
         .sensoryFeedback(.success, trigger: model.refreshCount)
         .sensoryFeedback(.selection, trigger: model.basis)
-        .navigationTitle("Sit/Start")
+        .hubTitle("Sit/Start")
         .sheet(item: $deciding) { session in
             if let services { DecideSheet(services: services, session: session) }
         }

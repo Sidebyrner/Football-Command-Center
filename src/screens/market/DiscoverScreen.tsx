@@ -21,10 +21,12 @@ import type { LinkGroup } from '@models/workspaces/Workspace'
 import { useApp, useModel } from '@ui/app/AppContext'
 import { PlayerAvatar, PositionChip, SlidingPicker } from '@ui/components/Player'
 import { FilterChip, ScreenHero } from '@ui/components/Screen'
+import { useShowMore } from '@ui/components/ShowMore'
 import { InlineErrorBanner, LoadingPlaceholder } from '@ui/components/State'
 import { CompareDialog, linkBusCompareSource } from './CompareDialog'
 import { discoverValueText, InjuryBadge, points, SearchField, SelectMenu, shortName, Switch, tagBadge } from './shared'
 import './market.css'
+import { useScrollFades } from '@ui/components/scrollFades'
 
 type Scope = 'freeAgents' | 'everyone'
 const SCOPES: readonly Scope[] = ['freeAgents', 'everyone']
@@ -35,6 +37,7 @@ const COMPARE_GROUP: LinkGroup = 1
 const trimWhitespaces = (s: string) => s.replace(/^[\p{Zs}\t]+|[\p{Zs}\t]+$/gu, '')
 
 export function DiscoverScreen() {
+  const fades = useScrollFades<HTMLElement>()
   const { services } = useApp()
   const model = useModel(services.discovery)
   const linkBus = useModel(services.linkBus)
@@ -92,7 +95,7 @@ export function DiscoverScreen() {
         <div className="mk-stack">
           <SlidingPicker options={SCOPES} value={scope} onChange={setScope} label={(s) => SCOPE_LABEL[s]} ariaLabel="Scope" />
           {scope === 'freeAgents' && (
-            <div className="mk-chips" role="group" aria-label="Position">
+            <div ref={fades} className="mk-chips" role="group" aria-label="Position">
               <FilterChip label="All" selected={model.positionFilter === undefined} onClick={() => { model.positionFilter = undefined }} />
               {model.filterablePositions.map((p) => (
                 <FilterChip key={p} label={p} selected={model.positionFilter === p}
@@ -154,12 +157,13 @@ function rowValue(model: DiscoveryModel, row: WaiverRow): string | undefined {
 
 function FreeAgents({ model, linkBus }: { model: DiscoveryModel; linkBus: LinkBus }) {
   const { openPlayerCard } = useApp()
-  const rows = model.visible.slice(0, 100)
+  const { limit, more } = useShowMore(model.visible.length, 100, `${model.query}|${model.visible.length}|${model.visible[0]?.id}`)
+  const rows = model.visible.slice(0, limit)
   const context = model.context!
   return (
     <section className="mk-stack" aria-label="Free agents">
       {rows.length === 0 && (
-        <p className="t-meta muted">
+        <p className="t-body muted">
           {model.query === '' ? 'No free agents at the positions your league starts.' : `Nobody matches “${model.query}”.`}
         </p>
       )}
@@ -181,8 +185,9 @@ function FreeAgents({ model, linkBus }: { model: DiscoveryModel; linkBus: LinkBu
           ))}
         </ul>
       )}
-      <p className="t-meta muted">
-        {`${Math.min(100, model.visible.length)} of ${model.visible.length} · sorted by ${discoverySortLabel(model.sort).toLowerCase()}. Use a row’s compare button to compare.`}
+      {more}
+      <p className="t-body muted">
+        {`${Math.min(limit, model.visible.length)} of ${model.visible.length} · sorted by ${discoverySortLabel(model.sort).toLowerCase()}. Use a row’s compare button to compare.`}
       </p>
     </section>
   )
@@ -194,9 +199,9 @@ function Everyone({ model, context, linkBus }: { model: DiscoveryModel; context:
   return (
     <section className="mk-stack" aria-label="Everyone">
       {trimWhitespaces(model.query) === '' ? (
-        <p className="t-meta muted">Search any player in the league — rostered or not.</p>
+        <p className="t-body muted">Search any player in the league — rostered or not.</p>
       ) : matches.length === 0 ? (
-        <p className="t-meta muted">{`Nobody matches “${model.query}”.`}</p>
+        <p className="t-body muted">{`Nobody matches “${model.query}”.`}</p>
       ) : null}
       {matches.length > 0 && (
         <ul className="card mk-list">
