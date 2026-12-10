@@ -29,6 +29,7 @@ import { DecideDialog } from './DecideDialog'
 import { LineupHubHeader } from './LineupHubHeader'
 import { InjuryBadge, LoadFailure, RefreshButton, useLeagueNow } from './shared'
 import './lineup.css'
+import { useScrollFades } from '@ui/components/scrollFades'
 
 const HUE = 'var(--hue-lineup)'
 const one = (v: number | undefined) => (v === undefined ? '—' : formatFixed(v, 1))
@@ -133,9 +134,10 @@ function Hero({ model, context, onRefresh }: { model: SitStartModel; context: Le
 // MARK: - Basis
 
 function BasisPicker({ model }: { model: SitStartModel }) {
+  const fades = useScrollFades<HTMLElement>()
   return (
     <div className="lineup-stack" style={{ gap: 'var(--space-s)' }}>
-      <div className="chip-row" role="group" aria-label="Optimize by">
+      <div ref={fades} className="chip-row" role="group" aria-label="Optimize by">
         {LINEUP_BASES.map((basis) => (
           <FilterChip key={basis} label={LINEUP_BASIS_LABEL[basis]} selected={model.basis === basis} onClick={() => { model.basis = basis }} />
         ))}

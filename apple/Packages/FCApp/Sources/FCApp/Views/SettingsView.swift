@@ -50,7 +50,7 @@ public struct SettingsView: View {
                 }
             }
         }
-        .navigationTitle("Settings")
+        .hubTitle("Settings")
         .onChange(of: model.stage) { _, stage in
             if stage == .ready { onReady() }
         }

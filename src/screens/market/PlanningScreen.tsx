@@ -138,7 +138,7 @@ function ByesSection({ model, context }: { model: PlanningModel; context: League
         <div className="card"><StatusLabel tone="start">You can field a full lineup in every remaining week.</StatusLabel></div>
       ) : (
         <>
-          <p className="t-meta muted">{`Short in ${short.length} of ${context.remainingWeeks.length} remaining weeks. Click a week to fix it.`}</p>
+          <p className="t-body muted">{`Short in ${short.length} of ${context.remainingWeeks.length} remaining weeks. Click a week to fix it.`}</p>
           {short.map((cell) => <ShortWeekCard key={cell.id} model={model} cell={cell} />)}
         </>
       )}
@@ -182,11 +182,11 @@ function WeekDetail({ model, cell, id }: { model: PlanningModel; cell: CrunchCel
     <div className="mk-stack-tight mk-week-detail" id={id}>
       <div className="t-body" style={{ fontWeight: 600 }}>Pick up</div>
       {pickups.length === 0
-        ? <p className="t-meta muted">{`No one available at these positions plays in week ${cell.week}.`}</p>
+        ? <p className="t-body muted">{`No one available at these positions plays in week ${cell.week}.`}</p>
         : pickups.map((p) => <PlanningPlayerRow key={p.id} player={p} showWeeks={false} />)}
       <div className="t-body" style={{ fontWeight: 600, paddingTop: 4 }}>Trade with</div>
       {partners.length === 0 ? (
-        <p className="t-meta muted">{`Every rival is short in week ${cell.week} too.`}</p>
+        <p className="t-body muted">{`Every rival is short in week ${cell.week} too.`}</p>
       ) : (
         <>
           <p className="t-meta muted">{partners.map((t) => t.manager).join(' · ')}</p>
@@ -255,7 +255,7 @@ function TradesSection({ model }: { model: PlanningModel }) {
         <div className="card t-body muted">No rival has a spare bench player who plays in your short weeks.</div>
       ) : (
         <>
-          <p className="t-meta muted">Rivals who aren't short in your problem weeks and have a bench player at a position you need.</p>
+          <p className="t-body muted">Rivals who aren't short in your problem weeks and have a bench player at a position you need.</p>
           {model.tradeTargets.map((target) => (
             <TradeTargetCard key={target.id} target={target} onStart={() => openTrade({
               positions: new Set(target.candidates.map((c) => c.position)),
@@ -323,16 +323,16 @@ function WaiversSection({ model }: { model: PlanningModel }) {
       ) : (
         <div className="card mk-stack-tight">
           <SectionHeader title="Fills your short weeks" subtitle="Free agents at a position you need, who play that week." />
-          {model.waiverFills.length === 0 && <p className="t-meta muted">No free agent with stats fills a short week.</p>}
+          {model.waiverFills.length === 0 && <p className="t-body muted">No free agent with stats fills a short week.</p>}
           {model.waiverFills.map((p) => <PlanningPlayerRow key={p.id} player={p} showWeeks showAvailability={false} />)}
         </div>
       )}
       <div className="card mk-stack-tight">
         <SectionHeader title="Trending adds" subtitle="Popularity only — what leagues everywhere are adding. The only signal for DEF and IDP." />
         {model.trendingUnavailable
-          ? <p className="t-meta muted">Couldn't load trending adds.</p>
+          ? <p className="t-body muted">Couldn't load trending adds.</p>
           : model.waiverTrending.length === 0
-            ? <p className="t-meta muted">Nobody trending is available in your league.</p>
+            ? <p className="t-body muted">Nobody trending is available in your league.</p>
             : null}
         {model.waiverTrending.slice(0, 8).map((p) => <PlanningPlayerRow key={p.id} player={p} showWeeks showAvailability={false} />)}
       </div>

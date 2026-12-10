@@ -53,6 +53,7 @@ struct StreamScreenView<Kind: StreamKind>: View {
     @ObservedObject var model: StreamScreenModel<Kind>
     let spec: StreamScreenSpec<Kind>
     @State private var expanded: String?
+    @State private var shownRows = 50
     @State private var editingContext = false
     @State private var showingSnapshots = false
     @State private var editingPlayer: Kind.Projection?
@@ -104,7 +105,7 @@ struct StreamScreenView<Kind: StreamKind>: View {
         .animation(Motion.snappy, value: model.compareIDs.isEmpty)
         .refreshable { await model.refresh() }
         .sensoryFeedback(.success, trigger: model.refreshCount)
-        .navigationTitle(spec.title)
+        .hubTitle(spec.title)
         .searchable(text: $model.query, prompt: "Player or team")
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
@@ -328,6 +329,7 @@ struct StreamScreenView<Kind: StreamKind>: View {
                         }
                     }
                 }
+                .trailingEdgeFade()
                 Toggle(isOn: $model.onlyAvailable) {
                     Text("Free agents only").font(.caption)
                 }
@@ -353,7 +355,7 @@ struct StreamScreenView<Kind: StreamKind>: View {
                 .card()
         } else {
             VStack(alignment: .leading, spacing: 10) {
-                ForEach(Array(model.rows.prefix(50).enumerated()), id: \.element.id) { offset, row in
+                ForEach(Array(model.rows.prefix(shownRows).enumerated()), id: \.element.id) { offset, row in
                     StreamRowView(
                         row: row,
                         rank: offset + 1,
@@ -380,10 +382,7 @@ struct StreamScreenView<Kind: StreamKind>: View {
                     }
                     .appear(index: min(offset, 12))
                 }
-                if model.rows.count > 50 {
-                    Text("Showing 50 of \(model.rows.count). Filter or search to narrow it.")
-                        .font(.caption2).foregroundStyle(.secondary)
-                }
+                ShowMoreButton(shown: $shownRows, total: model.rows.count, page: 50)
             }
         }
     }

@@ -32,6 +32,7 @@ struct ResultsStrip: View {
                     }
                 }
             }
+            .trailingEdgeFade()
         }
         .card()
     }
@@ -126,6 +127,7 @@ struct ByeStripCard: View {
                         }
                     }
                 }
+                .trailingEdgeFade()
                 Text("Squares are your shortfall; the bar under each is how much of the league is short that week.")
                     .font(.caption2)
                     .foregroundStyle(.tertiary)

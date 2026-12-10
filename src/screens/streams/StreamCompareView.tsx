@@ -195,7 +195,7 @@ function StackedCards<K extends StreamKindTypes>({ model, spec, comparison }: { 
               { label: 'ceiling', value: StreamFormat.one(p.ceilingP75), tint: tint((x) => x.ceilingP75, p) },
               ...spec.cardPills(p),
             ]} />
-            <p className="t-meta muted">
+            <p className="t-body muted">
               {spec.breakdown(model, p).slice(0, 4).map((b) => `${b.stat} ${StreamFormat.one(b.points)}`).join(' · ')}
             </p>
             {games.length > 0 && (
@@ -338,7 +338,7 @@ function HeadToHead<K extends StreamKindTypes>({ comparison }: { comparison: Com
           <ArrowLeftRight size={17} strokeWidth={2.4} color="var(--hue)" aria-hidden />
           <h3 className="t-section">Head to head</h3>
         </div>
-        <p className="t-meta muted">Chance the row player outscores the column player this week.</p>
+        <p className="t-body muted">Chance the row player outscores the column player this week.</p>
       </div>
       <table className="stream-h2h-table">
         <thead>

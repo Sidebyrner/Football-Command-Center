@@ -12,6 +12,7 @@ struct DiscoverView: View {
     @EnvironmentObject private var linkBus: LinkBus
     @State private var scope: Scope = .freeAgents
     @State private var comparing = false
+    @State private var shownFreeAgents = 100
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     #endif
@@ -41,7 +42,7 @@ struct DiscoverView: View {
                 LoadingPlaceholder(label: "Finding players…")
             }
         }
-        .navigationTitle("Discover")
+        .hubTitle("Discover")
         .searchable(text: $model.query, prompt: scope == .freeAgents ? "Free agent or team" : "Any player")
         .toolbar { toolbar }
         .navigationDestination(for: DiscoverPlayer.self) { player in
@@ -107,6 +108,7 @@ struct DiscoverView: View {
                 }
             }
         }
+        .trailingEdgeFade()
     }
 
     private func chip(_ label: String, selected: Bool, action: @escaping () -> Void) -> some View {
@@ -114,7 +116,7 @@ struct DiscoverView: View {
     }
 
     private var freeAgents: some View {
-        let rows = Array(model.visible.prefix(100))
+        let rows = Array(model.visible.prefix(shownFreeAgents))
         return Section {
             if rows.isEmpty {
                 Text(model.query.isEmpty ? "No free agents at the positions your league starts." : "Nobody matches “\(model.query)”.")
@@ -133,9 +135,11 @@ struct DiscoverView: View {
                 .swipeActions(edge: .trailing) { compareAction(row.id) }
                 .contextMenu { compareButton(row.id) }
             }
+            ShowMoreButton(shown: $shownFreeAgents, total: model.visible.count, page: 100)
         } footer: {
-            Text("\(min(100, model.visible.count)) of \(model.visible.count) · sorted by \(model.sort.label.lowercased()). Swipe left to compare — it goes on your watchlist.")
+            Text("\(min(shownFreeAgents, model.visible.count)) of \(model.visible.count) · sorted by \(model.sort.label.lowercased()). Swipe left to compare — it goes on your watchlist.")
         }
+        .onChange(of: model.query) { shownFreeAgents = 100 }
     }
 
     @ViewBuilder

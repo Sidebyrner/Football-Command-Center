@@ -32,7 +32,7 @@ struct BoardView: View {
         }
         .background(Surface.page.ignoresSafeArea())
         .refreshable { await services.loadIfConfigured(force: true) }
-        .navigationTitle("Board")
+        .hubTitle("Board")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button("Edit") { editing = true }

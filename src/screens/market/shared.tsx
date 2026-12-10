@@ -228,7 +228,7 @@ export function SectionHeader({ title, subtitle, icon }: { title: string; subtit
   return (
     <div className="mk-section-header">
       <h3 className="t-section mk-inline">{icon}{title}</h3>
-      {subtitle && <p className="t-meta muted">{subtitle}</p>}
+      {subtitle && <p className="t-body muted">{subtitle}</p>}
     </div>
   )
 }

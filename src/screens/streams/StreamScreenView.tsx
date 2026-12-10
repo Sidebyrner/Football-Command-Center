@@ -29,6 +29,8 @@ import { StreamPlayerPickerView } from './StreamPlayerPickerView'
 import { StreamSnapshotsView } from './StreamSnapshotsView'
 import './streams.css'
 import { Switch } from '@ui/components/Switch'
+import { useShowMore } from '@ui/components/ShowMore'
+import { useScrollFades } from '@ui/components/scrollFades'
 
 const RISKS: readonly StreamRiskMode[] = ['floor', 'neutral', 'ceiling']
 const HORIZONS: readonly StreamHorizon[] = ['week', 'balanced', 'ros']
@@ -189,7 +191,7 @@ function Header<K extends StreamKindTypes>({ model, spec, context }: { model: St
   const remaining = faabRemaining(context.leagueFacts)
   return (
     <div className="stream-about-header">
-      <p className="t-meta muted">
+      <p className="t-body muted">
         Projected in your scoring: {spec.scoringSummary(model.scoring)}. Ranked by utility, which tilts expected points toward floor or ceiling.
       </p>
       <div className="stream-about-facts t-meta muted">
@@ -263,7 +265,7 @@ function StarterCard<K extends StreamKindTypes>({ model, spec, scaleMax, onOpen 
           <StreamPillGrid pills={[...spec.starterPills(inc), { label: 'P(plays)', value: StreamFormat.pct(inc.pPlay) }]} minimumWidth={72} />
         </>
       ) : (
-        <p className="t-meta muted">No starter chosen — rankings show projected points only. Pick anyone with Change.</p>
+        <p className="t-body muted">No starter chosen — rankings show projected points only. Pick anyone with Change.</p>
       )}
     </div>
   )
@@ -272,18 +274,19 @@ function StarterCard<K extends StreamKindTypes>({ model, spec, scaleMax, onOpen 
 // MARK: - Controls
 
 function Controls<K extends StreamKindTypes>({ model, spec }: { model: StreamScreenModel<K>; spec: StreamScreenSpec<K> }) {
+  const fades = useScrollFades<HTMLElement>()
   return (
     <div className="stream-controls">
       <SlidingPicker options={RISKS} value={model.risk} onChange={(r) => { model.risk = r }} label={(r) => RISK_SHORT[r]} ariaLabel="Risk" />
-      <p className="t-meta muted">{RISK_HINT[model.risk]}</p>
+      <p className="t-body muted">{RISK_HINT[model.risk]}</p>
       {model.kind.usesHorizon && (
         <>
           <SlidingPicker options={HORIZONS} value={model.horizon} onChange={(h) => { model.horizon = h }} label={(h) => HORIZON[h].label} ariaLabel="Horizon" />
-          <p className="t-meta muted">{HORIZON[model.horizon].hint}</p>
+          <p className="t-body muted">{HORIZON[model.horizon].hint}</p>
         </>
       )}
       <div className="stream-filter-row">
-        <div className="stream-chips">
+        <div ref={fades} className="stream-chips">
           {spec.filterPositions.length > 1 && (
             <>
               <FilterChip label="All" selected={model.positionFilter === undefined} onClick={() => { model.positionFilter = undefined }} />
@@ -306,6 +309,7 @@ function List<K extends StreamKindTypes>(props: {
   expanded?: string; setExpanded: (id: string | undefined) => void; onOpen: (s: SheetState<K['Projection']>) => void
 }) {
   const { model, spec, context, scaleMax, expanded, setExpanded, onOpen } = props
+  const { limit, more } = useShowMore(model.rows.length, 50, `${model.rows.length}|${model.rows[0]?.id}`)
   const { openPlayerCard, openTrade } = useApp()
   if (model.rows.length === 0) {
     return (
@@ -353,7 +357,7 @@ function List<K extends StreamKindTypes>(props: {
   }
   return (
     <div className="stream-list">
-      {model.rows.slice(0, 50).map((row, offset) => (
+      {model.rows.slice(0, limit).map((row, offset) => (
         <StreamRow
           key={row.id}
           row={row}
@@ -374,7 +378,7 @@ function List<K extends StreamKindTypes>(props: {
           index={offset}
         />
       ))}
-      {model.rows.length > 50 && <p className="t-micro muted stream-plain">Showing 50 of {model.rows.length}. Filter or search to narrow it.</p>}
+      {more}
     </div>
   )
 }

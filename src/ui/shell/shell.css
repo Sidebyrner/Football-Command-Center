@@ -86,3 +86,23 @@
   .sidebar-row-on { background: var(--accent); color: var(--on-fill); font-weight: 600; }
   .sidebar-row-on:hover { background: var(--accent); }
 }
+
+/* Tools on a phone: a top-bar menu (the sidebar carries them on wide screens). */
+.tools-menu-wrap { position: relative; }
+.tools-menu { left: auto; right: 0; }
+
+/* Lineup's badge, on its tab and on Sit/Start in the sidebar. */
+.tab-icon { position: relative; display: inline-grid; place-items: center; }
+.tab-badge {
+  display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px;
+  border-radius: 999px; background: var(--sit); color: var(--on-fill);
+  font-size: 0.6875rem; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums;
+}
+.tab-icon .tab-badge { position: absolute; top: -5px; left: calc(50% + 6px); }
+
+/* A wide desktop: the Board and My Team go to two columns, tables get room. */
+@media (min-width: 1200px) {
+  .shell-content.shell-content-wide, .segments-bar.segments-wide { max-width: 1200px; }
+}
+/* Narrow phones: three buttons crowd the title, and Settings links to beta and feedback anyway. */
+@media (max-width: 429px) { .topbar-beta { display: none; } }

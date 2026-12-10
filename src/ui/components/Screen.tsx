@@ -30,9 +30,13 @@ export function ScreenHero(props: {
       style={{ '--hue': hue } as CSSProperties}
       aria-label={`${overline}: ${answer}`}
     >
-      <div className="hero-overline t-micro">
-        <Icon size={14} strokeWidth={2.5} aria-hidden />
-        <span>{overline}</span>
+      {/* On a phone the top bar already names the screen, so the overline's label
+          hides there; whatever trails it stays. */}
+      <div className={`hero-overline t-micro${trailing ? '' : ' hero-overline-bare'}`}>
+        <span className="hero-overline-label">
+          <Icon size={14} strokeWidth={2.5} aria-hidden />
+          <span>{overline}</span>
+        </span>
         <span style={{ flex: 1 }} />
         {trailing}
       </div>

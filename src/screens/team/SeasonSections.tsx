@@ -8,15 +8,17 @@ import { formatFixed } from '@core/numeric'
 import type { ByeStripWeek, UpcomingOpponent, WeekOutcome, WeekResult } from '@models/team/MyTeamModel'
 import { SectionHeader } from './SectionHeader'
 import './team.css'
+import { useScrollFades } from '@ui/components/scrollFades'
 
 const outcomeColor = (o: WeekOutcome) => (o === 'W' ? 'var(--start)' : o === 'L' ? 'var(--sit)' : 'var(--text-2)')
 
 /** A W/L chip per completed week. */
 export function ResultsStrip({ results }: { results: WeekResult[] }) {
+  const fades = useScrollFades<HTMLElement>()
   return (
     <div className="card bt-stack-8">
       <SectionHeader title="Your season" subtitle="Every completed week, with the score." />
-      <div className="bt-h-scroll bt-results-strip">
+      <div ref={fades} className="bt-h-scroll bt-results-strip">
         {results.map((r) => (
           <div
             key={r.week}
@@ -73,6 +75,7 @@ const byeColor = (shortfall: number) =>
  * of the league is short too. Clicking opens Planning.
  */
 export function ByeStripCard({ weeks, onOpen }: { weeks: ByeStripWeek[]; onOpen: () => void }) {
+  const fades = useScrollFades<HTMLElement>()
   const problemWeeks = weeks.filter((w) => w.yourShortfall > 0).length
   return (
     <button type="button" className="card bt-pressable bt-stack-10" onClick={onOpen}>
@@ -86,7 +89,7 @@ export function ByeStripCard({ weeks, onOpen }: { weeks: ByeStripWeek[]; onOpen:
         />
         <ChevronRight size={16} color="var(--text-3)" aria-hidden />
       </span>
-      <span className="bt-h-scroll bt-bye-strip">
+      <span ref={fades} className="bt-h-scroll bt-bye-strip">
         {weeks.map((week) => (
           <span
             key={week.week}

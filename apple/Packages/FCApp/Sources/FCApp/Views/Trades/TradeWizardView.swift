@@ -66,7 +66,7 @@ public struct TradeDeskScreen: View {
                 LoadingPlaceholder(label: "Reading every roster…")
             }
         }
-        .navigationTitle("Trade Desk")
+        .hubTitle("Trade Desk")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button {

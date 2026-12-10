@@ -6,7 +6,7 @@
  * phone's player context menu.
  */
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import { ArrowUpDown, ExternalLink, Inbox, RefreshCcw, Upload } from 'lucide-react'
+import { ArrowUpDown, ExternalLink, Inbox, Plus, RefreshCcw, Upload } from 'lucide-react'
 import { formatNumber } from '@core/numeric'
 import { teamLink } from '@models/league/GameDayWindow'
 import { providerLabel } from '@data/LeagueDataSource'
@@ -18,10 +18,12 @@ import {
 import { useApp, useModel } from '@ui/app/AppContext'
 import { PlayerAvatar, PositionChip, StatPill } from '@ui/components/Player'
 import { AboutThisData, FilterChip, ScreenHero, ScreenSection } from '@ui/components/Screen'
+import { useShowMore } from '@ui/components/ShowMore'
 import { CoverageNote, ErrorState, FreshnessBanner, InlineErrorBanner, LoadingPlaceholder } from '@ui/components/State'
 import { PlayerMenu, SearchField, SelectMenu, shortName, Switch, waiverValueText, WeekChips } from './shared'
 import './market.css'
 import { useModal } from '@ui/components/useModal'
+import { useScrollFades } from '@ui/components/scrollFades'
 
 const HUE = 'var(--hue-market)'
 
@@ -125,6 +127,7 @@ function factsDetail(facts: WaiverFacts): string {
 // MARK: - Controls
 
 function Controls({ model }: { model: WaiverBoardModel }) {
+  const fades = useScrollFades<HTMLElement>()
   return (
     <div className="mk-stack-tight">
       <div className="mk-toolbar-row">
@@ -139,7 +142,7 @@ function Controls({ model }: { model: WaiverBoardModel }) {
         <span style={{ flex: 1 }} />
         <Switch label="Rival benches" checked={model.includeRivalBenches} onChange={(v) => { model.includeRivalBenches = v }} />
       </div>
-      <div className="mk-chips" role="group" aria-label="Filter">
+      <div ref={fades} className="mk-chips" role="group" aria-label="Filter">
         <FilterChip label="All" selected={model.positionFilter === undefined} onClick={() => { model.positionFilter = undefined }} />
         {model.filterablePositions.map((p) => (
           <FilterChip key={p} label={p} selected={model.positionFilter === p}
@@ -148,7 +151,7 @@ function Controls({ model }: { model: WaiverBoardModel }) {
         <FilterChip label="Plays this week" selected={model.playingThisWeekOnly}
           onClick={() => { model.playingThisWeekOnly = !model.playingThisWeekOnly }} />
       </div>
-      <p className="t-meta muted">{WAIVER_SORT_SOURCE[model.sort]}</p>
+      <p className="t-body muted">{WAIVER_SORT_SOURCE[model.sort]}</p>
     </div>
   )
 }
@@ -156,6 +159,8 @@ function Controls({ model }: { model: WaiverBoardModel }) {
 // MARK: - Board
 
 function BoardList({ model, onAdd }: { model: WaiverBoardModel; onAdd: (row: WaiverRow) => void }) {
+  const { openPlayerCard } = useApp()
+  const { limit, more } = useShowMore(model.rows.length, 60, `${model.sort}|${model.rows.length}|${model.rows[0]?.id}`)
   if (model.rows.length === 0) {
     return (
       <div className="card t-meta muted">
@@ -166,19 +171,20 @@ function BoardList({ model, onAdd }: { model: WaiverBoardModel; onAdd: (row: Wai
   const context = model.context!
   return (
     <div className="mk-stack-tight">
-      {model.rows.slice(0, 60).map((row) => (
+      {model.rows.slice(0, limit).map((row) => (
         <div key={row.id} className="mk-row-card">
-          <button type="button" className="mk-row-card-main" onClick={() => onAdd(row)} aria-label={`Claim ${row.name}: see what each drop does`}>
+          <button type="button" className="mk-row-card-main" onClick={() => openPlayerCard(row.id, context)} aria-label={`${row.name}: open the player card`}>
             <WaiverRowView row={row} sort={model.sort} />
+          </button>
+          <button type="button" className="mk-claim" onClick={() => onAdd(row)} aria-label={`Claim ${row.name}: see what each drop does`} title="Claim">
+            <Plus size={18} strokeWidth={2.6} aria-hidden />
           </button>
           <PlayerMenu playerID={row.id} context={context} name={row.name} />
         </div>
       ))}
-      {model.rows.length > 60 && (
-        <p className="t-meta muted">{`Showing 60 of ${model.rows.length}. Filter by position or search to narrow it.`}</p>
-      )}
+      {more}
       {model.unvaluedCount > 0 && (
-        <p className="t-meta muted">{`${model.unvaluedCount} listed without this measure, at the bottom — absent, not zero.`}</p>
+        <p className="t-body muted">{`${model.unvaluedCount} listed without this measure, at the bottom — absent, not zero.`}</p>
       )}
     </div>
   )

@@ -42,7 +42,7 @@ export function WhatsNewContent({ announcement: a }: { announcement: Announcemen
           </li>
         ))}
       </ol>
-      <p className="t-meta muted">{a.footnote}</p>
+      <p className="t-body muted">{a.footnote}</p>
     </>
   )
 }

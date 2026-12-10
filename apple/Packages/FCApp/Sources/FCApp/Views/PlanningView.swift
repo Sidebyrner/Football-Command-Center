@@ -79,7 +79,7 @@ public struct PlanningView: View {
         .background(Surface.page.ignoresSafeArea())
         .refreshable { await model.refresh() }
         .sensoryFeedback(.success, trigger: model.refreshCount)
-        .navigationTitle("Planning")
+        .hubTitle("Planning")
     }
 
     /// The answer: the next week you can't field a full lineup, or that you're

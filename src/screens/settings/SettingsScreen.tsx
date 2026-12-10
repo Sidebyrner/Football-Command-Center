@@ -196,7 +196,7 @@ function ESPNSetup({ onReady }: { onReady: () => void }) {
             <div className="row">
               <button type="submit" className="button primary" disabled={s2.trim() === '' || swid.trim() === ''}>Save and continue</button>
             </div>
-            <p className="t-meta muted">They stay in this browser only, are left out of export files, and are sent only to this site’s ESPN proxy, which forwards them to ESPN and keeps nothing.</p>
+            <p className="t-body muted">They stay in this browser only, are left out of export files, and are sent only to this site’s ESPN proxy, which forwards them to ESPN and keeps nothing.</p>
           </form>
         </ScreenSection>
       )}
@@ -484,7 +484,7 @@ function BetaSignup() {
         <button type="submit" className="button primary" disabled={sending || email.trim() === ''}>{sending ? 'Sending…' : 'Join the beta'}</button>
       </div>
       {sent && <div className="t-meta" role="status" style={{ color: sent.ok ? 'var(--start)' : 'var(--sit)' }}>{sent.text}</div>}
-      <p className="t-meta muted">Used only to send the invite. <Link to="/privacy">Privacy</Link></p>
+      <p className="t-body muted">Used only to send the invite. <Link to="/privacy">Privacy</Link></p>
     </form>
   )
 }
@@ -532,7 +532,7 @@ function BetaFeedback({ demo }: { demo: boolean }) {
         <button type="submit" className="button primary" disabled={sending || message.trim() === ''}>{sending ? 'Sending…' : 'Send feedback'}</button>
       </div>
       {sent && <div className="t-meta" role="status" style={{ color: sent.ok ? 'var(--start)' : 'var(--sit)' }}>{sent.text}</div>}
-      <p className="t-meta muted">Your browser type and screen size are sent with it, to help reproduce problems. <Link to="/privacy">Privacy</Link></p>
+      <p className="t-body muted">Your browser type and screen size are sent with it, to help reproduce problems. <Link to="/privacy">Privacy</Link></p>
     </form>
   )
 }
