@@ -3,7 +3,8 @@
  * Shared so both sides agree on the shape.
  */
 import type { BowlPlayer, BowlStanding, Lineup } from './rules'
-import type { CupStanding, HallEntry, HallTeam, WeekAwards } from './cup'
+import type { BadgeTitle, HallEntry, HallTeam, WeekAwards } from './cup'
+import type { BowlGame, GameKind } from './games'
 
 export const BOWL_ENDPOINT = '/.netlify/functions/toilet-bowl'
 
@@ -52,6 +53,10 @@ export interface BowlWeek {
   sewer: number[]
   /** Once the week has kicked off. */
   awards?: WeekAwards
+  /** Every game this week: Sleeper's bracket games, the Toilet Bowl and, in Bowl Week, the Plunger Bowl. */
+  games: BowlGame[]
+  /** Teams with no game this week. */
+  byes: number[]
 }
 
 export interface BowlState {
@@ -71,12 +76,12 @@ export interface BowlState {
   rosters: Record<number, BowlPlayer[]>
   weekData: Record<number, BowlWeek>
   standing: BowlStanding
-  /** The Plunger Cup: places 3–6, decided in the last week. */
-  cup: CupStanding
-  /** Past seasons' results, newest first. */
+  /** Regular-season seeds, 1 = best. */
+  seeds: Record<number, number>
+  /** Every season's titles, newest first. */
   hall: HallEntry[]
-  /** Carries the 🪠 until next season's cup. */
-  cupHolder?: HallTeam
+  /** Who carries each badge (🏆 champion, 🥉 bronze, 🪠 Plunger Cup) until it's won again. */
+  badges: Partial<Record<BadgeTitle, HallTeam>>
   /** The signed-in manager's team, when the request carried a valid link token. */
   you?: number
   /** Present only for the admin. */
@@ -89,6 +94,7 @@ export type AdminAction =
   | { action: 'setEmails'; emails: Record<number, string> }
   | { action: 'setVoid'; isVoid: boolean }
   | { action: 'setPunishment'; punishment: string }
+  | { action: 'setStakes'; kind: GameKind; text: string }
   | { action: 'finalize'; week: number }
   | { action: 'unfinalize'; week: number }
   | { action: 'override'; week: number; rosterID: number; total: number | null }

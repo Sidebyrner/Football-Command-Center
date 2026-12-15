@@ -1,12 +1,7 @@
 /**
- * The Plunger Cup and the hub's bragging rights: pure rules, shared by the
- * function and the page.
- *
- * The cup is for the playoff teams that finish 3rd–6th: the round-one losers
- * (who join the Sewer Line in the second playoff week) and the semifinal
- * losers (who join in the third). The third week is the only one all four
- * play, so it's a four-team score-off that week: highest starters' total
- * takes the cup, lowest is the Sewer Rat.
+ * The hub's bragging rights: Sleeper's bracket helpers, the best possible
+ * lineup, weekly awards and the Hall of Flush. Pure rules, shared by the
+ * function and the page. The games themselves are in games.ts.
  */
 import { roundHalfUp } from '../rounding'
 import { slotAccepts, type BowlPlayer, type BracketMatch, type Lineup } from './rules'
@@ -98,17 +93,7 @@ export function bestLineup(slots: readonly string[], roster: readonly BowlPlayer
   return { lineup, total }
 }
 
-// MARK: - The cup
-
-export interface CupStanding {
-  week: number
-  /** Highest first. */
-  rows: { rosterID: number; total: number }[]
-  winner?: number
-  sewerRat?: number
-  /** True once the cup week is stamped final. */
-  decided: boolean
-}
+// MARK: - Helpers
 
 /** The one with the strictly highest (or lowest) value, or undefined on a tie. */
 function only<T>(items: readonly T[], value: (t: T) => number, pick: 'max' | 'min'): T | undefined {
@@ -117,25 +102,15 @@ function only<T>(items: readonly T[], value: (t: T) => number, pick: 'max' | 'mi
   return sorted.length > 1 && value(sorted[0]!) === value(sorted[1]!) ? undefined : sorted[0]
 }
 
-export function cupStanding(args: { week: number; teams: readonly number[]; total: (rosterID: number) => number | undefined; started: boolean; decided: boolean }): CupStanding {
-  const rows = args.teams
-    .map((rosterID) => ({ rosterID, total: args.total(rosterID) ?? 0 }))
-    .sort((a, b) => b.total - a.total)
-  const ranked = args.started && rows.length > 1
-  return {
-    week: args.week,
-    rows,
-    winner: ranked ? only(rows, (r) => r.total, 'max')?.rosterID : undefined,
-    sewerRat: ranked ? only(rows, (r) => r.total, 'min')?.rosterID : undefined,
-    decided: args.decided && ranked,
-  }
-}
-
 // MARK: - Weekly awards
 
 export interface WeekAwards {
   /** Highest starters' total among the teams on the hub that week. */
   top?: { rosterID: number; total: number }
+  /** Bowl Week: the top-scoring player in the league. */
+  mvp?: { rosterID: number; playerID: string; points: number }
+  /** Bowl Week: the lowest team score in the league, champions included. */
+  sewerRat?: { rosterID: number; total: number }
   /** Most points left on the bench: the best lineup the roster allowed, minus the one started. */
   benchBlunder?: { rosterID: number; left: number; best: number; actual: number }
   /** The lowest-scoring starter whose game has kicked off. */
@@ -151,6 +126,8 @@ export function weekAwards(args: {
   totals: Record<number, number>
   /** True once a player's game has kicked off. */
   played: (playerID: string) => boolean
+  /** The last week: add the Bowl Week MVP and Sewer Rat. */
+  bowlWeek?: boolean
 }): WeekAwards {
   const out: WeekAwards = {}
   if (args.teams.length === 0) return out
@@ -173,6 +150,13 @@ export function weekAwards(args: {
   const dud = only(starters, (s) => s.points, 'min')
   if (dud) out.dud = dud
 
+  if (args.bowlWeek) {
+    const mvp = only(starters, (s) => s.points, 'max')
+    if (mvp && mvp.points > 0) out.mvp = mvp
+    const rat = only(args.teams, (r) => args.totals[r] ?? 0, 'min')
+    if (rat !== undefined && starters.length > 0) out.sewerRat = { rosterID: rat, total: args.totals[rat] ?? 0 }
+  }
+
   return out
 }
 
@@ -180,15 +164,29 @@ export function weekAwards(args: {
 
 export interface HallTeam { name: string; owner?: string }
 
-/** One season's results, kept from year to year. */
+/** One season's titles, kept from year to year. */
 export interface HallEntry {
   season: number
-  bowlLoser?: HallTeam
-  cupWinner?: HallTeam
+  champion?: HallTeam
+  bronze?: HallTeam
+  plungerCup?: HallTeam
+  flushed?: HallTeam
+  /** Bowl Week's lowest team score. */
   sewerRat?: HallTeam
 }
 
-/** The newest cup winner on record: who carries the badge until next season's cup. */
-export function cupHolder(hall: readonly HallEntry[]): HallTeam | undefined {
-  return [...hall].sort((a, b) => b.season - a.season).find((e) => e.cupWinner)?.cupWinner
+export type BadgeTitle = 'champion' | 'bronze' | 'plungerCup'
+
+/** Who carries each badge: the newest season on record with that title, until the next one is won. */
+export function titleHolders(hall: readonly HallEntry[]): Partial<Record<BadgeTitle, HallTeam>> {
+  const newest = [...hall].sort((a, b) => b.season - a.season)
+  const out: Partial<Record<BadgeTitle, HallTeam>> = {}
+  for (const t of ['champion', 'bronze', 'plungerCup'] as const) {
+    const holder = newest.find((e) => e[t])?.[t]
+    if (holder) out[t] = holder
+  }
+  return out
 }
+
+/** Whether a Hall team is this team: by Sleeper username when both have one, else by team name. */
+export const sameTeam = (h: HallTeam, team: { name: string; owner?: string }) => (h.owner && team.owner ? h.owner === team.owner : h.name === team.name)

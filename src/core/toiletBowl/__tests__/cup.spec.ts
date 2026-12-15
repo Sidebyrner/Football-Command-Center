@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bestLineup, cupHolder, cupStanding, placementLabel, sleeperGame, teamsInMatch, weekAwards } from '../cup'
+import { bestLineup, placementLabel, sameTeam, sleeperGame, teamsInMatch, titleHolders, weekAwards } from '../cup'
 import { slotAccepts, type BowlPlayer, type BracketMatch } from '../rules'
 
 // Whack-A-Mole's real bracket, with week 15 played: 6 beat 5, 1 beat 2.
@@ -75,23 +75,6 @@ describe('bestLineup', () => {
   })
 })
 
-describe('cupStanding', () => {
-  const totals: Record<number, number> = { 5: 120, 2: 98.5, 8: 140.2, 3: 101 }
-  it('crowns the high score and the Sewer Rat', () => {
-    const c = cupStanding({ week: 17, teams: [5, 2, 8, 3], total: (r) => totals[r], started: true, decided: true })
-    expect(c.rows.map((r) => r.rosterID)).toEqual([8, 5, 3, 2])
-    expect(c.winner).toBe(8)
-    expect(c.sewerRat).toBe(2)
-    expect(c.decided).toBe(true)
-  })
-  it('names nobody before kickoff or on a tie', () => {
-    expect(cupStanding({ week: 17, teams: [5, 2], total: () => 0, started: false, decided: false }).winner).toBeUndefined()
-    const tie = cupStanding({ week: 17, teams: [5, 2], total: () => 100, started: true, decided: true })
-    expect(tie.winner).toBeUndefined()
-    expect(tie.decided).toBe(true)
-  })
-})
-
 describe('weekAwards', () => {
   const slots = ['QB', 'WR']
   const rosters = {
@@ -121,11 +104,30 @@ describe('weekAwards', () => {
   })
 })
 
-describe('cupHolder', () => {
-  it('is the newest season with a cup winner', () => {
-    expect(cupHolder([
-      { season: 2025, cupWinner: { name: 'Old', owner: 'o' } },
-      { season: 2026, bowlLoser: { name: 'X' } },
-    ])).toEqual({ name: 'Old', owner: 'o' })
+describe('Bowl Week awards', () => {
+  it('adds the MVP and the Sewer Rat in Bowl Week only', () => {
+    const args = {
+      teams: [7, 4], slots: ['QB'], points: { a: 20, d: 15 },
+      rosters: { 7: [P('a', ['QB'])], 4: [P('d', ['QB'])] },
+      lineups: { 7: ['a'], 4: ['d'] }, totals: { 7: 20, 4: 15 }, played: () => true,
+    }
+    expect(weekAwards(args).mvp).toBeUndefined()
+    const bw = weekAwards({ ...args, bowlWeek: true })
+    expect(bw.mvp).toEqual({ rosterID: 7, playerID: 'a', points: 20 })
+    expect(bw.sewerRat).toEqual({ rosterID: 4, total: 15 })
+  })
+})
+
+describe('titleHolders', () => {
+  it('gives each badge to its newest winner on record', () => {
+    expect(titleHolders([
+      { season: 2025, champion: { name: 'Old champ', owner: 'o1' }, plungerCup: { name: 'Plunger', owner: 'p' } },
+      { season: 2026, champion: { name: 'New champ', owner: 'o2' }, flushed: { name: 'X' } },
+    ])).toEqual({ champion: { name: 'New champ', owner: 'o2' }, plungerCup: { name: 'Plunger', owner: 'p' } })
+  })
+  it('matches teams by username, falling back to team name', () => {
+    expect(sameTeam({ name: 'Old name', owner: 'u1' }, { name: 'Renamed', owner: 'u1' })).toBe(true)
+    expect(sameTeam({ name: 'Same' }, { name: 'Same', owner: 'u2' })).toBe(true)
+    expect(sameTeam({ name: 'Same', owner: 'u1' }, { name: 'Same', owner: 'u2' })).toBe(false)
   })
 })

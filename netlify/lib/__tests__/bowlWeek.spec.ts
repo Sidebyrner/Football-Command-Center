@@ -2,10 +2,11 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { clearBowlCache, handleBowl, type BowlStore } from '../toiletBowl'
 import type { BowlState } from '../../../src/core/toiletBowl/api'
 
-// The Plunger Cup end to end against a fake Sleeper: a one-slot (QB) league
-// with Whack-A-Mole's bracket. Week 15: 6 beats 5, 1 beats 2. Week 16: 8
-// beats 6, 3 beats 1. So 5 and 2 play Sleeper's 5th-place game in week 16
-// and nothing in week 17; 6 and 1 play the 3rd-place game in week 17.
+// Bowl Week end to end against a fake Sleeper: a one-slot (QB) league with
+// Whack-A-Mole's bracket and seeds (8, 3, 1, 5, 6, 2, 4, 7). Week 15: 6 beats
+// 5, 1 beats 2, byes for 8 and 3. Week 16: 8 beats 6, 3 beats 1; 5 and 2 play
+// Sleeper's 5th-place game. Week 17, Bowl Week: the final (8 v 3), the Bronze
+// Bowl (6 v 1), the Plunger Bowl (5 v 2, in the hub) and the Toilet Bowl.
 
 function memoryStore(): BowlStore & { data: Record<string, unknown> } {
   const data: Record<string, unknown> = {}
@@ -18,6 +19,8 @@ function memoryStore(): BowlStore & { data: Record<string, unknown> } {
 
 const LEAGUE = 'cup-test'
 const teams = [1, 2, 3, 4, 5, 6, 7, 8]
+// Regular-season wins giving the real seeds: 8, 3, 1, 5, 6, 2, 4, 7.
+const wins: Record<number, number> = { 8: 11, 3: 10, 1: 9, 5: 8, 6: 7, 2: 5, 4: 4, 7: 3 }
 const qb = (r: number, n = 1) => `qb${r}${n > 1 ? `_${n}` : ''}`
 const bracket = [
   { m: 1, r: 1, t1: 5, t2: 6, w: 6, l: 5 },
@@ -42,7 +45,7 @@ function sleeper() {
   }
   const routes: Record<string, unknown> = {
     [`/league/${LEAGUE}`]: { name: 'Cup', season: '2026', roster_positions: ['QB', 'BN'], scoring_settings: { pass_yd: 0.1 }, settings: { playoff_week_start: 15 } },
-    [`/league/${LEAGUE}/rosters`]: teams.map((r) => ({ roster_id: r, owner_id: `u${r}`, players: roster(r, 17) })),
+    [`/league/${LEAGUE}/rosters`]: teams.map((r) => ({ roster_id: r, owner_id: `u${r}`, players: roster(r, 17), settings: { wins: wins[r], losses: 14 - wins[r]!, ties: 0, fpts: 2000 + r } })),
     [`/league/${LEAGUE}/users`]: teams.map((r) => ({ user_id: `u${r}`, display_name: `owner${r}`, metadata: { team_name: `Team ${r}` } })),
     [`/league/${LEAGUE}/losers_bracket`]: [{ r: 1, m: 1, t1: 7, t2: 4 }],
     [`/league/${LEAGUE}/winners_bracket`]: bracket,
@@ -78,20 +81,34 @@ async function linkFor(store: BowlStore, now: number, rosterID: number) {
   return new URL(link).searchParams.get('claim')!
 }
 
-describe('Plunger Cup', () => {
+describe('Bowl Week', () => {
   beforeEach(clearBowlCache)
 
-  it('mirrors Sleeper for placement games and opens the hub when Sleeper gives a team nothing', async () => {
+  it('lists every game each week, with byes and placeholders', async () => {
+    const s = await state(memoryStore(), BEFORE_WEEK17)
+    const kinds = (w: number) => s.weekData[w]!.games.map((g) => `${g.kind}:${g.teams.join('v')}`)
+    expect(kinds(15)).toEqual(['wildcard:5v6', 'wildcard:2v1', 'toilet:7v4'])
+    expect(s.weekData[15]!.byes).toEqual([3, 8])
+    expect(kinds(16)).toEqual(['semifinal:8v6', 'semifinal:3v1', 'fifth:5v2', 'toilet:7v4'])
+    expect(kinds(17)).toEqual(['championship:8v3', 'bronze:6v1', 'plunger:5v2', 'toilet:7v4'])
+    expect(s.weekData[17]!.byes).toEqual([])
+    const final = s.weekData[17]!.games[0]!
+    expect(final.name).toBe('The Cup Bowl')
+    expect(final.where).toBe('sleeper')
+    expect(s.weekData[17]!.games[2]!.where).toBe('hub')
+    expect(s.seeds).toMatchObject({ 8: 1, 3: 2, 1: 3, 5: 4, 6: 5, 2: 6 })
+  })
+
+  it('mirrors Sleeper for every bracket game and opens the hub only for the Plunger Bowl and the Toilet Bowl', async () => {
     const s = await state(memoryStore(), AFTER_WEEK17)
     const w16 = s.weekData[16]!
-    expect(w16.sewer).toEqual([2, 5])
     expect(w16.lineups[5]).toMatchObject({ source: 'sleeperGame', editable: false, sleeperGame: 'the 5th-place game' })
-    expect(w16.live[5]).toBeCloseTo(30) // Sleeper's starter, the pickup: 300 yards
+    expect(w16.lineups[8]).toMatchObject({ source: 'sleeperGame', editable: false, sleeperGame: 'a semifinal' })
+    expect(w16.live[5]).toBeCloseTo(30) // the pickup, 300 yards
     const w17 = s.weekData[17]!
-    expect(w17.sewer).toEqual([1, 2, 5, 6])
     expect(w17.lineups[5]!.editable).toBe(true)
     expect(w17.lineups[6]).toMatchObject({ editable: false, sleeperGame: 'the 3rd-place game' })
-    // The hub's week-17 roster for team 5 is Sleeper's week-17 record, pickup included.
+    expect(w17.lineups[8]).toMatchObject({ editable: false, sleeperGame: 'the final' })
     expect(w17.rosters[5]!.map((p) => p.id)).toEqual([qb(5), qb(5, 2)])
   })
 
@@ -105,34 +122,57 @@ describe('Plunger Cup', () => {
     expect((await put(17, [qb(5)])).status).toBe(200)
   })
 
-  it('crowns the cup, gives the badge and writes the Hall of Flush once stamped', async () => {
+  it('shows the Plunger Bowl as a rematch and the Toilet Bowl’s escape line', async () => {
+    const s = await state(memoryStore(), BEFORE_WEEK17)
+    const games = s.weekData[17]!.games
+    const plunger = games.find((g) => g.kind === 'plunger')!
+    expect(plunger.previous).toEqual({ week: 16, totals: { 5: 30, 2: 20.2 }, winner: 5 })
+    const toilet = games.find((g) => g.kind === 'toilet')!
+    expect(toilet.leg).toEqual({ of: 3, index: 3 })
+    expect(toilet.escape).toEqual({ rosterID: 4, behindBy: 0.6, legsLeft: 1 })
+  })
+
+  it('earns achievements live and locks them in when stamped', async () => {
     const store = memoryStore()
-    // Week 17 yards are 100 × roster ID, so team 6 wins (60). Team 5 follows its
-    // Sleeper starter, the 50-yard pickup (5 points), under team 1's 10: Sewer Rat.
     let s = await state(store, AFTER_WEEK17)
-    expect(s.cup.winner).toBe(6)
-    expect(s.cup.sewerRat).toBe(5)
-    expect(s.cup.decided).toBe(false)
-    expect(s.cupHolder).toBeUndefined()
+    // Week 17 yards are 100 × roster ID. Bronze: No. 5 seed 6 (60) over No. 3 seed 1 (10).
+    const bronze = () => s.weekData[17]!.games.find((g) => g.kind === 'bronze')!
+    expect(bronze().achievements.map((a) => [a.id, a.provisional])).toEqual([['upset', true], ['blowout', true]])
+    for (const week of [15, 16, 17]) await admin(store, AFTER_WEEK17, { action: 'finalize', week })
+    s = await state(store, AFTER_WEEK17)
+    expect(bronze().achievements.every((a) => !a.provisional)).toBe(true)
+    expect(bronze().winner).toBe(6)
+  })
+
+  it('crowns every title, hands out badges and writes the Hall of Flush', async () => {
+    const store = memoryStore()
+    let s = await state(store, AFTER_WEEK17)
+    expect(s.hall).toEqual([])
+    expect(s.badges).toEqual({})
 
     for (const week of [15, 16, 17]) expect((await admin(store, AFTER_WEEK17, { action: 'finalize', week })).status).toBe(200)
     s = await state(store, AFTER_WEEK17)
-    expect(s.cup.decided).toBe(true)
-    expect(s.cupHolder).toEqual({ name: 'Team 6', owner: 'owner6' })
-    expect(s.hall).toEqual([{ season: 2026, bowlLoser: { name: 'Team 4', owner: 'owner4' }, cupWinner: { name: 'Team 6', owner: 'owner6' }, sewerRat: { name: 'Team 5', owner: 'owner5' } }])
+    const t = (r: number) => ({ name: `Team ${r}`, owner: `owner${r}` })
+    // Final 8 (80) v 3 (30); Bronze 6 v 1; Plunger 2 (20) v 5's 5-point pickup; Toilet 7 escapes, 4 flushed.
+    // Sewer Rat: the lowest score in the league in Bowl Week, team 5's 5.
+    expect(s.hall).toEqual([{ season: 2026, champion: t(8), bronze: t(6), plungerCup: t(2), flushed: t(4), sewerRat: t(5) }])
+    expect(s.badges).toEqual({ champion: t(8), bronze: t(6), plungerCup: t(2) })
+    expect(s.weekData[17]!.awards).toMatchObject({ mvp: { rosterID: 8, playerID: qb(8), points: 80 }, sewerRat: { rosterID: 5, total: 5 } })
 
     await admin(store, AFTER_WEEK17, { action: 'unfinalize', week: 17 })
     s = await state(store, AFTER_WEEK17)
-    expect(s.cupHolder).toBeUndefined()
     expect(s.hall).toEqual([])
+    expect(s.badges).toEqual({})
   })
 
-  it('hands out weekly awards', async () => {
-    const s = await state(memoryStore(), AFTER_WEEK17)
-    const a = s.weekData[17]!.awards!
-    expect(a.top?.rosterID).toBe(7) // 70 points
-    // Team 5 started the 5-point pickup with a 50-point QB on the bench.
-    expect(a.dud?.playerID).toBe(qb(5, 2))
-    expect(a.benchBlunder).toMatchObject({ rosterID: 5, left: 45 })
+  it('shows the commissioner’s stakes on each game', async () => {
+    const store = memoryStore()
+    await admin(store, AFTER_WEEK17, { action: 'setStakes', kind: 'plunger', text: 'Loser buys the first round' })
+    await admin(store, AFTER_WEEK17, { action: 'setPunishment', punishment: 'Wears the jersey to the draft' })
+    const s = await state(store, AFTER_WEEK17)
+    const g = (k: string) => s.weekData[17]!.games.find((x) => x.kind === k)!
+    expect(g('plunger').stakes).toBe('Loser buys the first round')
+    expect(g('toilet').stakes).toBe('Wears the jersey to the draft')
+    expect(g('bronze').stakes).toBeUndefined()
   })
 })

@@ -13,7 +13,8 @@ import {
   restrictToRoster, sewerLineMembers, startingSlots, weekKickoffs,
   type BowlPlayer, type BracketMatch, type Lineup, type ScheduleGame,
 } from '../../src/core/toiletBowl/rules'
-import { cupHolder, cupStanding, placementLabel, sleeperGame, weekAwards, type HallEntry } from '../../src/core/toiletBowl/cup'
+import { placementLabel, sleeperGame, teamsInMatch, titleHolders, weekAwards, type HallEntry } from '../../src/core/toiletBowl/cup'
+import { byes, gameKind, seedsFromStandings, weekGames, type GameKind } from '../../src/core/toiletBowl/games'
 import { BOWL_LEAGUE_ID, CLAIM_PARAM, type AdminAction, type BowlState, type BowlTeam, type BowlWeek, type BowlWeekLineup } from '../../src/core/toiletBowl/api'
 import { scoreSleeperStats } from '../../src/core/SleeperStatScoring'
 
@@ -52,6 +53,8 @@ export interface BowlDeps {
 interface BowlConfig {
   isVoid: boolean
   punishment?: string
+  /** The commissioner's stakes line per game, e.g. what the Plunger Bowl loser owes. */
+  stakes?: Partial<Record<GameKind, string>>
   emails: Record<number, string>
   /** Bumped to revoke a team's existing links. */
   tokenGen: Record<number, number>
@@ -131,7 +134,12 @@ interface RawLeague {
   scoring_settings?: Record<string, number>
   settings?: { playoff_week_start?: number }
 }
-interface RawRoster { roster_id: number; owner_id?: string | null; players?: string[] | null }
+interface RawRoster {
+  roster_id: number
+  owner_id?: string | null
+  players?: string[] | null
+  settings?: { wins?: number; losses?: number; ties?: number; fpts?: number; fpts_decimal?: number } | null
+}
 interface RawUser { user_id: string; display_name?: string; avatar?: string | null; metadata?: { team_name?: string } | null }
 interface RawMatchup { roster_id: number; starters?: string[] | null; players?: string[] | null; players_points?: Record<string, number> | null }
 interface RawPlayer { full_name?: string; first_name?: string; last_name?: string; position?: string; fantasy_positions?: string[] | null; team?: string | null }
@@ -211,6 +219,10 @@ interface League {
   teams: Record<number, BowlTeam>
   liveRosters: Record<number, string[]>
   currentWeek: number
+  /** Regular-season seeds, 1 = best. */
+  seeds: Record<number, number>
+  /** Playoff rounds in the bracket (weeks of the playoffs). */
+  rounds: number
 }
 
 async function loadLeague(deps: BowlDeps): Promise<League> {
@@ -257,6 +269,14 @@ async function loadLeague(deps: BowlDeps): Promise<League> {
     teams,
     liveRosters,
     currentWeek: Math.min(Math.max(week, weeks[0]!), weeks[weeks.length - 1]!),
+    seeds: seedsFromStandings(rosters.map((r) => ({
+      rosterID: r.roster_id,
+      wins: r.settings?.wins ?? 0,
+      losses: r.settings?.losses ?? 0,
+      ties: r.settings?.ties ?? 0,
+      points: (r.settings?.fpts ?? 0) + (r.settings?.fpts_decimal ?? 0) / 100,
+    }))),
+    rounds: Math.max(weeks.length, ...winners.map((m) => m.r)),
   }
 }
 
@@ -359,7 +379,10 @@ async function buildState(deps: BowlDeps, now: number, viewer: { you?: number; a
     const matchups = await getJSON<RawMatchup[]>(deps, `${SLEEPER}/league/${league.leagueID}/matchups/${week}`).catch(() => [] as RawMatchup[])
     const byRoster = new Map(matchups.map((m) => [m.roster_id, m]))
     const sewer = sewerLineMembers(league.bracket, week, league.firstWeek).filter((r) => !league.bowl.includes(r))
-    const playing = [...league.bowl, ...sewer]
+    // Every team with a game this week: the bowl, everyone in a Sleeper
+    // bracket game (mirrored), and Sewer teams the hub runs.
+    const inBracket = league.bracket.filter((m) => m.r === week - league.firstWeek + 1).flatMap((m) => teamsInMatch(league.bracket, m))
+    const playing = [...new Set([...league.bowl, ...inBracket, ...sewer])]
 
     const lineups: Record<number, BowlWeekLineup> = {}
     const weekRosters: Record<number, BowlPlayer[]> = {}
@@ -372,7 +395,10 @@ async function buildState(deps: BowlDeps, now: number, viewer: { you?: number; a
       if (game) {
         const ids = byRoster.get(rid)?.players ?? league.liveRosters[rid] ?? []
         weekRosters[rid] = (await withMeta(deps, { [rid]: ids }))[rid] ?? []
-        lineups[rid] = { lineup: fromSleeper ?? empty(), source: 'sleeperGame', editable: false, sleeperGame: placementLabel(game.p) }
+        const label = game.p !== undefined && game.p !== null
+          ? placementLabel(game.p)
+          : gameKind(game, league.rounds) === 'semifinal' ? 'a semifinal' : 'a wild-card game'
+        lineups[rid] = { lineup: fromSleeper ?? empty(), source: 'sleeperGame', editable: false, sleeperGame: label }
         continue
       }
       const roster = league.bowl.includes(rid)
@@ -420,9 +446,13 @@ async function buildState(deps: BowlDeps, now: number, viewer: { you?: number; a
     const overrides = final && Object.keys(final.overrides).length ? final.overrides : undefined
 
     const playerByID = new Map(Object.values(weekRosters).flat().map((p) => [p.id, p]))
+    const bowlWeek = week === league.weeks[league.weeks.length - 1]
+    // Weekly awards cover the teams on the hub; in Bowl Week that's the whole league.
+    const awardTeams = bowlWeek ? playing : playing.filter((r) => league.bowl.includes(r) || sewer.includes(r))
     const awards = started
       ? weekAwards({
-          teams: playing,
+          teams: awardTeams,
+          bowlWeek,
           slots: league.slots,
           lineups: Object.fromEntries(playing.map((r) => [r, lineups[r]!.lineup])),
           rosters: weekRosters,
@@ -438,6 +468,8 @@ async function buildState(deps: BowlDeps, now: number, viewer: { you?: number; a
       overrides,
       stampedAt: final?.stampedAt,
       awards,
+      games: [],
+      byes: [],
     }
     previous = Object.fromEntries(Object.entries(lineups).map(([r, l]) => [Number(r), l.lineup]))
   }
@@ -453,26 +485,63 @@ async function buildState(deps: BowlDeps, now: number, viewer: { you?: number; a
     isFinal: (w) => Boolean(weekData[w]?.stampedAt),
   })
 
-  const cupWeek = league.weeks[league.weeks.length - 1]!
-  const cupData = weekData[cupWeek]!
-  const cup = cupStanding({
-    week: cupWeek,
-    teams: cupData.sewer,
-    total: (r) => effectiveTotal({ live: cupData.live[r], final: cupData.final?.[r], override: cupData.overrides?.[r] }),
-    started: Boolean(cupData.stampedAt) || (cupData.firstKickoff ?? Infinity) <= now,
-    decided: Boolean(cupData.stampedAt),
-  })
-  // This season's line in the Hall of Flush follows the stamped results; past
+  // Every game, week by week. The Toilet Bowl's score is its running total.
+  const name = (r: number) => league.teams[r]?.name ?? `Team ${r}`
+  const allTeams = Object.keys(league.teams).map(Number)
+  const totalOf = (w: number, r: number) => {
+    const d = weekData[w]
+    return d && effectiveTotal({ live: d.live[r], final: d.final?.[r], override: d.overrides?.[r] })
+  }
+  const lastWeek = league.weeks[league.weeks.length - 1]!
+  const stakes = { ...(config.punishment ? { toilet: config.punishment } : {}), ...(config.stakes ?? {}) }
+  for (const week of league.weeks) {
+    const d = weekData[week]!
+    const started = (d.firstKickoff ?? Infinity) <= now || Boolean(d.stampedAt)
+    const running: Record<number, number> = {}
+    for (const r of league.bowl) {
+      running[r] = Math.round(standing.countedWeeks.filter((w) => w <= week).reduce((sum, w) => sum + (totalOf(w, r) ?? 0), 0) * 100) / 100
+    }
+    const gameTeams = league.bracket.filter((m) => m.r === week - league.firstWeek + 1).flatMap((m) => teamsInMatch(league.bracket, m))
+    d.games = weekGames({
+      week,
+      firstWeek: league.firstWeek,
+      rounds: league.rounds,
+      leagueName: league.name,
+      bracket: league.bracket,
+      bowl: league.bowl,
+      seeds: league.seeds,
+      total: (r) => totalOf(week, r),
+      toilet: { score: running, decided: standing.decided, onTheBowl: standing.onTheBowl, countedWeeks: standing.countedWeeks },
+      // Higher seed first, as Sleeper lists its games.
+      plungerTeams: week === lastWeek ? d.sewer.filter((r) => !gameTeams.includes(r)).sort((x, y) => (league.seeds[x] ?? 99) - (league.seeds[y] ?? 99)) : [],
+      previousTotal: weekData[week - 1] ? (r) => totalOf(week - 1, r) : undefined,
+      lineups: Object.fromEntries(Object.entries(d.lineups).map(([r, l]) => [Number(r), l.lineup])),
+      slots: league.slots,
+      points: d.points,
+      started,
+      stamped: Boolean(d.stampedAt),
+      stakes,
+      name,
+    })
+    d.byes = byes(d.games, allTeams)
+  }
+
+  // This season's line in the Hall of Flush follows the results; past
   // seasons stay as they were written. Saved only when it changes.
-  const team = (r: number | undefined) => (r === undefined ? undefined : { name: league.teams[r]?.name ?? `Team ${r}`, ...(league.teams[r]?.owner ? { owner: league.teams[r]!.owner } : {}) })
+  const team = (r: number | undefined) => (r === undefined ? undefined : { name: name(r), ...(league.teams[r]?.owner ? { owner: league.teams[r]!.owner } : {}) })
+  const finale = weekData[lastWeek]!
+  const winnerOf = (kind: GameKind) => finale.games.find((g) => g.kind === kind && g.decided)?.winner
   const entry: HallEntry = { season: league.season }
-  if (standing.decided && standing.onTheBowl !== undefined) entry.bowlLoser = team(standing.onTheBowl)
-  if (cup.decided && cup.winner !== undefined) entry.cupWinner = team(cup.winner)
-  if (cup.decided && cup.sewerRat !== undefined) entry.sewerRat = team(cup.sewerRat)
+  const set = <K extends keyof HallEntry>(k: K, v: HallEntry[K] | undefined) => { if (v) entry[k] = v }
+  set('champion', team(winnerOf('championship')))
+  set('bronze', team(winnerOf('bronze')))
+  set('plungerCup', team(winnerOf('plunger')))
+  set('flushed', standing.decided ? team(standing.onTheBowl) : undefined)
+  set('sewerRat', finale.stampedAt ? team(finale.awards?.sewerRat?.rosterID) : undefined)
   const stored = (await deps.store.get<Record<string, HallEntry>>(keys.hall)) ?? {}
   const seasonKey = String(league.season)
   const next = { ...stored }
-  if (entry.bowlLoser || entry.cupWinner || entry.sewerRat) next[seasonKey] = entry
+  if (Object.keys(entry).length > 1) next[seasonKey] = entry
   else delete next[seasonKey]
   if (JSON.stringify(next[seasonKey] ?? null) !== JSON.stringify(stored[seasonKey] ?? null)) await deps.store.set(keys.hall, next)
   const hall = Object.values(next).sort((a, b) => b.season - a.season)
@@ -493,9 +562,9 @@ async function buildState(deps: BowlDeps, now: number, viewer: { you?: number; a
     rosters,
     weekData,
     standing,
-    cup,
+    seeds: league.seeds,
     hall,
-    cupHolder: cupHolder(hall),
+    badges: titleHolders(hall),
     you: viewer.you,
     admin: viewer.admin ? { emails: config.emails } : undefined,
     needsAdminSetup: viewer.needsAdminSetup || undefined,
@@ -638,6 +707,14 @@ async function runAdmin(deps: BowlDeps, now: number, config: BowlConfig, a: Admi
     case 'setVoid':
       await save({ ...config, isVoid: Boolean(a.isVoid) })
       return { ok: true }
+    case 'setStakes': {
+      const text = String(a.text ?? '').slice(0, 280).trim()
+      const stakes = { ...(config.stakes ?? {}) }
+      if (text) stakes[a.kind] = text
+      else delete stakes[a.kind]
+      await save({ ...config, stakes })
+      return { ok: true }
+    }
     case 'setPunishment':
       await save({ ...config, punishment: String(a.punishment ?? '').slice(0, 280) || undefined })
       return { ok: true }
