@@ -1,0 +1,106 @@
+/**
+ * A game as a broadcast scorebug: the bowl's colour down the side, both
+ * teams with their seeds, condensed scores that roll when they change, and
+ * a bar showing each side's share of the points. The whole bug opens the game.
+ */
+import type { CSSProperties, MouseEvent } from 'react'
+import type { BowlState, BowlWeek } from '@core/toiletBowl/api'
+import { sameTeam } from '@core/toiletBowl/cup'
+import type { BowlGame } from '@core/toiletBowl/games'
+import { gameStatus, hrefFor, identity, pts, statusText, transitionName, useBump, useRollingNumber, type HubRoute } from './shared'
+
+const BADGES = [
+  { key: 'champion', mark: '🏆', label: 'Reigning champion' },
+  { key: 'bronze', mark: '🥉', label: 'Bronze Bowl holder' },
+  { key: 'plungerCup', mark: '🪠', label: 'Plunger Cup holder' },
+] as const
+
+/** Badges next to a team's name, until each title is won again. */
+export function TeamBadges({ state, rosterID }: { state: BowlState; rosterID: number }) {
+  const team = state.teams[rosterID]
+  if (!team) return null
+  const held = BADGES.filter((b) => { const h = state.badges[b.key]; return h && sameTeam(h, team) })
+  return held.length ? <>{held.map((b) => <span key={b.key} className="bowl-badge" role="img" aria-label={b.label} title={b.label}>{b.mark}</span>)}</> : null
+}
+
+export function RollingScore({ value, className, from }: { value: number | undefined; className?: string; from?: number }) {
+  const shown = useRollingNumber(value ?? 0, { from })
+  const bump = useBump(value)
+  return (
+    <span className={`hub-num${bump ? ' hub-bump' : ''}${className ? ` ${className}` : ''}`} aria-hidden>
+      {value === undefined ? '–' : shown.toFixed(2)}
+    </span>
+  )
+}
+
+/** Each side's share of the points so far; even before kickoff. */
+export function ShareBar({ game, started, names }: { game: BowlGame; started: boolean; names: [string, string] }) {
+  const [a, b] = game.teams
+  const sa = a !== undefined ? game.score[a] ?? 0 : 0
+  const sb = b !== undefined ? game.score[b] ?? 0 : 0
+  const share = started && sa + sb > 0 ? sa / (sa + sb) : 0.5
+  const pct = Math.round(share * 100)
+  const label = started && sa + sb > 0 ? `Share of the points: ${names[0]} ${pct}%, ${names[1]} ${100 - pct}%` : 'Share of the points: no points yet'
+  return (
+    <div className="hub-share" role="img" aria-label={label}>
+      <i style={{ transform: `scaleX(${share})` }} />
+    </div>
+  )
+}
+
+export function Scorebug({ state, data, game, go }: { state: BowlState; data: BowlWeek; game: BowlGame; go: (r: HubRoute) => void }) {
+  const status = gameStatus(state, data, game)
+  const started = status !== 'upcoming'
+  const name = (r: number) => state.teams[r]?.name ?? `Team ${r}`
+  const route: HubRoute = { view: 'game', id: game.id }
+  const open = (e: MouseEvent) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return
+    e.preventDefault()
+    go(route)
+  }
+  const [a, b] = game.teams
+  const spoken = game.teams.length === 2 && started
+    ? `${name(a!)} ${pts(game.score[a!])}, ${name(b!)} ${pts(game.score[b!])}. ${status === 'final' ? 'Final.' : 'Live.'}`
+    : `${[...game.teams.map(name), ...game.placeholders].join(' v ')}. ${statusText(state, data, game)}.`
+  return (
+    <a
+      className={`hub-bug hub-${identity(game.kind)} hub-${status}`}
+      href={hrefFor(route)}
+      onClick={open}
+      data-game={game.id}
+      style={{ viewTransitionName: transitionName(game.id) } as CSSProperties}
+      aria-label={`${game.name}. ${spoken} Open the game.`}
+    >
+      <span className="hub-bug-tab" aria-hidden />
+      <span className="hub-bug-body">
+        <span className="hub-bug-head">
+          <span className="hub-bowl-name">{game.name}</span>
+          <span className={`hub-status hub-status-${status}`}>{statusText(state, data, game)}</span>
+        </span>
+        {game.teams.map((r) => {
+          const lead = game.winner === r || (game.winner === undefined && game.leader === r)
+          const out = game.loser === r || (started && game.leader !== undefined && game.leader !== r)
+          return (
+            <span key={r} className={`hub-bug-row${out ? ' hub-trail' : ''}${lead ? ' hub-lead' : ''}`}>
+              <span className="hub-seed">{state.seeds[r] ?? ''}</span>
+              <span className="hub-team">{name(r)}<TeamBadges state={state} rosterID={r} /></span>
+              {game.kind === 'toilet' && game.loser === r && <span className="hub-tag hub-tag-flushed">Flushed</span>}
+              {game.winner === r && game.kind !== 'toilet' && <span className="hub-tag">Won</span>}
+              <RollingScore value={started ? game.score[r] : undefined} className="hub-bug-score" />
+            </span>
+          )
+        })}
+        {game.placeholders.map((p) => (
+          <span key={p} className="hub-bug-row hub-placeholder"><span className="hub-seed" /><span className="hub-team">{p}</span></span>
+        ))}
+        {game.teams.length === 2 && <ShareBar game={game} started={started} names={[name(a!), name(b!)]} />}
+        <span className="hub-bug-foot">
+          <span>{game.where === 'hub' ? 'Lineups set here' : 'Played in Sleeper'}</span>
+          {game.escape && started && <span>{name(game.escape.rosterID)} needs {pts(game.escape.behindBy)} to escape</span>}
+          {game.previous && <span>Rematch of week {game.previous.week}</span>}
+          {game.achievements.map((x) => <span key={x.id} className="hub-chip">{x.label}{x.provisional ? ' so far' : ''}</span>)}
+        </span>
+      </span>
+    </a>
+  )
+}

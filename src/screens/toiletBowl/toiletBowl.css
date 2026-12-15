@@ -10,10 +10,6 @@
 .bowl-scoreboard tbody tr + tr th, .bowl-scoreboard tbody tr + tr td { border-top: 0.5px solid var(--stroke); }
 .bowl-scoreboard tbody th { font-weight: 600; }
 .bowl-scoreboard .num { text-align: right; }
-.bowl-status { display: block; font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--text-2); }
-.bowl-status-start { color: var(--start); }
-.bowl-status-caution { color: var(--caution); }
-.bowl-struck { text-decoration: line-through; }
 .bowl-low-tag { display: inline-flex; align-items: center; gap: 3px; margin-left: 8px; padding: 1px 7px; border-radius: 999px; font-weight: 700; color: var(--sit); background: color-mix(in srgb, var(--sit) 12%, var(--card)); white-space: nowrap; }
 
 .bowl-matchup { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: var(--space-m); }
@@ -42,9 +38,7 @@
 .bowl-sewer-row:first-child { border-top: 0; }
 .bowl-sewer-row > .t-body:first-child { flex: 1; }
 .bowl-row-note { display: block; }
-.bowl-win-tag { display: inline-flex; align-items: center; gap: 3px; padding: 1px 7px; border-radius: 999px; font-weight: 700; color: var(--start); background: color-mix(in srgb, var(--start) 12%, var(--card)); white-space: nowrap; }
 .bowl-badge { margin-left: 4px; }
-.bowl-chips { display: flex; flex-wrap: wrap; gap: 6px; padding-top: var(--space-s); }
 
 .bowl-awards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--space-m); }
 .bowl-award { display: flex; flex-direction: column; gap: 2px; }
@@ -81,10 +75,8 @@
   .bowl-scoreboard th, .bowl-scoreboard td { padding: 8px 2px; font-size: 0.875rem; overflow-wrap: anywhere; }
   .bowl-scoreboard td.t-section { font-weight: 700; }
   .bowl-scoreboard thead th { font-size: 0.625rem; }
-  .bowl-status { font-size: 0.625rem; }
   .bowl-scoreboard tbody th { font-size: 0.875rem; }
   .bowl-low-tag { margin-left: 0; margin-top: 2px; }
   .bowl-admin-row > label, .bowl-admin-row > span:first-child { min-width: 100%; }
 }
 
-.bowl-legs { margin: 0; padding: var(--space-s) 0 0 1.2em; color: var(--text-2); }

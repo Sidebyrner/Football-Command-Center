@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { clearBowlCache, handleBowl, type BowlStore } from '../toiletBowl'
 import type { BowlState } from '../../../src/core/toiletBowl/api'
+import { layout } from '../../../src/screens/toiletBowl/hub/bracket'
 
 // Bowl Week end to end against a fake Sleeper: a one-slot (QB) league with
 // Whack-A-Mole's bracket and seeds (8, 3, 1, 5, 6, 2, 4, 7). Week 15: 6 beats
@@ -25,9 +26,9 @@ const qb = (r: number, n = 1) => `qb${r}${n > 1 ? `_${n}` : ''}`
 const bracket = [
   { m: 1, r: 1, t1: 5, t2: 6, w: 6, l: 5 },
   { m: 2, r: 1, t1: 2, t2: 1, w: 1, l: 2 },
-  { m: 3, r: 2, t1: 8, t2: 6, w: 8, l: 6 },
-  { m: 4, r: 2, t1: 3, t2: 1, w: 3, l: 1 },
-  { p: 5, m: 5, r: 2, t1: 5, t2: 2 },
+  { m: 3, r: 2, t1: 8, t2: 6, t2_from: { w: 1 }, w: 8, l: 6 },
+  { m: 4, r: 2, t1: 3, t2: 1, t2_from: { w: 2 }, w: 3, l: 1 },
+  { p: 5, m: 5, r: 2, t1: 5, t2: 2, t1_from: { l: 1 }, t2_from: { l: 2 } },
   { p: 1, m: 6, r: 3, t1_from: { w: 3 }, t2_from: { w: 4 } },
   { p: 3, m: 7, r: 3, t1_from: { l: 3 }, t2_from: { l: 4 } },
 ]
@@ -96,7 +97,32 @@ describe('Bowl Week', () => {
     expect(final.name).toBe('The Cup Bowl')
     expect(final.where).toBe('sleeper')
     expect(s.weekData[17]!.games[2]!.where).toBe('hub')
+    const feeds = (w: number, i: number) => s.weekData[w]!.games[i]!.feeds
+    expect(feeds(17, 0)).toEqual([{ gameID: '16-semifinal-3', result: 'winner' }, { gameID: '16-semifinal-4', result: 'winner' }])
+    expect(feeds(17, 1)).toEqual([{ gameID: '16-semifinal-3', result: 'loser' }, { gameID: '16-semifinal-4', result: 'loser' }])
+    expect(feeds(17, 2)).toEqual([{ gameID: '16-fifth-5', result: 'both' }])
     expect(s.seeds).toMatchObject({ 8: 1, 3: 2, 1: 3, 5: 4, 6: 5, 2: 6 })
+  })
+
+  it('lays out the cup standings map with each feeder beside what it feeds', async () => {
+    const s = await state(memoryStore(), BEFORE_WEEK17)
+    const { columns, links } = layout(s)
+    expect(columns.map((c) => c.map((n) => n.key))).toEqual([
+      ['15-wildcard-1', 'bye-15-8', '15-wildcard-2', 'bye-15-3'],
+      ['16-semifinal-3', '16-semifinal-4', '16-fifth-5'],
+      ['17-championship-6', '17-bronze-7', '17-plunger'],
+    ])
+    // The Toilet Bowl runs on its own track, not in the bracket's columns.
+    expect(columns.flat().some((n) => n.game?.kind === 'toilet')).toBe(false)
+    expect(links).toEqual(expect.arrayContaining([
+      { from: '15-wildcard-1', to: '16-semifinal-3', kind: 'winner' },
+      { from: '15-wildcard-1', to: '16-fifth-5', kind: 'loser' },
+      { from: 'bye-15-8', to: '16-semifinal-3', kind: 'winner' },
+      { from: 'bye-15-3', to: '16-semifinal-4', kind: 'winner' },
+      { from: '16-semifinal-3', to: '17-championship-6', kind: 'winner' },
+      { from: '16-semifinal-4', to: '17-bronze-7', kind: 'loser' },
+      { from: '16-fifth-5', to: '17-plunger', kind: 'both' },
+    ]))
   })
 
   it('mirrors Sleeper for every bracket game and opens the hub only for the Plunger Bowl and the Toilet Bowl', async () => {

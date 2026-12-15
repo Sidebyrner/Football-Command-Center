@@ -8,17 +8,21 @@
  * from rosters frozen at the first kickoff, so the match goes on even if
  * Sleeper won't take their lineups. The server keeps the official copy.
  */
-import { useEffect, useMemo, useState, type CSSProperties } from 'react'
-import { Award, CheckCircle2, Lock, LogOut, Mail, ShieldCheck, Toilet, Trophy } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Award, CheckCircle2, Lock, LogOut, Mail, ShieldCheck, Toilet } from 'lucide-react'
 import type { BowlState, BowlWeek, LineupSource } from '@core/toiletBowl/api'
-import { sameTeam } from '@core/toiletBowl/cup'
 import type { BowlGame } from '@core/toiletBowl/games'
 import { isLocked, playerKickoff, slotAccepts, slotLabel, type BowlPlayer, type Lineup } from '@core/toiletBowl/rules'
-import { AboutThisData, Callout, ScreenHero, ScreenSection, SegmentBar, StatusLabel } from '@ui/components/Screen'
+import { AboutThisData, Callout, ScreenSection, SegmentBar, StatusLabel } from '@ui/components/Screen'
 import { ErrorState, InlineErrorBanner, LoadingPlaceholder } from '@ui/components/State'
 import { PositionChip } from '@ui/components/Player'
 import { adminToken, bowlAPI, BowlError, setAdminToken, setTeamToken, useBowlState } from './bowlClient'
+import { GamePage } from './hub/GamePage'
+import { Scorebug, TeamBadges } from './hub/Scorebug'
+import { useHubFonts, useHubRoute } from './hub/shared'
+import { Standings } from './hub/Standings'
 import './toiletBowl.css'
+import './hub/hub.css'
 
 const HUE = 'var(--hue-bowl)'
 const pts = (v: number | undefined) => (v === undefined ? '–' : v.toFixed(2))
@@ -27,78 +31,116 @@ const errorText = (e: unknown) => (e instanceof BowlError || e instanceof Error 
 export function ToiletBowlScreen() {
   const { state, error, notice, reload } = useBowlState()
   const [weekKey, setWeekKey] = useState<string>()
+  const [route, go] = useHubRoute()
+  useHubFonts()
+  // Back from a game: keyboard and screen-reader users land on the game they left.
+  const left = useRef<string | undefined>(undefined)
+  useEffect(() => {
+    if (route.view === 'game') { left.current = route.id; return }
+    const id = left.current
+    left.current = undefined
+    if (id) document.querySelector<HTMLElement>(`[data-game="${CSS.escape(id)}"]`)?.focus({ preventScroll: false })
+  }, [route])
 
   if (!state) {
-    return error ? <ErrorState message={error} onRetry={() => void reload()} /> : <LoadingPlaceholder label="Loading the Toilet Bowl…" />
+    return error ? <ErrorState message={error} onRetry={() => void reload()} /> : <LoadingPlaceholder label="Loading the playoff hub…" />
   }
-  const week = Number(weekKey ?? state.currentWeek)
-  const data = state.weekData[week]!
   const name = (r: number | undefined) => (r === undefined ? '' : state.teams[r]?.name ?? `Team ${r}`)
-  const you = state.you !== undefined ? data.lineups[state.you] : undefined
   const lastWeek = state.weeks[state.weeks.length - 1]!
-
-  return (
-    <div className="bowl" style={{ '--hue-bowl': 'var(--hue-team)' } as CSSProperties}>
-      <BowlHero state={state} name={name} />
+  // A game link opens that game, in its own week.
+  const opened = route.view === 'game' ? findGame(state, route.id) : undefined
+  const week = opened ? opened.week : Number(weekKey ?? state.currentWeek)
+  const data = state.weekData[week]!
+  const you = state.you !== undefined ? data.lineups[state.you] : undefined
+  const editor = state.you !== undefined && you?.editable && !data.stampedAt
+    ? <LineupEditor key={week} state={state} data={data} rosterID={state.you} onSaved={reload} />
+    : null
+  const sleeperNote = you?.sleeperGame && !data.stampedAt ? (
+    <Callout tone="caution">
+      <p className="t-body" style={{ margin: 0 }}>
+        You play {you.sleeperGame} in Sleeper in week {week}. Set that lineup in Sleeper; the hub follows it.
+      </p>
+    </Callout>
+  ) : null
+  const banners = (
+    <>
       {error && <InlineErrorBanner message={error} />}
       {notice && state.you === undefined && (
         <Callout tone="caution"><p className="t-body" style={{ margin: 0 }}>{notice}</p></Callout>
       )}
+    </>
+  )
+
+  if (opened) {
+    const mine = state.you !== undefined && opened.teams.includes(state.you)
+    return (
+      <div className="bowl">
+        {banners}
+        <GamePage state={state} data={data} game={opened} go={go}>
+          {mine && editor}
+          {mine && sleeperNote}
+        </GamePage>
+      </div>
+    )
+  }
+
+  const view = route.view === 'standings' ? 'standings' : 'games'
+  return (
+    <div className="bowl">
+      <header className="hub-header">
+        <h2 className="hub-title">{view === 'standings' ? 'Cup standings' : week === lastWeek ? 'Bowl Week' : `Week ${week}`}</h2>
+        <p className="hub-sub">{view === 'standings' ? `${state.leagueName} playoffs, weeks ${state.weeks[0]}–${lastWeek}.` : weekLine(state, data)}</p>
+        <div className="hub-controls">
+          <SegmentBar
+            options={['games', 'standings'] as const}
+            value={view}
+            label={(v) => (v === 'games' ? 'Games' : 'Cup standings')}
+            onChange={(v) => go({ view: v })}
+            ariaLabel="View"
+          />
+          {view === 'games' && (
+            <SegmentBar
+              options={state.weeks.map(String)}
+              value={String(week)}
+              label={(w) => (Number(w) === lastWeek ? 'Bowl Week' : `Week ${w}`)}
+              onChange={setWeekKey}
+              ariaLabel="Week"
+            />
+          )}
+        </div>
+      </header>
+      {banners}
       {state.isVoid && (
         <Callout tone="caution">
           <p className="t-body" style={{ margin: 0 }}>
-            <strong>Multi-week offer void.</strong> Week {state.weeks[0]}’s result is the official result of the season.
-          </p>
-        </Callout>
-      )}
-      {state.punishment && (
-        <Callout tone="sit">
-          <p className="t-micro muted" style={{ margin: 0 }}>The flush</p>
-          <p className="t-body" style={{ margin: '2px 0 0' }}>{state.punishment}</p>
-        </Callout>
-      )}
-      <Scoreboard state={state} name={name} />
-
-      <ScreenSection title={`Week ${week}`} icon={Toilet} hue={HUE} subtitle={weekSubtitle(state, data)}>
-        <SegmentBar
-          options={state.weeks.map(String)}
-          value={String(week)}
-          label={(w) => `Week ${w}`}
-          onChange={setWeekKey}
-          ariaLabel="Week"
-        />
-        <div className="bowl-matchup">
-          {state.bowl.map((r) => <LineupCard key={r} state={state} data={data} rosterID={r} name={name(r)} />)}
-        </div>
-      </ScreenSection>
-
-      {state.you !== undefined && you?.editable && !data.stampedAt && (
-        <LineupEditor key={week} state={state} data={data} rosterID={state.you} onSaved={reload} />
-      )}
-      {you?.sleeperGame && !data.stampedAt && (
-        <Callout tone="caution">
-          <p className="t-body" style={{ margin: 0 }}>
-            You play {you.sleeperGame} in Sleeper in week {week}. Set that lineup in Sleeper; the hub follows it.
+            <strong>Multi-week offer void.</strong> Week {state.weeks[0]}’s result decides the Toilet Bowl.
           </p>
         </Callout>
       )}
 
-      {data.awards && <Awards state={state} data={data} name={name} />}
-
-      <Games state={state} data={data} name={name} />
-
-      {/* In Bowl Week every team has a named game, so the games take the Sewer Line's place. */}
-      {week > state.weeks[0]! && week !== lastWeek && <SewerLine state={state} data={data} name={name} />}
+      {view === 'standings' ? <Standings state={state} go={go} /> : (
+        <>
+          <section className="hub-bugs" aria-label={`Week ${week} games`}>
+            {data.games.map((g) => <Scorebug key={g.id} state={state} data={data} game={g} go={go} />)}
+          </section>
+          {data.byes.length > 0 && <p className="hub-byes">Bye: {data.byes.map((r) => name(r)).join(', ')}</p>}
+          {editor}
+          {sleeperNote}
+          {data.awards && <Awards state={state} data={data} name={name} />}
+          {/* In Bowl Week every team has a named game, so the games take the Sewer Line's place. */}
+          {week > state.weeks[0]! && week !== lastWeek && <SewerLine state={state} data={data} name={name} />}
+        </>
+      )}
       {state.hall.length > 0 && <HallOfFlush state={state} />}
 
       <SignIn state={state} name={name} onChange={reload} />
       <AdminPanel state={state} name={name} onChange={reload} />
 
       <AboutThisData>
-        <p>The commissioner’s rules: the starters of the two teams in Sleeper’s first-round losers’ game are added up over weeks {state.weeks.join(', ')}. The lowest total is flushed. If lineups can’t be set after week {state.weeks[0]}, the multi-week offer is void and week {state.weeks[0]} decides it.</p>
-        <p>Week {state.weeks[0]} lineups are set in Sleeper. After that they’re set here, from the roster each team had at the first kickoff of week {state.weeks[0]}. There are no pickups. A player locks when his game kicks off.</p>
-        <p>Week {state.weeks[0]} points are Sleeper’s own. From week {state.weeks[1]} the hub keeps score itself: each starter’s live stat line is scored with the league’s exact settings, the same numbers Sleeper would show, refreshed about once a minute during games. On Tuesday, once stats are final, the commissioner stamps the week. That stamp, or his correction to match the shared sheet, is what counts.</p>
-        <p>The Sewer Line is for bragging rights only: playoff teams join it the week after they’re knocked out, and the lowest score each week gets called out. While a Sewer team still plays a placement game in Sleeper, the hub mirrors that lineup. In a week Sleeper gives them nothing, they set it here, from their roster as it stood at that week’s first kickoff.</p>
+        <p>Every playoff game, in one place. Sleeper’s bracket games (the wild cards, semifinals, the final and the 3rd- and 5th-place games) are mirrored from Sleeper, lineups and all. The hub runs two games itself: the Toilet Bowl and, in Bowl Week, the Plunger Bowl.</p>
+        <p>The Toilet Bowl is the commissioner’s rule: the starters of the two teams in Sleeper’s first-round losers’ game are added up over weeks {state.weeks.join(', ')}, and the lowest total is flushed. Each week is a leg with its own result; the total decides it. If lineups can’t be set after week {state.weeks[0]}, the multi-week offer is void and week {state.weeks[0]} decides it.</p>
+        <p>Week {state.weeks[0]} lineups are set in Sleeper. After that, hub games are set here, from the roster each team had at the first kickoff it played on the hub. There are no pickups. A player locks when his game kicks off.</p>
+        <p>Points are scored with the league’s exact settings, the same numbers Sleeper shows, refreshed about once a minute during games. The bar under each score is each side’s share of the points so far, not a prediction. On Tuesday, once stats are final, the commissioner stamps the week; that stamp, or his correction, is what counts.</p>
         <p>Week {lastWeek} is Bowl Week: every team plays a named game. The {state.leagueName} Bowl crowns the champion (🏆), the Bronze Bowl settles 3rd place (🥉), the Plunger Bowl is the round-one losers’ rematch for the Plunger Cup (🪠), and the Toilet Bowl decides who gets flushed. Badges stay next to the winners’ names until they’re won again. The Hall of Flush keeps every season’s titles.</p>
         <p>Weekly awards cover every team on the hub; in Bowl Week that’s the whole league, with a Bowl Week MVP and a Sewer Rat for the lowest team score, champions included. Bench Blunder compares the lineup started with the best one the roster allowed. Achievements (Upset, Photo Finish, Blowout, Kicker Hero) show on each game while it’s played and stick once it’s final.</p>
       </AboutThisData>
@@ -106,102 +148,25 @@ export function ToiletBowlScreen() {
   )
 }
 
-// MARK: - Hero and scoreboard
+function findGame(state: BowlState, id: string): BowlGame | undefined {
+  for (const w of state.weeks) {
+    const g = state.weekData[w]?.games.find((x) => x.id === id)
+    if (g) return g
+  }
+  return undefined
+}
 
-function BowlHero({ state, name }: { state: BowlState; name: (r?: number) => string }) {
-  const s = state.standing
-  const loser = s.onTheBowl
-  const opener = state.weekData[state.weeks[0]!]!
-  const started = hasStarted(state, opener)
-  const lastWeek = s.countedWeeks[s.countedWeeks.length - 1]
-  const answer = !started
-    ? state.bowl.map((r) => name(r)).join(' vs ')
-    : loser === undefined ? 'Dead even' : s.decided ? `${name(loser)} got flushed` : `${name(loser)} is on the bowl`
-  const detail = s.decided
-    ? 'It’s official. Don’t get flushed next year.'
-    : !started && opener.firstKickoff
-      ? `Kicks off ${formatKickoff(opener.firstKickoff)}. Lowest total after week ${lastWeek} gets flushed.`
-      : `Lowest total after week ${lastWeek} gets flushed.`
-  const weeks = s.countedWeeks.length > 1 ? `Weeks ${s.countedWeeks[0]}–${lastWeek}` : `Week ${s.countedWeeks[0]}`
-  return (
-    <ScreenHero
-      overline={`Toilet Bowl · ${weeks}`}
-      icon={Toilet}
-      hue={HUE}
-      answer={answer}
-      detail={detail}
-      tone={s.decided ? 'sit' : undefined}
-      stats={started ? s.totals.map((t) => ({ value: pts(t.total), label: name(t.rosterID) })) : []}
-    />
-  )
+function weekLine(state: BowlState, d: BowlWeek): string {
+  const lead = d.week === state.weeks[state.weeks.length - 1] ? 'Every team plays a named game.' : `${d.games.length} games.`
+  if (d.stampedAt) return `${lead} Final${d.overrides ? ', with corrections' : ''}.`
+  if (hasStarted(state, d)) return `${lead} Live.`
+  return d.firstKickoff ? `${lead} First kickoff ${formatKickoff(d.firstKickoff)}.` : lead
 }
 
 const hasStarted = (state: BowlState, d: BowlWeek) => Boolean(d.stampedAt) || (d.firstKickoff !== undefined && state.now >= d.firstKickoff)
 
 const formatKickoff = (ms: number) =>
-  new Date(ms).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
-
-function weekStatus(state: BowlState, d: BowlWeek): { label: string; tone: 'start' | 'caution' | undefined } {
-  if (d.stampedAt) return { label: d.overrides ? 'Final*' : 'Final', tone: 'start' }
-  if (hasStarted(state, d)) return { label: 'Live', tone: 'caution' }
-  return { label: 'Upcoming', tone: undefined }
-}
-
-function weekSubtitle(state: BowlState, d: BowlWeek): string {
-  const status = d.stampedAt && d.overrides ? 'Final, with corrections (*)' : weekStatus(state, d).label
-  const where = d.hubOpen ? 'Lineups set and scored here.' : 'Lineups set in Sleeper.'
-  const kick = d.firstKickoff ? ` First kickoff ${formatKickoff(d.firstKickoff)}.` : ''
-  return `${status}. ${where}${kick}`
-}
-
-function Scoreboard({ state, name }: { state: BowlState; name: (r?: number) => string }) {
-  const counted = new Set(state.standing.countedWeeks)
-  const total = (r: number) => state.standing.totals.find((t) => t.rosterID === r)?.total
-  return (
-    <ScreenSection title="Scoreboard" hue={HUE} subtitle="Starters’ points by week. Lowest total is flushed.">
-      <div className="card bowl-scoreboard">
-        <table>
-          <caption className="sr-only">Toilet Bowl scores by week</caption>
-          <thead>
-            <tr>
-              <th scope="col" className="t-micro muted">Team</th>
-              {state.weeks.map((w) => {
-                const st = weekStatus(state, state.weekData[w]!)
-                return (
-                  <th key={w} scope="col" className="t-micro muted num">
-                    Wk {w}
-                    <span className={`bowl-status${st.tone ? ` bowl-status-${st.tone}` : ''}`}>{counted.has(w) ? st.label : 'Void'}</span>
-                  </th>
-                )
-              })}
-              <th scope="col" className="t-micro muted num">Total</th>
-            </tr>
-          </thead>
-          <tbody>
-            {state.bowl.map((r) => (
-              <tr key={r} className={state.standing.onTheBowl === r ? 'bowl-low' : undefined}>
-                <th scope="row" className="t-body">
-                  {name(r)}<CupBadge state={state} rosterID={r} />
-                  {state.standing.onTheBowl === r && <span className="t-meta bowl-low-tag"><Toilet size={12} aria-hidden /> On the bowl</span>}
-                </th>
-                {state.weeks.map((w) => {
-                  const d = state.weekData[w]!
-                  const v = d.overrides?.[r] ?? d.final?.[r] ?? (hasStarted(state, d) ? d.live[r] : undefined)
-                  return (
-                    <td key={w} className={`num t-body${counted.has(w) ? '' : ' muted bowl-struck'}`}>
-                      {pts(v)}{d.overrides?.[r] !== undefined && <span className="sr-only"> (corrected)</span>}{d.overrides?.[r] !== undefined && <sup aria-hidden>*</sup>}
-                    </td>
-                  )
-                })}
-                <td className="num t-section">{hasStarted(state, state.weekData[state.weeks[0]!]!) ? pts(total(r)) : '–'}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </ScreenSection>
-  )
-}
+  new Date(ms).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })
 
 // MARK: - Lineups
 
@@ -216,20 +181,6 @@ const SOURCE_LABEL: Record<LineupSource, string> = {
 const sourceText = (entry: BowlWeek['lineups'][number] | undefined) =>
   !entry ? SOURCE_LABEL.none : entry.sleeperGame ? `Playing ${entry.sleeperGame} in Sleeper` : SOURCE_LABEL[entry.source]
 
-const BADGES = [
-  { key: 'champion', mark: '🏆', label: 'Reigning champion' },
-  { key: 'bronze', mark: '🥉', label: 'Bronze Bowl holder' },
-  { key: 'plungerCup', mark: '🪠', label: 'Plunger Cup holder' },
-] as const
-
-/** Badges next to a team's name, until each title is won again. */
-function CupBadge({ state, rosterID }: { state: BowlState; rosterID: number }) {
-  const team = state.teams[rosterID]
-  if (!team) return null
-  const held = BADGES.filter((b) => { const h = state.badges[b.key]; return h && sameTeam(h, team) })
-  return held.length ? <>{held.map((b) => <span key={b.key} className="bowl-badge" role="img" aria-label={b.label} title={b.label}>{b.mark}</span>)}</> : null
-}
-
 function LineupCard({ state, data, rosterID, name }: { state: BowlState; data: BowlWeek; rosterID: number; name: string }) {
   const entry = data.lineups[rosterID]
   const roster = data.rosters[rosterID] ?? state.rosters[rosterID] ?? []
@@ -239,7 +190,7 @@ function LineupCard({ state, data, rosterID, name }: { state: BowlState; data: B
     <div className="card bowl-lineup">
       <header className="bowl-lineup-head">
         <div>
-          <div className="t-section">{name}<CupBadge state={state} rosterID={rosterID} />{state.you === rosterID && <span className="t-meta muted"> · you</span>}</div>
+          <div className="t-section">{name}<TeamBadges state={state} rosterID={rosterID} />{state.you === rosterID && <span className="t-meta muted"> · you</span>}</div>
           <div className="t-meta muted">{sourceText(entry)}</div>
         </div>
         <div className="t-title num">{pts(total)}</div>
@@ -391,7 +342,7 @@ function SewerLine({ state, data, name }: { state: BowlState; data: BowlWeek; na
             {rows.map(({ r, total }, i) => (
               <div key={r} className="bowl-sewer-row">
                 <span className="t-body">
-                  {name(r)}<CupBadge state={state} rosterID={r} />{state.you === r && <span className="t-meta muted"> · you</span>}
+                  {name(r)}<TeamBadges state={state} rosterID={r} />{state.you === r && <span className="t-meta muted"> · you</span>}
                   <span className="t-meta muted bowl-row-note">{sourceText(data.lineups[r])}</span>
                 </span>
                 {i === 0 && started && rows.length > 1 && <span className="t-meta bowl-low-tag"><Toilet size={12} aria-hidden /> Lowest</span>}
@@ -436,63 +387,6 @@ function Awards({ state, data, name }: { state: BowlState; data: BowlWeek; name:
         ))}
       </div>
     </ScreenSection>
-  )
-}
-
-function Games({ state, data, name }: { state: BowlState; data: BowlWeek; name: (r?: number) => string }) {
-  const started = hasStarted(state, data)
-  const isBowlWeek = data.week === state.weeks[state.weeks.length - 1]
-  return (
-    <ScreenSection title={isBowlWeek ? 'Bowl Week' : `Week ${data.week} games`} icon={Trophy} hue={HUE} count={data.games.length}
-      subtitle={isBowlWeek ? 'Every team plays a named game.' : 'Every game this week.'}>
-      <div className="bowl-matchup">
-        {data.games.map((g) => <GameCard key={g.id} state={state} game={g} started={started} name={name} />)}
-      </div>
-      {data.byes.length > 0 && <p className="t-meta muted" style={{ margin: 0 }}>Bye: {data.byes.map((r) => name(r)).join(', ')}</p>}
-    </ScreenSection>
-  )
-}
-
-function GameCard({ state, game, started, name }: { state: BowlState; game: BowlGame; started: boolean; name: (r?: number) => string }) {
-  const rows = game.teams.length ? game.teams : []
-  return (
-    <div className="card bowl-sewer">
-      <div className="t-section">{game.name}</div>
-      <div className="t-meta muted">
-        {game.leg ? `Leg ${game.leg.index} of ${game.leg.of}, running total. ` : ''}
-        {game.where === 'sleeper' ? 'Played in Sleeper.' : 'Lineups set here.'}
-        {game.title && game.kind !== 'toilet' ? ` Winner: ${game.title}.` : ''}
-      </div>
-      {game.stakes && <div className="t-meta">{game.stakes}</div>}
-      {rows.map((r) => (
-        <div key={r} className="bowl-sewer-row">
-          <span className="t-body">{name(r)}<CupBadge state={state} rosterID={r} />{state.seeds[r] ? <span className="t-meta muted"> · No. {state.seeds[r]}</span> : null}</span>
-          {game.winner === r && <span className="t-meta bowl-win-tag"><Trophy size={12} aria-hidden /> {game.kind === 'toilet' ? 'Escaped' : 'Won'}</span>}
-          {game.kind === 'toilet' && game.loser === r && <span className="t-meta bowl-low-tag"><Toilet size={12} aria-hidden /> Flushed</span>}
-          <span className="num t-body">{started ? pts(game.score[r]) : '–'}</span>
-        </div>
-      ))}
-      {game.placeholders.map((p) => <div key={p} className="bowl-sewer-row t-meta muted">{p}</div>)}
-      {game.escape && started && <div className="t-meta">{name(game.escape.rosterID)} is {pts(game.escape.behindBy)} behind.</div>}
-      {game.legs && game.legs.length > 0 && (
-        <ol className="bowl-legs t-meta">
-          {game.legs.map((l, i) => (
-            <li key={l.week}>
-              Leg {i + 1}, week {l.week}:{' '}
-              {l.winner !== undefined ? `${name(l.winner)} by ${pts(l.margin)}`
-                : l.leader !== undefined ? `${name(l.leader)} ahead by ${pts(l.margin)}, live`
-                : l.final ? 'tied' : 'level, live'}
-            </li>
-          ))}
-        </ol>
-      )}
-      {game.previous && <div className="t-meta muted">Week {game.previous.week}: {game.teams.map((r) => `${name(r)} ${pts(game.previous!.totals[r])}`).join(', ')}</div>}
-      {game.achievements.length > 0 && (
-        <div className="bowl-chips">
-          {game.achievements.map((a) => <span key={a.id} className="t-meta bowl-win-tag" title={a.detail}>{a.label}{a.provisional ? ' (so far)' : ''}</span>)}
-        </div>
-      )}
-    </div>
   )
 }
 

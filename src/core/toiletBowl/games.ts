@@ -55,6 +55,8 @@ export interface BowlGame {
   loser?: number
   decided: boolean
   achievements: Achievement[]
+  /** The games that send teams here: a winner, a loser, or both (the Plunger Bowl's rematch). */
+  feeds?: { gameID: string; result: 'winner' | 'loser' | 'both' }[]
   /** The Plunger Bowl's rematch: how their week-before game went. */
   previous?: { week: number; totals: Record<number, number>; winner?: number }
   /** The Toilet Bowl before its last leg is final: who's on the bowl and by how much. */
@@ -252,15 +254,20 @@ export function weekGames(input: WeekGamesInput): BowlGame[] {
       if (typeof resolved === 'number') continue
       placeholders.push(`${from.w !== undefined ? 'Winner' : 'Loser'} of ${describeMatch(input, src)}`)
     }
+    const feeds = [m.t1_from, m.t2_from].flatMap((from) => {
+      const src = from && input.bracket.find((x) => x.m === (from.w ?? from.l))
+      return src ? [{ gameID: matchID(input, src), result: from!.w !== undefined ? 'winner' as const : 'loser' as const }] : []
+    })
     const totals = weekTotals(teams)
     // Sleeper's own result decides its games; the Tuesday stamp is the fallback.
     const sleeperWinner = typeof m.w === 'number' ? m.w : undefined
     const decided = sleeperWinner !== undefined || (input.stamped && teams.length === 2)
     games.push(finish({
-      id: `${input.week}-${kind}-${m.m}`,
+      id: matchID(input, m),
       week: input.week,
       kind,
       name: gameName(kind, input.leagueName, m.p),
+      feeds,
       teams,
       placeholders,
       where: 'sleeper',
@@ -294,6 +301,13 @@ export function weekGames(input: WeekGamesInput): BowlGame[] {
       week: input.week,
       kind: 'plunger',
       name: gameName('plunger', input.leagueName),
+      // The rematch of last week's 5th-place game, or the round-one losers before it exists.
+      feeds: (() => {
+        const fifth = input.bracket.find((x) => x.r === input.rounds - 1 && x.p === 5)
+        return fifth
+          ? [{ gameID: matchID(input, fifth), result: 'both' as const }]
+          : roundOneLosses.map((x) => ({ gameID: matchID(input, x), result: 'loser' as const }))
+      })(),
       teams,
       placeholders: waiting,
       where: 'hub',
@@ -366,6 +380,11 @@ function toiletLegs(input: WeekGamesInput, bowl: readonly number[]): ToiletLeg[]
         ...(ahead === undefined ? {} : l.final ? { winner: ahead } : { leader: ahead }),
       }
     })
+}
+
+/** A bracket game's ID, the same in every week's list. */
+function matchID(input: WeekGamesInput, m: BracketMatch): string {
+  return `${input.firstWeek + m.r - 1}-${gameKind(m, input.rounds)}-${m.m}`
 }
 
 /** A bracket game in words: "A vs B", or "A’s semifinal" while one side is still to be decided. */
