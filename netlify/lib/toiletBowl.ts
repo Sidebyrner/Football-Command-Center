@@ -587,7 +587,11 @@ async function buildState(deps: BowlDeps, now: number, viewer: { you?: number; a
 
 async function sendLink(deps: BowlDeps, to: string, team: BowlTeam, link: string): Promise<boolean> {
   const { resendKey, fromEmail } = deps.env
-  if (!resendKey || !fromEmail) return false
+  // The page's reply never says whether an email went out, so the function log does.
+  if (!resendKey || !fromEmail) {
+    console.warn(`Toilet Bowl: sign-in email for roster ${team.rosterID} not sent: ${!resendKey ? 'RESEND_API_KEY' : 'TOILET_BOWL_FROM'} isn't set.`)
+    return false
+  }
   const text = `Here's your Toilet Bowl link for ${team.name}. Open it on any device to set your lineup:\n\n${link}\n\nKeep it to yourself: anyone with this link can change your lineup.`
   const res = await deps.fetch('https://api.resend.com/emails', {
     method: 'POST',
@@ -600,6 +604,7 @@ async function sendLink(deps: BowlDeps, to: string, team: BowlTeam, link: string
       html: `<p>Here's your Toilet Bowl link for <strong>${escapeHTML(team.name)}</strong>. Open it on any device to set your lineup.</p><p><a href="${link}">Set my lineup</a></p><p>Keep it to yourself: anyone with this link can change your lineup.</p>`,
     }),
   })
+  if (!res.ok) console.warn(`Toilet Bowl: Resend refused the sign-in email for roster ${team.rosterID}: ${res.status} ${(await res.text().catch(() => '')).slice(0, 300)}`)
   return res.ok
 }
 
@@ -679,6 +684,7 @@ export async function handleBowl(request: Request, given: BowlDeps): Promise<Res
       const match = Object.entries(config.emails).find(([, e]) => e.trim().toLowerCase() === clean)
       // The reply is the same whether or not the email is on the list.
       const reply: Record<string, unknown> = { ok: true, message: 'If that email is on the list, a sign-in link is on its way.' }
+      if (!match) console.info('Toilet Bowl: a sign-in email was asked for an address that isn’t on the commissioner’s list.')
       if (match) {
         const rosterID = Number(match[0])
         const league = await loadLeague(deps)
