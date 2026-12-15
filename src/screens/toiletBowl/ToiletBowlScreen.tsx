@@ -453,7 +453,7 @@ function SignIn({ state, name, onChange }: { state: BowlState; name: (r?: number
     setReply(undefined)
     try {
       const r = await bowlAPI.claim(email)
-      setReply({ ok: true, text: r.message, link: r.devLink })
+      setReply({ ok: r.ok, text: r.message, link: r.devLink })
     } catch (e) {
       setReply({ ok: false, text: errorText(e) })
     } finally {

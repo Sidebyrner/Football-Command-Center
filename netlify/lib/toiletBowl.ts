@@ -683,6 +683,11 @@ export async function handleBowl(request: Request, given: BowlDeps): Promise<Res
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(clean)) return json({ error: 'Enter the email the commissioner has for you.' }, 400)
       const match = Object.entries(config.emails).find(([, e]) => e.trim().toLowerCase() === clean)
       // The reply is the same whether or not the email is on the list.
+      // Without email set up nothing can be sent to anyone, so say so (it gives nothing away about the list).
+      if (!deps.env.resendKey || !deps.env.fromEmail) {
+        console.warn('Toilet Bowl: a sign-in email was asked for, but RESEND_API_KEY or TOILET_BOWL_FROM isn’t set.')
+        if (!deps.env.dev) return json({ ok: false, message: 'Email sign-in isn’t switched on yet. Ask the commissioner for your link.' })
+      }
       const reply: Record<string, unknown> = { ok: true, message: 'If that email is on the list, a sign-in link is on its way.' }
       if (!match) console.info('Toilet Bowl: a sign-in email was asked for an address that isn’t on the commissioner’s list.')
       if (match) {
