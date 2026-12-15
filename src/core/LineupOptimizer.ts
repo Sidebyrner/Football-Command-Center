@@ -44,7 +44,11 @@ export interface OptimizeInput {
   /** Everyone on the roster, starters included. */
   playerIDs: readonly string[]
   template: SlotTemplate
-  positions: (id: string) => Position | undefined
+  /**
+   * Where a player may line up: one position, or several for a player who
+   * qualifies at more than one (a DL/LB edge rusher). `undefined` fits nowhere.
+   */
+  positions: (id: string) => Position | readonly Position[] | undefined
   /** THE BASIS. `undefined` for a player it can't value. */
   valueOf: (id: string) => number | undefined
   /**
@@ -55,6 +59,13 @@ export interface OptimizeInput {
 }
 
 const isSet = (id: string | undefined): id is string => !!id && id !== '0'
+
+/** Every position a player may fill, from either form `positions` returns. */
+const asList = (p: Position | readonly Position[] | undefined): readonly Position[] =>
+  p === undefined ? [] : typeof p === 'string' ? [p] : p
+
+/** Whether a slot takes a player with any of these positions. */
+const fits = (slot: Slot, positions: readonly Position[] | undefined) => (positions ?? []).some((p) => accepts(slot, p))
 
 export function optimizeLineup(input: OptimizeInput): LineupProposal {
   const { currentStarterIDs, playerIDs, template, positions, valueOf, locked } = input
@@ -105,7 +116,7 @@ export function optimizeLineup(input: OptimizeInput): LineupProposal {
 
 interface Candidate {
   id: string
-  position?: Position
+  positions: readonly Position[]
   /** The basis's own number, for every reported total and delta. */
   value: number
   /** `value` plus any incumbency margin, only to order the assignment. */
@@ -124,18 +135,18 @@ function optimizeUnlocked({ currentStarterIDs, playerIDs, template, positions, v
     seen.add(id)
     const value = valueOf(id)
     if (value === undefined || !Number.isFinite(value)) { unranked.push(id); continue }
-    candidates.push({ id, position: positions(id), value, rank: value + (incumbents.has(id) ? INCUMBENCY_MARGIN : 0) })
+    candidates.push({ id, positions: asList(positions(id)), value, rank: value + (incumbents.has(id) ? INCUMBENCY_MARGIN : 0) })
   }
   if (candidates.length === 0) return { proposedIDs: slots.map(() => undefined), swaps: [], unranked, valuedCount: 0 }
 
   // Descending, ties broken on id so the answer is deterministic.
   candidates.sort((a, b) => (a.rank === b.rank ? (a.id < b.id ? -1 : a.id > b.id ? 1 : 0) : b.rank - a.rank))
   const filled = assignMaximisingValue(candidates, slots)
-  const positionOf = new Map<string, Position>()
+  const positionOf = new Map<string, readonly Position[]>()
   const valueByID = new Map<string, number>()
   for (const c of candidates) {
     valueByID.set(c.id, c.value)
-    if (c.position) positionOf.set(c.id, c.position)
+    positionOf.set(c.id, c.positions)
   }
 
   // Put a kept player back in the slot he already holds whenever that's legal,
@@ -145,9 +156,9 @@ function optimizeUnlocked({ currentStarterIDs, playerIDs, template, positions, v
     if (!isSet(currentID)) continue
     const at = filled.indexOf(currentID)
     if (at < 0 || at === index) continue
-    if (!accepts(slots[index]!, positionOf.get(currentID))) continue
+    if (!fits(slots[index]!, positionOf.get(currentID))) continue
     const displaced = filled[index]
-    if (displaced !== undefined && !accepts(slots[at]!, positionOf.get(displaced))) continue
+    if (displaced !== undefined && !fits(slots[at]!, positionOf.get(displaced))) continue
     filled[at] = displaced
     filled[index] = currentID
   }
@@ -215,7 +226,7 @@ export function assignMaximisingValue(candidates: readonly Candidate[], slots: r
   const augment = (candidateIndex: number): boolean => {
     for (const slotIndex of slotOrder) {
       if (visited[slotIndex]) continue
-      if (!accepts(slots[slotIndex]!, candidates[candidateIndex]!.position)) continue
+      if (!fits(slots[slotIndex]!, candidates[candidateIndex]!.positions)) continue
       visited[slotIndex] = true
       const occupied = occupant(slotIndex)
       const freed = occupied === undefined ? true : augment(occupied)

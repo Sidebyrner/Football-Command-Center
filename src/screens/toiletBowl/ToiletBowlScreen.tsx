@@ -8,18 +8,18 @@
  * from rosters frozen at the first kickoff, so the match goes on even if
  * Sleeper won't take their lineups. The server keeps the official copy.
  */
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { Award, CheckCircle2, Lock, LogOut, Mail, ShieldCheck, Toilet } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Award, CheckCircle2, ChevronRight, LogOut, Mail, ShieldCheck, Toilet } from 'lucide-react'
 import type { BowlState, BowlWeek, LineupSource } from '@core/toiletBowl/api'
 import type { BowlGame } from '@core/toiletBowl/games'
-import { isLocked, playerKickoff, slotAccepts, slotLabel, type BowlPlayer, type Lineup } from '@core/toiletBowl/rules'
-import { AboutThisData, Callout, ScreenSection, SegmentBar, StatusLabel } from '@ui/components/Screen'
+import { AboutThisData, Callout, ScreenSection, SegmentBar } from '@ui/components/Screen'
 import { ErrorState, InlineErrorBanner, LoadingPlaceholder } from '@ui/components/State'
-import { PositionChip } from '@ui/components/Player'
 import { adminToken, bowlAPI, BowlError, setAdminToken, setTeamToken, useBowlState, useWeekProjections } from './bowlClient'
 import { GamePage } from './hub/GamePage'
+import { MyTeam } from './hub/MyTeam'
+import { PlayerRow } from './hub/PlayerRow'
 import { Scorebug, TeamBadges } from './hub/Scorebug'
-import { formatKickoff, useHubFonts, useHubRoute } from './hub/shared'
+import { formatKickoff, hrefFor, useHubFonts, useHubRoute, type HubRoute } from './hub/shared'
 import { Standings } from './hub/Standings'
 import './toiletBowl.css'
 import './hub/hub.css'
@@ -36,10 +36,11 @@ export function ToiletBowlScreen() {
   const shownWeek = (() => {
     if (!state) return undefined
     const g = route.view === 'game' ? findGame(state, route.id) : undefined
-    return g ? g.week : Number(weekKey ?? state.currentWeek)
+    return g ? g.week : Number(weekKey ?? defaultWeek(state, route.view === 'team'))
   })()
   const shownData = state && shownWeek !== undefined ? state.weekData[shownWeek] : undefined
-  const projected = useWeekProjections(shownWeek, Boolean(state && shownData && !hasStarted(state, shownData)))
+  // Projections stay while the week is open: players still to kick off keep their pregame number.
+  const projected = useWeekProjections(shownWeek, Boolean(shownData && !shownData.stampedAt))
   // Back from a game: keyboard and screen-reader users land on the game they left.
   const left = useRef<string | undefined>(undefined)
   useEffect(() => {
@@ -56,11 +57,11 @@ export function ToiletBowlScreen() {
   const lastWeek = state.weeks[state.weeks.length - 1]!
   // A game link opens that game, in its own week.
   const opened = route.view === 'game' ? findGame(state, route.id) : undefined
-  const week = opened ? opened.week : Number(weekKey ?? state.currentWeek)
+  const week = opened ? opened.week : Number(weekKey ?? defaultWeek(state, route.view === 'team'))
   const data = state.weekData[week]!
   const you = state.you !== undefined ? data.lineups[state.you] : undefined
-  const editor = state.you !== undefined && you?.editable && !data.stampedAt
-    ? <LineupEditor key={week} state={state} data={data} rosterID={state.you} onSaved={reload} />
+  const editor = state.you !== undefined && you?.editable && !data.stampedAt && !you.sleeperGame
+    ? <TeamLink week={week} go={go} />
     : null
   const sleeperNote = you?.sleeperGame && !data.stampedAt ? (
     <Callout tone="caution">
@@ -91,21 +92,27 @@ export function ToiletBowlScreen() {
     )
   }
 
-  const view = route.view === 'standings' ? 'standings' : 'games'
+  const view: 'games' | 'standings' | 'team' = route.view === 'standings' ? 'standings' : route.view === 'team' ? 'team' : 'games'
+  const views = state.you !== undefined ? (['team', 'games', 'standings'] as const) : (['games', 'standings'] as const)
+  const viewLabel = (v: typeof view) => (v === 'team' ? 'My team' : v === 'games' ? 'Games' : 'Cup standings')
+  const title = view === 'standings' ? 'Cup standings' : view === 'team' ? 'My team' : week === lastWeek ? 'Bowl Week' : `Week ${week}`
+  const sub = view === 'standings' ? `${state.leagueName} playoffs, weeks ${state.weeks[0]}–${lastWeek}.`
+    : view === 'team' ? `${week === lastWeek ? 'Bowl Week' : `Week ${week}`}. ${weekLine(state, data)}`
+    : weekLine(state, data)
   return (
     <div className="bowl">
       <header className="hub-header">
-        <h2 className="hub-title">{view === 'standings' ? 'Cup standings' : week === lastWeek ? 'Bowl Week' : `Week ${week}`}</h2>
-        <p className="hub-sub">{view === 'standings' ? `${state.leagueName} playoffs, weeks ${state.weeks[0]}–${lastWeek}.` : weekLine(state, data)}</p>
+        <h2 className="hub-title">{title}</h2>
+        <p className="hub-sub">{sub}</p>
         <div className="hub-controls">
           <SegmentBar
-            options={['games', 'standings'] as const}
+            options={views as readonly (typeof view)[]}
             value={view}
-            label={(v) => (v === 'games' ? 'Games' : 'Cup standings')}
+            label={viewLabel}
             onChange={(v) => go({ view: v })}
             ariaLabel="View"
           />
-          {view === 'games' && (
+          {view !== 'standings' && (
             <SegmentBar
               options={state.weeks.map(String)}
               value={String(week)}
@@ -125,17 +132,22 @@ export function ToiletBowlScreen() {
         </Callout>
       )}
 
-      {view === 'standings' ? <Standings state={state} go={go} /> : (
+      {view === 'team' ? (
+        state.you !== undefined
+          ? <MyTeam state={state} data={data} rosterID={state.you} projections={projected} onSaved={reload} go={go} />
+          : <p className="t-body hub-empty">Sign in below to manage your team. Your sign-in link comes from the commissioner’s list.</p>
+      ) : view === 'standings' ? <Standings state={state} go={go} /> : (
         <>
           <section className="hub-bugs" aria-label={`Week ${week} games`}>
-            {data.games.map((g) => <Scorebug key={g.id} state={state} data={data} game={g} go={go} projected={projected} />)}
+            {data.games.length === 0 && <p className="t-body hub-empty">No games are set for week {week} yet. They appear once Sleeper’s bracket settles.</p>}
+            {data.games.map((g) => <Scorebug key={g.id} state={state} data={data} game={g} go={go} projected={projected} yours={state.you !== undefined && g.teams.includes(state.you)} />)}
           </section>
           {data.byes.length > 0 && <p className="hub-byes">Bye: {data.byes.map((r) => name(r)).join(', ')}</p>}
           {editor}
           {sleeperNote}
           {data.awards && <Awards state={state} data={data} name={name} />}
           {/* In Bowl Week every team has a named game, so the games take the Sewer Line's place. */}
-          {week > state.weeks[0]! && week !== lastWeek && <SewerLine state={state} data={data} name={name} />}
+          {week > state.weeks[0]! && week !== lastWeek && <SewerLine state={state} data={data} name={name} projected={projected} />}
         </>
       )}
       {state.hall.length > 0 && <HallOfFlush state={state} />}
@@ -155,6 +167,17 @@ export function ToiletBowlScreen() {
   )
 }
 
+/** The week a view opens on: the current one, or for My team the first you can still set here. */
+function defaultWeek(state: BowlState, team: boolean): number {
+  if (!team || state.you === undefined) return state.currentWeek
+  const settable = state.weeks.find((w) => {
+    const d = state.weekData[w]
+    const l = d?.lineups[state.you!]
+    return w >= state.currentWeek && d && !d.stampedAt && l?.editable && !l.sleeperGame
+  })
+  return settable ?? state.currentWeek
+}
+
 function findGame(state: BowlState, id: string): BowlGame | undefined {
   for (const w of state.weeks) {
     const g = state.weekData[w]?.games.find((x) => x.id === id)
@@ -168,6 +191,24 @@ function weekLine(state: BowlState, d: BowlWeek): string {
   if (d.stampedAt) return `${lead} Final${d.overrides ? ', with corrections' : ''}.`
   if (hasStarted(state, d)) return `${lead} Live.`
   return d.firstKickoff ? `${lead} First kickoff ${formatKickoff(d.firstKickoff)}.` : lead
+}
+
+/** In the games view and on your game's page: the way to My team. */
+function TeamLink({ week, go }: { week: number; go: (r: HubRoute) => void }) {
+  const open = (e: React.MouseEvent) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return
+    e.preventDefault()
+    go({ view: 'team' })
+  }
+  return (
+    <a className="card hub-team-link" href={hrefFor({ view: 'team' })} onClick={open}>
+      <span>
+        <b>Set your week {week} lineup</b>
+        <span className="t-meta muted">Projections, matchups and the best lineup, slot by slot.</span>
+      </span>
+      <ChevronRight size={20} aria-hidden />
+    </a>
+  )
 }
 
 const hasStarted = (state: BowlState, d: BowlWeek) => Boolean(d.stampedAt) || (d.firstKickoff !== undefined && state.now >= d.firstKickoff)
@@ -186,7 +227,7 @@ const SOURCE_LABEL: Record<LineupSource, string> = {
 const sourceText = (entry: BowlWeek['lineups'][number] | undefined) =>
   !entry ? SOURCE_LABEL.none : entry.sleeperGame ? `Playing ${entry.sleeperGame} in Sleeper` : SOURCE_LABEL[entry.source]
 
-function LineupCard({ state, data, rosterID, name }: { state: BowlState; data: BowlWeek; rosterID: number; name: string }) {
+function LineupCard({ state, data, rosterID, name, projected }: { state: BowlState; data: BowlWeek; rosterID: number; name: string; projected?: Record<string, number> }) {
   const entry = data.lineups[rosterID]
   const roster = data.rosters[rosterID] ?? state.rosters[rosterID] ?? []
   const byID = new Map(roster.map((p) => [p.id, p]))
@@ -200,17 +241,12 @@ function LineupCard({ state, data, rosterID, name }: { state: BowlState; data: B
         </div>
         <div className="t-title num">{pts(total)}</div>
       </header>
-      <ol className="bowl-slots">
+      <ol className="hub-slots">
         {state.slots.map((slot, i) => {
           const id = entry?.lineup[i] ?? null
-          const p = id ? byID.get(id) : undefined
           return (
-            <li key={i} className="bowl-slot">
-              <span className="bowl-slot-label t-micro muted">{slotLabel(slot)}</span>
-              <span className="bowl-slot-name t-body">{p ? p.name : id ? id : <span className="muted">Empty</span>}</span>
-              {p && <span className="t-meta muted">{p.team ?? 'FA'}</span>}
-              {p && isLocked(p, data.kickoffs, state.now) && <Lock size={12} className="muted" aria-label="Locked" />}
-              <span className="num t-body bowl-slot-pts">{id && hasStarted(state, data) ? pts(data.points[id] ?? 0) : ''}</span>
+            <li key={i} className="hub-slot">
+              <PlayerRow compact slot={slot} id={id} player={id ? byID.get(id) : undefined} data={data} now={state.now} projections={projected} />
             </li>
           )
         })}
@@ -219,120 +255,9 @@ function LineupCard({ state, data, rosterID, name }: { state: BowlState; data: B
   )
 }
 
-function LineupEditor({ state, data, rosterID, onSaved }: { state: BowlState; data: BowlWeek; rosterID: number; onSaved: () => Promise<void> }) {
-  const current = data.lineups[rosterID]!.lineup
-  const [draft, setDraft] = useState<Lineup>(current)
-  const [saving, setSaving] = useState(false)
-  const [message, setMessage] = useState<{ ok: boolean; text: string }>()
-  // A fresh copy from the server (after a save, or another device's) replaces the draft.
-  const currentKey = current.join(',')
-  useEffect(() => setDraft(current), [currentKey]) // eslint-disable-line react-hooks/exhaustive-deps
-  const roster = data.rosters[rosterID] ?? state.rosters[rosterID] ?? []
-  const byID = useMemo(() => new Map(roster.map((p) => [p.id, p])), [roster])
-  const now = Date.now()
-  const locked = (p: BowlPlayer | undefined) => isLocked(p, data.kickoffs, now)
-  const dirty = draft.some((id, i) => id !== current[i])
-  const bench = roster.filter((p) => !draft.includes(p.id))
-
-  const choose = (i: number, id: string) => {
-    setMessage(undefined)
-    setDraft((d) => {
-      const next = [...d]
-      const from = next.indexOf(id)
-      // Picking a player already in another slot swaps the two, when both fit.
-      if (from >= 0 && from !== i) {
-        const displaced = next[i] ?? null
-        const fits = !displaced || slotAccepts(state.slots[from]!, byID.get(displaced)?.positions ?? [])
-        next[from] = fits ? displaced : null
-      }
-      next[i] = id || null
-      return next
-    })
-  }
-
-  const save = async () => {
-    setSaving(true)
-    setMessage(undefined)
-    try {
-      await bowlAPI.saveLineup(data.week, draft)
-      setMessage({ ok: true, text: 'Lineup saved.' })
-      await onSaved()
-    } catch (e) {
-      setMessage({ ok: false, text: errorText(e) })
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  return (
-    <ScreenSection title="Your lineup" hue={HUE} subtitle={`Week ${data.week}, from your frozen roster. A player locks at his kickoff.`}>
-      <div className="card bowl-editor">
-        <ol className="bowl-slots">
-          {state.slots.map((slot, i) => {
-            const id = draft[i] ?? null
-            const p = id ? byID.get(id) : undefined
-            const slotLocked = locked(p) || (current[i] ? locked(byID.get(current[i]!)) : false)
-            const options = roster.filter((c) => slotAccepts(slot, c.positions))
-            return (
-              <li key={i} className="bowl-slot bowl-slot-edit">
-                <label className="bowl-slot-label t-micro muted" htmlFor={`bowl-slot-${i}`}>{slotLabel(slot)}</label>
-                {slotLocked ? (
-                  <span className="bowl-slot-name t-body"><Lock size={12} aria-hidden /> {p?.name ?? 'Empty'} <span className="t-meta muted">locked</span></span>
-                ) : (
-                  <select id={`bowl-slot-${i}`} className="bowl-select t-body" value={id ?? ''} onChange={(e) => choose(i, e.target.value)}>
-                    <option value="">Empty</option>
-                    {options.map((c) => {
-                      const elsewhere = draft.indexOf(c.id)
-                      const off = locked(c)
-                      return (
-                        <option key={c.id} value={c.id} disabled={off}>
-                          {c.name} · {c.team ?? 'FA'}{off ? ' · locked' : elsewhere >= 0 && elsewhere !== i ? ` · in ${slotLabel(state.slots[elsewhere]!)}` : ''}
-                        </option>
-                      )
-                    })}
-                  </select>
-                )}
-                {p && <PositionChip position={p.positions[0]} />}
-              </li>
-            )
-          })}
-        </ol>
-        {bench.length > 0 && (
-          <details className="bowl-bench">
-            <summary className="t-meta muted">Bench ({bench.length})</summary>
-            <ul>
-              {bench.map((p) => (
-                <li key={p.id} className="t-body">
-                  {p.name} <span className="t-meta muted">{p.positions.join('/')} · {p.team ?? 'FA'}{kickoffNote(p, data, now)}</span>
-                </li>
-              ))}
-            </ul>
-          </details>
-        )}
-        <div className="bowl-actions">
-          <button type="button" className="button primary" disabled={!dirty || saving} onClick={() => void save()}>
-            {saving ? 'Saving…' : 'Save lineup'}
-          </button>
-          {dirty && <button type="button" className="button" onClick={() => { setDraft(current); setMessage(undefined) }}>Undo changes</button>}
-          {message && (message.ok
-            ? <StatusLabel tone="start">{message.text}</StatusLabel>
-            : <span className="t-body" role="alert" style={{ color: 'var(--sit)' }}>{message.text}</span>)}
-        </div>
-      </div>
-    </ScreenSection>
-  )
-}
-
-function kickoffNote(p: BowlPlayer, data: BowlWeek, now: number): string {
-  const k = playerKickoff(p, data.kickoffs)
-  if (k === undefined) return ' · no game'
-  if (now >= k) return ' · locked'
-  return ` · ${new Date(k).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })}`
-}
-
 // MARK: - Sewer Line
 
-function SewerLine({ state, data, name }: { state: BowlState; data: BowlWeek; name: (r?: number) => string }) {
+function SewerLine({ state, data, name, projected }: { state: BowlState; data: BowlWeek; name: (r?: number) => string; projected?: Record<string, number> }) {
   const rows = data.sewer
     .map((r) => ({ r, total: data.overrides?.[r] ?? data.final?.[r] ?? data.live[r] ?? 0 }))
     .sort((a, b) => a.total - b.total)
@@ -358,7 +283,7 @@ function SewerLine({ state, data, name }: { state: BowlState; data: BowlWeek; na
           <details className="bowl-bench">
             <summary className="t-meta muted">Sewer Line lineups</summary>
             <div className="bowl-matchup">
-              {rows.map(({ r }) => <LineupCard key={r} state={state} data={data} rosterID={r} name={name(r)} />)}
+              {rows.map(({ r }) => <LineupCard key={r} state={state} data={data} rosterID={r} name={name(r)} projected={projected} />)}
             </div>
           </details>
         </>
@@ -462,8 +387,11 @@ function SignIn({ state, name, onChange }: { state: BowlState; name: (r?: number
   }
 
   return (
-    <ScreenSection title="Set your lineup" icon={Mail} hue={HUE} subtitle="In the bowl or the Sewer Line? Get a sign-in link by email.">
+    <ScreenSection title="Is this your team?" icon={Mail} hue={HUE} subtitle="Managers in the Toilet Bowl, the Plunger Bowl or the Sewer Line set their lineups here.">
       <form className="card bowl-claim" onSubmit={(e) => { e.preventDefault(); void submit() }}>
+        <p className="t-body" style={{ margin: 0 }}>
+          Sign in to get My team: every slot with its projection and matchup, the best lineup in one tap, and where you stand against your opponent.
+        </p>
         <label className="t-meta muted" htmlFor="bowl-email">The email the commissioner has for you</label>
         <div className="bowl-claim-row">
           <input id="bowl-email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />

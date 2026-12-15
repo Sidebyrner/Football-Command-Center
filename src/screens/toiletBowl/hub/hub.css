@@ -106,12 +106,7 @@
 .hub-lineups { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--space-l); }
 .hub-lineup-name { margin: 0 0 var(--space-xs); font-size: 0.9375rem; font-weight: 700; }
 .hub-slots { list-style: none; margin: 0; padding: 0; }
-.hub-slot { display: grid; grid-template-columns: 2.25rem 1fr auto; align-items: center; gap: var(--space-s); min-height: 44px; border-top: 0.5px solid var(--stroke); }
-.hub-slot-pos { font: 600 0.9375rem var(--hub-num); color: var(--text-2); }
-.hub-slot-player { display: flex; flex-direction: column; min-width: 0; }
-.hub-slot-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hub-slot-state { display: inline-flex; align-items: center; gap: 3px; font-size: 0.75rem; color: var(--text-2); }
-.hub-slot-pts { font: 800 1.25rem var(--hub-num); font-variant-numeric: tabular-nums; min-width: 3.6em; text-align: right; }
+.hub-slot { border-top: 0.5px solid var(--stroke); }
 .hub-moments { list-style: none; margin: 0; padding: 0; }
 .hub-moments li { display: flex; flex-direction: column; padding: var(--space-s) 0; border-top: 0.5px solid var(--stroke); }
 .hub-moments li span { color: var(--text-2); font-size: 0.875rem; }
@@ -215,7 +210,143 @@ a.hub-node:focus-visible { outline: 3px solid var(--c); outline-offset: 2px; }
 /* Before kickoff: the model's projections stand in for scores, set apart in italic. */
 .hub-proj { font-style: italic; }
 .hub-upcoming .hub-bug-score.hub-proj { color: var(--text-2); }
-.hub-slot-pts.hub-proj { color: var(--text-2); font-weight: 600; }
+.hub-row-pts.hub-proj { color: var(--text-2); font-weight: 600; }
 .hub-proj-note { font-size: 0.75rem; font-weight: 600; color: var(--text-2); }
 .hub-faceoff .hub-proj-note { display: block; color: var(--c-on); opacity: 0.85; margin-top: 2px; }
 .hub-share-proj i { opacity: 0.55; }
+
+/* MARK: Player rows: one row everywhere a lineup shows */
+.hub-row { display: grid; grid-template-columns: 2.75rem auto minmax(0, 1fr) auto auto; align-items: center; gap: var(--space-s) var(--space-m); min-height: 56px; padding: 6px 0; width: 100%; text-align: left; color: var(--text); }
+.hub-row:not(:has(.hub-row-slot)) { grid-template-columns: auto minmax(0, 1fr) auto auto; }
+.hub-row-compact { grid-template-columns: 2.25rem minmax(0, 1fr) auto; min-height: 44px; gap: var(--space-s); padding: 2px 0; }
+.hub-row-compact:not(:has(.hub-row-slot)) { grid-template-columns: minmax(0, 1fr) auto; }
+.hub-row-slot { font: 800 1.125rem/1 var(--hub-num); color: var(--text-2); letter-spacing: 0.01em; }
+.hub-row-compact .hub-row-slot { font-weight: 600; font-size: 0.9375rem; }
+.hub-row-face { display: inline-flex; }
+.hub-row-empty-face { width: 36px; height: 36px; border-radius: 50%; border: 1.5px dashed var(--text-3); }
+.hub-row-main { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
+.hub-row-name { display: flex; align-items: center; gap: 6px; min-width: 0; font-weight: 600; }
+.hub-row-compact .hub-row-name { font-weight: 400; }
+.hub-row-name-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hub-row-pos { flex: none; font-size: 0.6875rem; font-weight: 600; color: var(--text-2); }
+.hub-row-compact .hub-row-pos { display: none; }
+.hub-row-meta { display: inline-flex; align-items: center; gap: 3px; font-size: 0.75rem; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hub-row-note { font-size: 0.8125rem; color: var(--text-2); }
+.hub-row-pts { font: 800 1.75rem/1 var(--hub-num); font-variant-numeric: tabular-nums; min-width: 3.2ch; text-align: right; }
+.hub-row-compact .hub-row-pts { font-size: 1.25rem; min-width: 3.6em; }
+.hub-row-go { color: var(--text-2); }
+.bowl .injury-badge { flex: none; display: inline-block; font-size: 0.6875rem; font-weight: 700; padding: 1px 6px; border-radius: 999px; white-space: nowrap; }
+.hub-up { color: var(--start); font-weight: 700; }
+.hub-down { color: var(--sit); font-weight: 700; }
+
+/* A player landing in a slot settles in on the hub's spring; reduced motion cross-fades. */
+.hub-settle { animation: hub-settle 520ms var(--hub-spring) both; }
+@keyframes hub-settle { from { transform: translateY(8px) scale(0.98); opacity: 0; } }
+
+/* MARK: My team */
+.hub-team-wrap { container-type: inline-size; }
+/* Two columns when there's room (the panel beside the board); one otherwise, with the matchup right under the board. */
+.hub-team-cols { display: grid; gap: var(--space-m) var(--space-l); grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); grid-template-areas: 'head panel' 'board panel' 'bench panel'; align-items: start; }
+.hub-team-cols > .hub-myteam { display: contents; }
+.hub-team-cols .hub-team-head { grid-area: head; }
+.hub-team-cols .hub-board { grid-area: board; }
+.hub-team-cols .hub-bench { grid-area: bench; }
+.hub-team-cols .hub-matchup { grid-area: panel; }
+@container (max-width: 880px) {
+  .hub-team-cols { grid-template-columns: 1fr; grid-template-areas: 'head' 'board' 'panel' 'bench'; }
+  .hub-matchup { position: static; }
+}
+.hub-myteam { display: flex; flex-direction: column; gap: var(--space-m); min-width: 0; }
+.hub-team-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-s) var(--space-l); align-items: end; padding: var(--space-l); }
+.hub-team-head > :nth-child(n + 3) { grid-column: 1 / -1; }
+.hub-team-head { align-items: center; }
+.hub-team-id { min-width: 0; }
+.hub-team-sub { margin: 0; color: var(--text-2); }
+.hub-team-total { display: flex; flex-direction: column; align-items: flex-end; }
+.hub-team-num { font: 800 clamp(3rem, 9vw, 4.25rem)/0.9 var(--hub-num); font-variant-numeric: tabular-nums; }
+.hub-team-total-label { font-size: 0.8125rem; color: var(--text-2); font-weight: 600; }
+.hub-team-actions { display: flex; flex-wrap: wrap; gap: var(--space-s); }
+.hub-team-actions .button { min-height: 44px; display: inline-flex; align-items: center; gap: 6px; }
+.hub-gain { font: 800 1.0625rem/1 var(--hub-num); }
+.hub-team-fine, .hub-team-reason { margin: 0; }
+.hub-team-note { margin: 0; padding: var(--space-s) var(--space-m); border-radius: 10px; background: var(--inset); }
+.hub-team-warn { margin: 0; color: var(--sit); font-weight: 600; }
+.hub-team-error { margin: 0; color: var(--sit); }
+.hub-board { list-style: none; margin: 0; padding: var(--space-xs) var(--space-l); }
+.hub-board-slot + .hub-board-slot { border-top: 0.5px solid var(--stroke); }
+.hub-board-btn { display: block; width: 100%; padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; border-radius: 10px; }
+.hub-board-btn:hover .hub-row-go { color: var(--accent); }
+.hub-board-btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.hub-board-static { cursor: default; }
+.hub-bench { padding: var(--space-m) var(--space-l); display: flex; flex-direction: column; gap: var(--space-s); }
+.hub-bench-title { margin: 0; font: 800 1.25rem/1 var(--hub-num); }
+.hub-bench-sub { margin: var(--space-s) 0 0; font-size: 0.8125rem; font-weight: 600; color: var(--text-2); }
+.hub-bench-list { list-style: none; margin: 0; padding: 0; }
+.hub-bench-list li + li { border-top: 0.5px solid var(--stroke); }
+.hub-team-link { display: flex; align-items: center; justify-content: space-between; gap: var(--space-m); min-height: 56px; padding: var(--space-m) var(--space-l); color: var(--text); text-decoration: none; border-left: 6px solid var(--accent); }
+.hub-team-link > span { display: flex; flex-direction: column; }
+.hub-team-link:hover b { text-decoration: underline; }
+.hub-team-link:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.hub-yours { box-shadow: 0 0 0 2px var(--c); }
+.hub-yours-mark { margin-left: 8px; vertical-align: 3px; font: 700 0.6875rem/1 var(--font-ui); text-transform: uppercase; letter-spacing: 0.06em; color: var(--c-on); background: var(--c-ink); padding: 3px 6px; border-radius: 4px; }
+
+/* The slot sheet */
+.hub-sheet { gap: var(--space-m); }
+.hub-sheet-close { min-width: 44px; min-height: 44px; display: inline-grid; place-items: center; padding: 0; }
+.hub-sheet-lede { margin: 4px 0 0; }
+.hub-sheet-current { padding: 0 var(--space-m); border-radius: 12px; background: var(--inset); }
+.hub-sheet-label { display: block; padding-top: var(--space-s); font-size: 0.75rem; font-weight: 600; color: var(--text-2); }
+.hub-sheet-list { list-style: none; margin: 0; padding: 0; }
+.hub-sheet-list li + li { border-top: 0.5px solid var(--stroke); }
+.hub-opt { display: block; width: 100%; padding: 0 var(--space-s); border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; border-radius: 10px; }
+.hub-opt:hover:not(.hub-opt-off) { background: var(--inset); }
+.hub-opt:focus-visible { outline: 3px solid var(--accent); outline-offset: -1px; }
+.hub-opt-off { cursor: not-allowed; }
+.hub-opt-off .hub-row-name, .hub-opt-off .hub-row-pts, .hub-opt-off .hub-row-face { opacity: 0.55; }
+.hub-opt-blocked { color: var(--text-2); font-style: italic; }
+.hub-opt-warn { color: var(--sit); font-weight: 600; }
+.hub-opt-clear { min-height: 48px; font-weight: 600; }
+@media (min-width: 900px) { .hub-sheet-scrim .hub-sheet { width: min(560px, 100%); } }
+
+/* MARK: The matchup panel */
+.hub-matchup { padding: var(--space-l); position: sticky; top: var(--space-m); }
+.hub-matchup-game { margin: 0; color: var(--text-2); }
+.hub-matchup-game a { color: inherit; font-weight: 600; }
+.hub-matchup-totals { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-m); }
+.hub-matchup-totals > div { display: flex; flex-direction: column; min-width: 0; }
+.hub-matchup-totals > div + div { text-align: right; align-items: flex-end; }
+.hub-matchup-who { font-size: 0.8125rem; font-weight: 600; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.hub-matchup-num { font: 800 2.75rem/1 var(--hub-num); font-variant-numeric: tabular-nums; }
+.hub-matchup-basis, .hub-matchup-edge { margin: 0; }
+.hub-escape { margin: 0; padding: var(--space-m); border-radius: 12px; background: color-mix(in srgb, var(--hue-bowl, var(--accent)) 10%, var(--card)); border-left: 4px solid var(--hue-bowl, var(--accent)); }
+.hub-escape-down { border-left-color: var(--sit); }
+.hub-pairs { width: 100%; border-collapse: collapse; font-size: 0.875rem; table-layout: fixed; }
+.hub-pairs th, .hub-pairs td { padding: 7px 4px; border-top: 0.5px solid var(--stroke); text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hub-pairs thead th { border-top: 0; color: var(--text-2); font-weight: 600; font-size: 0.75rem; }
+.hub-pairs th:first-child { width: 2.75rem; }
+.hub-pairs .hub-num-col { width: 3.5rem; text-align: right; font: 600 1.0625rem var(--hub-num); }
+.hub-pairs thead .hub-num-col { font: 600 0.75rem var(--font-ui); }
+.hub-pairs td:last-child { text-align: right; }
+.hub-pair .hub-pair-mine, .hub-pair .hub-pair-theirs { color: var(--text-2); }
+tr.hub-pair-mine td.hub-pair-mine { color: var(--start); font-weight: 800; }
+tr.hub-pair-theirs td.hub-pair-theirs { color: var(--text); font-weight: 800; }
+.hub-matchup { container-type: inline-size; }
+@container (max-width: 420px) { .hub-pair-init { display: none; } }
+.hub-race { list-style: none; margin: 0; padding: 0; }
+.hub-race li { display: grid; grid-template-columns: 1fr 4rem 4rem; align-items: center; min-height: 40px; border-top: 0.5px solid var(--stroke); }
+.hub-race .hub-num-col { text-align: right; font: 600 1.125rem var(--hub-num); }
+.hub-race-you { font-weight: 700; }
+
+@media (max-width: 520px) {
+  .hub-row { grid-template-columns: 2.25rem minmax(0, 1fr) auto auto; gap: var(--space-xs) var(--space-s); }
+  .hub-row:not(:has(.hub-row-slot)) { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .hub-row-face { display: none; }
+  .hub-row-pts { font-size: 1.5rem; }
+  .hub-board, .hub-bench { padding-left: var(--space-m); padding-right: var(--space-m); }
+  .hub-team-head { padding: var(--space-m); }
+  .hub-team-actions .button { flex: 1 1 auto; justify-content: center; }
+  .hub-pairs .hub-num-col { width: 3rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hub-settle { animation: hub-fade 200ms ease-out both; }
+}

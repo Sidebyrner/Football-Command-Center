@@ -10,16 +10,17 @@ import type { BowlGame, GameKind } from '@core/toiletBowl/games'
 
 // MARK: - Route
 
-export type HubRoute = { view: 'games' } | { view: 'standings' } | { view: 'game'; id: string }
+export type HubRoute = { view: 'games' } | { view: 'standings' } | { view: 'team' } | { view: 'game'; id: string }
 
 function parseHash(hash: string): HubRoute {
   const h = hash.replace(/^#/, '')
   if (h === 'standings') return { view: 'standings' }
+  if (h === 'team') return { view: 'team' }
   const m = /^game=(.+)$/.exec(h)
   return m ? { view: 'game', id: decodeURIComponent(m[1]!) } : { view: 'games' }
 }
 
-const hashFor = (r: HubRoute) => (r.view === 'game' ? `#game=${encodeURIComponent(r.id)}` : r.view === 'standings' ? '#standings' : '')
+const hashFor = (r: HubRoute) => (r.view === 'game' ? `#game=${encodeURIComponent(r.id)}` : r.view === 'standings' ? '#standings' : r.view === 'team' ? '#team' : '')
 
 /** The hub's view, kept in the URL hash so Back and shared links work. */
 export function useHubRoute(): [HubRoute, (next: HubRoute) => void] {
@@ -35,7 +36,7 @@ export function useHubRoute(): [HubRoute, (next: HubRoute) => void] {
       window.history.pushState(window.history.state, '', url)
       setRoute(next)
     })
-    if (next.view === 'game' || next.view === 'standings') window.scrollTo({ top: 0 })
+    if (next.view !== 'games') window.scrollTo({ top: 0 })
   }, [])
   return [route, go]
 }
@@ -55,6 +56,24 @@ export function withViewTransition(update: () => void) {
 
 /** A valid CSS ident for a game's shared element. */
 export const transitionName = (gameID: string) => `bowl-game-${gameID.replace(/[^a-zA-Z0-9-]/g, '-')}`
+
+// MARK: - The league clock
+
+/**
+ * The server's clock, kept running: `state.now` plus the time since that state
+ * arrived, re-read every `everyMs`. Locks follow this, never the device's own
+ * clock (which can be wrong, or faked in dev with `?now=`).
+ */
+export function useHubNow(serverNow: number, everyMs = 15_000): number {
+  const arrived = useRef({ server: serverNow, at: performance.now() })
+  if (arrived.current.server !== serverNow) arrived.current = { server: serverNow, at: performance.now() }
+  const [, tick] = useState(0)
+  useEffect(() => {
+    const id = window.setInterval(() => tick((t) => t + 1), everyMs)
+    return () => window.clearInterval(id)
+  }, [everyMs])
+  return arrived.current.server + (performance.now() - arrived.current.at)
+}
 
 // MARK: - Motion
 
