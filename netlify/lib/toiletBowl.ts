@@ -9,10 +9,11 @@
  */
 import { createHmac, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
 import {
-  bowlStanding, checkLineup, effectiveTotal, firstKickoff, lineupFromSleeper, lineupTotal, positionsFromSleeper,
+  bowlStanding, checkLineup, effectiveTotal, firstKickoff, isLocked, lineupFromSleeper, lineupTotal, positionsFromSleeper,
   restrictToRoster, sewerLineMembers, startingSlots, weekKickoffs,
   type BowlPlayer, type BracketMatch, type Lineup, type ScheduleGame,
 } from '../../src/core/toiletBowl/rules'
+import { cupHolder, cupStanding, placementLabel, sleeperGame, weekAwards, type HallEntry } from '../../src/core/toiletBowl/cup'
 import { BOWL_LEAGUE_ID, CLAIM_PARAM, type AdminAction, type BowlState, type BowlTeam, type BowlWeek, type BowlWeekLineup } from '../../src/core/toiletBowl/api'
 import { scoreSleeperStats } from '../../src/core/SleeperStatScoring'
 
@@ -61,6 +62,13 @@ interface FrozenRosters {
   rosters: Record<number, BowlPlayer[]>
 }
 
+/** A Sewer Line team's roster, frozen at the first kickoff of the first week the hub runs their lineup. */
+interface SewerRoster {
+  week: number
+  frozenAt: number
+  players: BowlPlayer[]
+}
+
 interface SavedLineup {
   lineup: Lineup
   updatedAt: number
@@ -87,6 +95,8 @@ const keys = {
   frozen: 'rosters',
   players: 'players',
   lineup: (week: number, rosterID: number) => `lineup-${week}-${rosterID}`,
+  sewerRoster: (rosterID: number) => `sewer-roster-${rosterID}`,
+  hall: 'hall',
   final: (week: number) => `final-${week}`,
 }
 
@@ -314,6 +324,22 @@ async function bowlRosters(deps: BowlDeps, league: League, freezeAt: number | un
   return { rosters }
 }
 
+/**
+ * A Sewer Line team's roster for a week the hub runs their lineup. Their
+ * Sleeper season isn't over when they're knocked out (pickups still happen
+ * through their placement game), so it freezes later than the bowl's: at the
+ * first kickoff of the first week the hub runs them, copied from Sleeper's own
+ * record of that week.
+ */
+async function sewerRoster(deps: BowlDeps, league: League, rosterID: number, week: number, started: boolean, weekRecord: string[] | undefined, now: number): Promise<BowlPlayer[]> {
+  const stored = await deps.store.get<SewerRoster>(keys.sewerRoster(rosterID))
+  if (stored?.players) return stored.players
+  const ids = weekRecord?.length ? weekRecord : league.liveRosters[rosterID] ?? []
+  const players = (await withMeta(deps, { [rosterID]: ids }))[rosterID] ?? []
+  if (started) await deps.store.set(keys.sewerRoster(rosterID), { week, frozenAt: now, players } satisfies SewerRoster)
+  return players
+}
+
 // MARK: - Building the state
 
 async function buildState(deps: BowlDeps, now: number, viewer: { you?: number; admin: boolean; needsAdminSetup?: boolean }): Promise<{ state: BowlState; league: League; config: BowlConfig }> {
@@ -336,20 +362,35 @@ async function buildState(deps: BowlDeps, now: number, viewer: { you?: number; a
     const playing = [...league.bowl, ...sewer]
 
     const lineups: Record<number, BowlWeekLineup> = {}
+    const weekRosters: Record<number, BowlPlayer[]> = {}
+    const empty = () => league.slots.map(() => null) as Lineup
     for (const rid of playing) {
-      const roster = rosters[rid] ?? []
       const fromSleeper = lineupFromSleeper(byRoster.get(rid)?.starters ?? undefined, league.slots.length)
+      // A Sewer team still playing a Sleeper placement game this week: the hub
+      // mirrors Sleeper, so the two scores always agree.
+      const game = league.bowl.includes(rid) ? undefined : sleeperGame(league.bracket, rid, week, league.firstWeek)
+      if (game) {
+        const ids = byRoster.get(rid)?.players ?? league.liveRosters[rid] ?? []
+        weekRosters[rid] = (await withMeta(deps, { [rid]: ids }))[rid] ?? []
+        lineups[rid] = { lineup: fromSleeper ?? empty(), source: 'sleeperGame', editable: false, sleeperGame: placementLabel(game.p) }
+        continue
+      }
+      const roster = league.bowl.includes(rid)
+        ? rosters[rid] ?? []
+        : await sewerRoster(deps, league, rid, week, started, byRoster.get(rid)?.players ?? undefined, now)
+      weekRosters[rid] = roster
       const saved = hubOpen ? await deps.store.get<SavedLineup>(keys.lineup(week, rid)) : null
+      const editable = hubOpen
       if (!hubOpen) {
-        lineups[rid] = fromSleeper ? { lineup: fromSleeper, source: 'sleeper' } : { lineup: league.slots.map(() => null), source: 'none' }
+        lineups[rid] = { lineup: fromSleeper ?? empty(), source: fromSleeper ? 'sleeper' : 'none', editable }
       } else if (saved) {
-        lineups[rid] = { lineup: saved.lineup, source: 'hub', updatedAt: saved.updatedAt }
+        lineups[rid] = { lineup: saved.lineup, source: 'hub', updatedAt: saved.updatedAt, editable }
       } else if (fromSleeper && fromSleeper.some(Boolean)) {
-        lineups[rid] = { lineup: restrictToRoster(fromSleeper, roster), source: 'sleeper' }
+        lineups[rid] = { lineup: restrictToRoster(fromSleeper, roster), source: 'sleeper', editable }
       } else if (previous[rid]) {
-        lineups[rid] = { lineup: restrictToRoster(previous[rid]!, roster), source: 'carried' }
+        lineups[rid] = { lineup: restrictToRoster(previous[rid]!, roster), source: 'carried', editable }
       } else {
-        lineups[rid] = { lineup: league.slots.map(() => null), source: 'none' }
+        lineups[rid] = { lineup: empty(), source: 'none', editable }
       }
     }
 
@@ -360,9 +401,13 @@ async function buildState(deps: BowlDeps, now: number, viewer: { you?: number; a
     // for these teams. Sleeper's number is only the fallback.
     const sleeperPoints: Record<string, number> = {}
     for (const m of matchups) Object.assign(sleeperPoints, m.players_points ?? {})
-    const inLineups = [...new Set(playing.flatMap((rid) => lineups[rid]!.lineup).filter((id): id is string => Boolean(id)))]
+    // Bench players too, for Bench Blunder.
+    const everyone = [...new Set(playing.flatMap((rid) => [
+      ...lineups[rid]!.lineup.filter((id): id is string => Boolean(id)),
+      ...(weekRosters[rid] ?? []).map((p) => p.id),
+    ]))]
     const points: Record<string, number> = hubOpen ? {} : { ...sleeperPoints }
-    const toScore = inLineups.filter((id) => points[id] === undefined)
+    const toScore = everyone.filter((id) => points[id] === undefined)
     if (started && toScore.length) {
       const stats = await getJSON<Record<string, Record<string, number>>>(deps, `${SLEEPER}/stats/nfl/regular/${league.season}/${week}`).catch(() => ({}) as Record<string, Record<string, number>>)
       for (const id of toScore) points[id] = stats[id] ? scoreSleeperStats(stats[id]!, league.scoring).points : (sleeperPoints[id] ?? 0)
@@ -371,11 +416,28 @@ async function buildState(deps: BowlDeps, now: number, viewer: { you?: number; a
     const live: Record<number, number> = {}
     for (const rid of playing) live[rid] = lineupTotal(lineups[rid]!.lineup, points)
     const final = await deps.store.get<WeekFinal>(keys.final(week))
+    const finalTotals = final?.stampedAt ? final.totals : undefined
+    const overrides = final && Object.keys(final.overrides).length ? final.overrides : undefined
+
+    const playerByID = new Map(Object.values(weekRosters).flat().map((p) => [p.id, p]))
+    const awards = started
+      ? weekAwards({
+          teams: playing,
+          slots: league.slots,
+          lineups: Object.fromEntries(playing.map((r) => [r, lineups[r]!.lineup])),
+          rosters: weekRosters,
+          points,
+          totals: Object.fromEntries(playing.map((r) => [r, effectiveTotal({ live: live[r], final: finalTotals?.[r], override: overrides?.[r] }) ?? 0])),
+          played: (id) => isLocked(playerByID.get(id), kickoffs, now),
+        })
+      : undefined
+
     weekData[week] = {
-      week, kickoffs, firstKickoff: firstKickoff(kickoffs), hubOpen, points, lineups, live, sewer,
-      final: final?.stampedAt ? final.totals : undefined,
-      overrides: final && Object.keys(final.overrides).length ? final.overrides : undefined,
+      week, kickoffs, firstKickoff: firstKickoff(kickoffs), hubOpen, points, lineups, rosters: weekRosters, live, sewer,
+      final: finalTotals,
+      overrides,
       stampedAt: final?.stampedAt,
+      awards,
     }
     previous = Object.fromEntries(Object.entries(lineups).map(([r, l]) => [Number(r), l.lineup]))
   }
@@ -390,6 +452,30 @@ async function buildState(deps: BowlDeps, now: number, viewer: { you?: number; a
     },
     isFinal: (w) => Boolean(weekData[w]?.stampedAt),
   })
+
+  const cupWeek = league.weeks[league.weeks.length - 1]!
+  const cupData = weekData[cupWeek]!
+  const cup = cupStanding({
+    week: cupWeek,
+    teams: cupData.sewer,
+    total: (r) => effectiveTotal({ live: cupData.live[r], final: cupData.final?.[r], override: cupData.overrides?.[r] }),
+    started: Boolean(cupData.stampedAt) || (cupData.firstKickoff ?? Infinity) <= now,
+    decided: Boolean(cupData.stampedAt),
+  })
+  // This season's line in the Hall of Flush follows the stamped results; past
+  // seasons stay as they were written. Saved only when it changes.
+  const team = (r: number | undefined) => (r === undefined ? undefined : { name: league.teams[r]?.name ?? `Team ${r}`, ...(league.teams[r]?.owner ? { owner: league.teams[r]!.owner } : {}) })
+  const entry: HallEntry = { season: league.season }
+  if (standing.decided && standing.onTheBowl !== undefined) entry.bowlLoser = team(standing.onTheBowl)
+  if (cup.decided && cup.winner !== undefined) entry.cupWinner = team(cup.winner)
+  if (cup.decided && cup.sewerRat !== undefined) entry.sewerRat = team(cup.sewerRat)
+  const stored = (await deps.store.get<Record<string, HallEntry>>(keys.hall)) ?? {}
+  const seasonKey = String(league.season)
+  const next = { ...stored }
+  if (entry.bowlLoser || entry.cupWinner || entry.sewerRat) next[seasonKey] = entry
+  else delete next[seasonKey]
+  if (JSON.stringify(next[seasonKey] ?? null) !== JSON.stringify(stored[seasonKey] ?? null)) await deps.store.set(keys.hall, next)
+  const hall = Object.values(next).sort((a, b) => b.season - a.season)
 
   const state: BowlState = {
     season: league.season,
@@ -407,6 +493,9 @@ async function buildState(deps: BowlDeps, now: number, viewer: { you?: number; a
     rosters,
     weekData,
     standing,
+    cup,
+    hall,
+    cupHolder: cupHolder(hall),
     you: viewer.you,
     admin: viewer.admin ? { emails: config.emails } : undefined,
     needsAdminSetup: viewer.needsAdminSetup || undefined,
@@ -513,8 +602,11 @@ export async function handleBowl(request: Request, given: BowlDeps): Promise<Res
       if (data.stampedAt) return json({ error: `Week ${week} is final.` }, 409)
       const current = data.lineups[you]
       if (!current) return json({ error: `Your team isn't in the bowl or the Sewer Line in week ${week}.` }, 403)
+      if (!current.editable) {
+        return json({ error: current.sleeperGame ? `You play ${current.sleeperGame} in Sleeper this week, so set that lineup in Sleeper.` : `Week ${week} runs on Sleeper; set that lineup there.` }, 409)
+      }
       const next = lineup.map((id) => (typeof id === 'string' && id ? id : null))
-      const check = checkLineup({ slots: state.slots, next, previous: current.lineup, roster: state.rosters[you] ?? [], kickoffs: data.kickoffs, now })
+      const check = checkLineup({ slots: state.slots, next, previous: current.lineup, roster: data.rosters[you] ?? state.rosters[you] ?? [], kickoffs: data.kickoffs, now })
       if (!check.ok) return json({ error: check.error }, 409)
       await deps.store.set(keys.lineup(week!, you), { lineup: next, updatedAt: now } satisfies SavedLineup)
       return json({ ok: true })
@@ -581,6 +673,8 @@ async function runAdmin(deps: BowlDeps, now: number, config: BowlConfig, a: Admi
       const begun = (firstKickoff(kickoffs) ?? Infinity) <= now
       const rosters = await withMeta(deps, await rosterIDsForFreeze(deps, league, begun))
       await deps.store.set(keys.frozen, { frozenAt: now, rosters } satisfies FrozenRosters)
+      // Sewer teams' rosters re-freeze on their own at their next hub week.
+      await Promise.all(Object.keys(league.teams).map((r) => deps.store.set(keys.sewerRoster(Number(r)), null)))
       return { ok: true }
     }
     default:

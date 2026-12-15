@@ -41,6 +41,12 @@
 .bowl-sewer-row { display: flex; align-items: center; gap: 8px; min-height: 44px; border-top: 0.5px solid var(--stroke); }
 .bowl-sewer-row:first-child { border-top: 0; }
 .bowl-sewer-row > .t-body:first-child { flex: 1; }
+.bowl-row-note { display: block; }
+.bowl-win-tag { display: inline-flex; align-items: center; gap: 3px; padding: 1px 7px; border-radius: 999px; font-weight: 700; color: var(--start); background: color-mix(in srgb, var(--start) 12%, var(--card)); white-space: nowrap; }
+.bowl-badge { margin-left: 4px; }
+
+.bowl-awards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--space-m); }
+.bowl-award { display: flex; flex-direction: column; gap: 2px; }
 
 .bowl-claim { display: flex; flex-direction: column; gap: var(--space-s); }
 .bowl-claim-row { display: flex; flex-wrap: wrap; gap: var(--space-s); align-items: center; }

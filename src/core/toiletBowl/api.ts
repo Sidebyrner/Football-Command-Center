@@ -3,6 +3,7 @@
  * Shared so both sides agree on the shape.
  */
 import type { BowlPlayer, BowlStanding, Lineup } from './rules'
+import type { CupStanding, HallEntry, HallTeam, WeekAwards } from './cup'
 
 export const BOWL_ENDPOINT = '/.netlify/functions/toilet-bowl'
 
@@ -17,13 +18,17 @@ export interface BowlTeam {
   avatar?: string
 }
 
-/** Where a week's lineup came from. */
-export type LineupSource = 'hub' | 'sleeper' | 'carried' | 'none'
+/** Where a week's lineup came from. `sleeperGame`: the team plays a Sleeper placement game that week, so the hub mirrors it. */
+export type LineupSource = 'hub' | 'sleeper' | 'carried' | 'none' | 'sleeperGame'
 
 export interface BowlWeekLineup {
   lineup: Lineup
   source: LineupSource
   updatedAt?: number
+  /** The manager can change it here this week. */
+  editable: boolean
+  /** "the 5th-place game", when the team still plays one in Sleeper this week. */
+  sleeperGame?: string
 }
 
 export interface BowlWeek {
@@ -36,6 +41,8 @@ export interface BowlWeek {
   /** Points per player ID, league scoring. */
   points: Record<string, number>
   lineups: Record<number, BowlWeekLineup>
+  /** Each playing team's roster this week (Sewer teams' can differ from the bowl freeze). */
+  rosters: Record<number, BowlPlayer[]>
   live: Record<number, number>
   /** The admin's Tuesday stamp, once made. */
   final?: Record<number, number>
@@ -43,6 +50,8 @@ export interface BowlWeek {
   stampedAt?: number
   /** Playoff teams knocked out before this week. */
   sewer: number[]
+  /** Once the week has kicked off. */
+  awards?: WeekAwards
 }
 
 export interface BowlState {
@@ -62,6 +71,12 @@ export interface BowlState {
   rosters: Record<number, BowlPlayer[]>
   weekData: Record<number, BowlWeek>
   standing: BowlStanding
+  /** The Plunger Cup: places 3–6, decided in the last week. */
+  cup: CupStanding
+  /** Past seasons' results, newest first. */
+  hall: HallEntry[]
+  /** Carries the 🪠 until next season's cup. */
+  cupHolder?: HallTeam
   /** The signed-in manager's team, when the request carried a valid link token. */
   you?: number
   /** Present only for the admin. */
