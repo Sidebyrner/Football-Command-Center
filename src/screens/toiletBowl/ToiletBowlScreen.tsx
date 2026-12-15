@@ -23,7 +23,7 @@ const pts = (v: number | undefined) => (v === undefined ? '–' : v.toFixed(2))
 const errorText = (e: unknown) => (e instanceof BowlError || e instanceof Error ? e.message : String(e))
 
 export function ToiletBowlScreen() {
-  const { state, error, loading, reload } = useBowlState()
+  const { state, error, notice, reload } = useBowlState()
   const [weekKey, setWeekKey] = useState<string>()
 
   if (!state) {
@@ -37,6 +37,9 @@ export function ToiletBowlScreen() {
     <div className="bowl" style={{ '--hue-bowl': 'var(--hue-team)' } as CSSProperties}>
       <BowlHero state={state} name={name} />
       {error && <InlineErrorBanner message={error} />}
+      {notice && state.you === undefined && (
+        <Callout tone="caution"><p className="t-body" style={{ margin: 0 }}>{notice}</p></Callout>
+      )}
       {state.isVoid && (
         <Callout tone="caution">
           <p className="t-body" style={{ margin: 0 }}>
@@ -426,14 +429,16 @@ function AdminPanel({ state, name, onChange }: { state: BowlState; name: (r?: nu
   }
 
   return (
-    <details className="bowl-admin">
+    <details className="bowl-admin" open={state.needsAdminSetup || undefined}>
       <summary className="t-meta muted"><ShieldCheck size={13} aria-hidden /> Commissioner tools</summary>
       <div className="bowl-admin-body">
-        {!state.admin ? (
+        {state.needsAdminSetup ? (
+          <AdminSetup onDone={onChange} />
+        ) : !state.admin ? (
           <form className="bowl-claim-row" onSubmit={(e) => { e.preventDefault(); setAdminToken(token.trim() || undefined); void onChange() }}>
-            <input type="password" aria-label="Admin token" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} placeholder="Admin token" />
+            <input type="password" aria-label="Commissioner password" autoComplete="current-password" value={token} onChange={(e) => setToken(e.target.value)} placeholder="Commissioner password" />
             <button type="submit" className="button">Unlock</button>
-            {hasToken && <span className="t-meta" style={{ color: 'var(--sit)' }}>That admin token didn’t work.</span>}
+            {hasToken && <span className="t-meta" style={{ color: 'var(--sit)' }}>That password didn’t work.</span>}
           </form>
         ) : (
           <>
@@ -446,6 +451,47 @@ function AdminPanel({ state, name, onChange }: { state: BowlState; name: (r?: nu
         )}
       </div>
     </details>
+  )
+}
+
+/** First visit: set the commissioner password, which also signs this device in. */
+function AdminSetup({ onDone }: { onDone: () => Promise<void> }) {
+  const [password, setPassword] = useState('')
+  const [confirm, setConfirm] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string>()
+  const mismatch = confirm.length > 0 && confirm !== password
+
+  const submit = async () => {
+    if (password.length < 8) { setError('Use at least 8 characters.'); return }
+    if (password !== confirm) { setError('The two passwords don’t match.'); return }
+    setBusy(true)
+    setError(undefined)
+    try {
+      await bowlAPI.setup(password)
+      setAdminToken(password)
+      await onDone()
+    } catch (e) {
+      setError(errorText(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <form className="bowl-fieldset" onSubmit={(e) => { e.preventDefault(); void submit() }}>
+      <legend className="t-section">Set the commissioner password</legend>
+      <p className="t-meta muted" style={{ margin: 0 }}>
+        No one runs this hub yet. Whoever sets the password first becomes the commissioner. It can’t be reset from the page, so keep it somewhere safe.
+      </p>
+      <label className="t-meta muted" htmlFor="bowl-setup-pw">Password (at least 8 characters)</label>
+      <input id="bowl-setup-pw" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+      <label className="t-meta muted" htmlFor="bowl-setup-confirm">Type it again</label>
+      <input id="bowl-setup-confirm" type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)}
+        aria-invalid={mismatch || undefined} />
+      {(error || mismatch) && <p className="t-meta" role="alert" style={{ margin: 0, color: 'var(--sit)' }}>{error ?? 'The two passwords don’t match.'}</p>}
+      <div><button type="submit" className="button primary" disabled={busy || !password || !confirm}>{busy ? 'Saving…' : 'Set password'}</button></div>
+    </form>
   )
 }
 

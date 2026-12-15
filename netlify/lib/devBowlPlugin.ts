@@ -42,8 +42,8 @@ export function devBowlPlugin(root: string): Plugin {
         const response: Response = await handleBowl(request, {
           store,
           env: {
-            secret: process.env.TOILET_BOWL_SECRET ?? 'dev-secret',
-            adminToken: process.env.TOILET_BOWL_ADMIN_TOKEN ?? 'dev-admin',
+            secret: process.env.TOILET_BOWL_SECRET,
+            adminToken: process.env.TOILET_BOWL_ADMIN_TOKEN,
             siteURL: origin,
             leagueID: process.env.TOILET_BOWL_LEAGUE_ID,
             dev: true,

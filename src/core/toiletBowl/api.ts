@@ -66,6 +66,8 @@ export interface BowlState {
   you?: number
   /** Present only for the admin. */
   admin?: { emails: Record<number, string> }
+  /** No commissioner password yet: the page offers to set one. */
+  needsAdminSetup?: boolean
 }
 
 export type AdminAction =

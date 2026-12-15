@@ -7,7 +7,7 @@
  * Everything else comes from Sleeper on demand: the league, rosters (until
  * they freeze), weekly starters and every rostered player's points.
  */
-import { createHmac, timingSafeEqual } from 'node:crypto'
+import { createHmac, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
 import {
   bowlStanding, checkLineup, effectiveTotal, firstKickoff, lineupFromSleeper, lineupTotal, positionsFromSleeper,
   restrictToRoster, sewerLineMembers, startingSlots, weekKickoffs,
@@ -25,8 +25,9 @@ export interface BowlStore {
 }
 
 export interface BowlEnv {
-  /** Signs managers' link tokens. Required. */
-  secret: string
+  /** Signs managers' link tokens. Optional: without it the server makes one and keeps it in the store. */
+  secret?: string
+  /** Optional: without it the first commissioner sets a password on the page. */
   adminToken?: string
   resendKey?: string
   /** `Toilet Bowl <bowl@example.com>`; Resend needs the domain verified. */
@@ -73,7 +74,15 @@ interface WeekFinal {
 
 type PlayerMeta = Record<string, { name: string; positions: BowlPlayer['positions']; team?: string }>
 
+/** The server's own secrets, created on first use so the site needs no setup in Netlify. */
+interface BowlAuth {
+  secret: string
+  /** scrypt of the commissioner password, set once from the page. */
+  admin?: { salt: string; hash: string }
+}
+
 const keys = {
+  auth: 'auth',
   config: 'config',
   frozen: 'rosters',
   players: 'players',
@@ -126,7 +135,7 @@ const json = (body: unknown, status = 200) =>
 // MARK: - Tokens
 
 function sign(env: BowlEnv, payload: string): string {
-  return createHmac('sha256', env.secret).update(payload).digest('base64url')
+  return createHmac('sha256', env.secret!).update(payload).digest('base64url')
 }
 
 function teamToken(env: BowlEnv, leagueID: string, rosterID: number, gen: number): string {
@@ -154,10 +163,25 @@ function bearer(request: Request): string | undefined {
   return h.startsWith('Bearer ') ? h.slice(7).trim() : undefined
 }
 
-function isAdmin(env: BowlEnv, request: Request): boolean {
+const hashPassword = (password: string, salt: string) => scryptSync(password, salt, 32).toString('base64url')
+
+function isAdmin(env: BowlEnv, auth: BowlAuth, request: Request): boolean {
   const token = request.headers.get('x-bowl-admin') ?? undefined
-  return Boolean(env.adminToken && token && safeEqual(token, env.adminToken))
+  if (!token) return false
+  if (env.adminToken) return safeEqual(token, env.adminToken)
+  return Boolean(auth.admin && safeEqual(hashPassword(token, auth.admin.salt), auth.admin.hash))
 }
+
+/** The stored secrets, created the first time anything asks. */
+async function loadAuth(store: BowlStore): Promise<BowlAuth> {
+  const existing = await store.get<BowlAuth>(keys.auth)
+  if (existing?.secret) return existing
+  await store.set(keys.auth, { secret: randomBytes(32).toString('base64url') } satisfies BowlAuth)
+  // Read back, so two first requests racing each other settle on whichever write won.
+  return (await store.get<BowlAuth>(keys.auth))!
+}
+
+export const MIN_ADMIN_PASSWORD = 8
 
 // MARK: - The league, assembled
 
@@ -269,7 +293,7 @@ async function bowlRosters(deps: BowlDeps, league: League, freezeAt: number | un
 
 // MARK: - Building the state
 
-async function buildState(deps: BowlDeps, now: number, viewer: { you?: number; admin: boolean }): Promise<{ state: BowlState; league: League; config: BowlConfig }> {
+async function buildState(deps: BowlDeps, now: number, viewer: { you?: number; admin: boolean; needsAdminSetup?: boolean }): Promise<{ state: BowlState; league: League; config: BowlConfig }> {
   const league = await loadLeague(deps)
   const config = { ...DEFAULT_CONFIG, ...((await deps.store.get<BowlConfig>(keys.config)) ?? {}) }
   const kickoffsByWeek: Record<number, Record<string, number>> = {}
@@ -357,6 +381,7 @@ async function buildState(deps: BowlDeps, now: number, viewer: { you?: number; a
     standing,
     you: viewer.you,
     admin: viewer.admin ? { emails: config.emails } : undefined,
+    needsAdminSetup: viewer.needsAdminSetup || undefined,
   }
   return { state, league, config }
 }
@@ -395,8 +420,15 @@ async function body<T>(request: Request): Promise<T> {
   }
 }
 
-export async function handleBowl(request: Request, deps: BowlDeps): Promise<Response> {
-  if (!deps.env.secret) return json({ error: 'The Toilet Bowl is not set up on this server yet.' }, 503)
+export async function handleBowl(request: Request, given: BowlDeps): Promise<Response> {
+  let auth: BowlAuth
+  try {
+    auth = await loadAuth(given.store)
+  } catch {
+    return json({ error: 'The Toilet Bowl’s storage is unavailable right now. Try again in a minute.' }, 503)
+  }
+  const deps: BowlDeps = { ...given, env: { ...given.env, secret: given.env.secret || auth.secret } }
+  const needsAdminSetup = !deps.env.adminToken && !auth.admin
   const url = new URL(request.url)
   const op = url.searchParams.get('op') ?? 'state'
   const fakeNow = deps.env.dev ? Number(url.searchParams.get('now')) : NaN
@@ -406,11 +438,23 @@ export async function handleBowl(request: Request, deps: BowlDeps): Promise<Resp
   try {
     const config = { ...DEFAULT_CONFIG, ...((await deps.store.get<BowlConfig>(keys.config)) ?? {}) }
     const you = verifyTeamToken(deps.env, leagueID, config, bearer(request))
-    const admin = isAdmin(deps.env, request)
+    const admin = isAdmin(deps.env, auth, request)
+
+    // First visit: whoever sets the commissioner password becomes the admin. Once set, this is closed.
+    if (op === 'setup' && request.method === 'POST') {
+      if (!needsAdminSetup) return json({ error: 'The commissioner password is already set.' }, 409)
+      const { password } = await body<{ password?: string }>(request)
+      if (typeof password !== 'string' || password.length < MIN_ADMIN_PASSWORD) {
+        return json({ error: `Use at least ${MIN_ADMIN_PASSWORD} characters.` }, 400)
+      }
+      const salt = randomBytes(16).toString('base64url')
+      await deps.store.set(keys.auth, { ...auth, admin: { salt, hash: hashPassword(password, salt) } } satisfies BowlAuth)
+      return json({ ok: true })
+    }
 
     if (op === 'state' && request.method === 'GET') {
       if (bearer(request) && you === undefined) return json({ error: 'That sign-in link is no longer valid. Ask for a new one.' }, 401)
-      const { state } = await buildState(deps, now, { you, admin })
+      const { state } = await buildState(deps, now, { you, admin, needsAdminSetup })
       return json(state)
     }
 
