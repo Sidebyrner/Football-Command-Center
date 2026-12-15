@@ -1,0 +1,81 @@
+/* Toilet Bowl hub. Colours and type come from tokens.css. */
+.bowl { display: flex; flex-direction: column; gap: var(--space-xl); }
+.bowl .num { font-variant-numeric: tabular-nums; text-align: right; }
+.bowl .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.bowl-scoreboard { overflow-x: auto; }
+.bowl-scoreboard table { width: 100%; border-collapse: collapse; }
+.bowl-scoreboard th, .bowl-scoreboard td { padding: 8px 6px; text-align: left; vertical-align: middle; }
+.bowl-scoreboard thead th { border-bottom: 0.5px solid var(--stroke); vertical-align: bottom; }
+.bowl-scoreboard tbody tr + tr th, .bowl-scoreboard tbody tr + tr td { border-top: 0.5px solid var(--stroke); }
+.bowl-scoreboard tbody th { font-weight: 600; }
+.bowl-scoreboard .num { text-align: right; }
+.bowl-status { display: block; font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--text-2); }
+.bowl-status-start { color: var(--start); }
+.bowl-status-caution { color: var(--caution); }
+.bowl-struck { text-decoration: line-through; }
+.bowl-low-tag { display: inline-flex; align-items: center; gap: 3px; margin-left: 8px; padding: 1px 7px; border-radius: 999px; font-weight: 700; color: var(--sit); background: color-mix(in srgb, var(--sit) 12%, var(--card)); white-space: nowrap; }
+
+.bowl-matchup { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: var(--space-m); }
+.bowl-lineup-head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-s); margin-bottom: var(--space-s); }
+.bowl-slots { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.bowl-slot { display: flex; align-items: center; gap: 8px; min-height: 36px; border-top: 0.5px solid var(--stroke); }
+.bowl-slot:first-child { border-top: 0; }
+.bowl-slot-label { width: 34px; flex: none; }
+.bowl-slot-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; }
+.bowl-slot-pts { min-width: 52px; }
+
+.bowl-slot-edit { min-height: 48px; }
+.bowl-select {
+  flex: 1; min-width: 0; min-height: 44px; padding: 6px 10px; border-radius: 10px;
+  border: 1px solid var(--stroke); background: var(--card); color: var(--text); font: inherit;
+}
+.bowl-select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.bowl-bench { margin-top: var(--space-s); }
+.bowl-bench summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
+.bowl-bench ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+.bowl-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-s); margin-top: var(--space-m); }
+.bowl-actions .button, .bowl-claim .button, .bowl-admin .button { min-height: 44px; }
+
+.bowl-sewer { display: flex; flex-direction: column; }
+.bowl-sewer-row { display: flex; align-items: center; gap: 8px; min-height: 44px; border-top: 0.5px solid var(--stroke); }
+.bowl-sewer-row:first-child { border-top: 0; }
+.bowl-sewer-row > .t-body:first-child { flex: 1; }
+
+.bowl-claim { display: flex; flex-direction: column; gap: var(--space-s); }
+.bowl-claim-row { display: flex; flex-wrap: wrap; gap: var(--space-s); align-items: center; }
+.bowl input:not([type='checkbox']), .bowl textarea {
+  flex: 1; min-width: 200px; min-height: 44px; padding: 8px 12px; border-radius: 10px;
+  border: 1px solid var(--stroke); background: var(--card); color: var(--text); font: inherit;
+}
+.bowl textarea { width: 100%; box-sizing: border-box; resize: vertical; }
+.bowl input:focus-visible, .bowl textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.bowl-signed-in { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.bowl-link-button { appearance: none; border: 0; background: none; padding: 0 4px; min-height: 44px; font: inherit; color: var(--accent); cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
+.bowl-link-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+
+.bowl-admin summary { cursor: pointer; list-style: none; display: inline-flex; align-items: center; gap: 5px; min-height: 44px; }
+.bowl-admin summary::-webkit-details-marker { display: none; }
+.bowl-admin-body { display: flex; flex-direction: column; gap: var(--space-l); padding-top: var(--space-s); }
+.bowl-fieldset { border: 0.5px solid var(--stroke); border-radius: var(--radius-card); padding: var(--space-m); margin: 0; display: flex; flex-direction: column; gap: var(--space-s); }
+.bowl-fieldset legend { padding: 0 6px; }
+.bowl-admin-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-s); }
+.bowl-admin-row > label, .bowl-admin-row > span:first-child { min-width: 160px; }
+.bowl-admin-week { display: flex; flex-direction: column; gap: 6px; padding-top: var(--space-s); border-top: 0.5px solid var(--stroke); }
+.bowl-toggle { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.bowl-toggle input { width: 20px; height: 20px; }
+.bowl-wrap { overflow-wrap: anywhere; }
+
+@media (max-width: 480px) {
+  .bowl .bowl-scoreboard { padding-left: var(--space-s); padding-right: var(--space-s); }
+  .bowl-scoreboard table { table-layout: fixed; }
+  .bowl-scoreboard thead th:first-child { width: 30%; }
+  .bowl-scoreboard th, .bowl-scoreboard td { padding: 8px 2px; font-size: 0.875rem; overflow-wrap: anywhere; }
+  .bowl-scoreboard td.t-section { font-weight: 700; }
+  .bowl-scoreboard thead th { font-size: 0.625rem; }
+  .bowl-status { font-size: 0.625rem; }
+  .bowl-scoreboard tbody th { font-size: 0.875rem; }
+  .bowl-low-tag { margin-left: 0; margin-top: 2px; }
+  .bowl-admin-row > label, .bowl-admin-row > span:first-child { min-width: 100%; }
+}

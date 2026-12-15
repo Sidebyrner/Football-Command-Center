@@ -3,12 +3,16 @@
  * `RootView.Screen` and `PhoneHub` (apple/…/Views/RootView.swift,
  * Views/Shell/ShellLayout.swift). On the web each screen also has a URL.
  */
+import { BOWL_LEAGUE_ID } from '@core/toiletBowl/api'
+
 export type Screen =
   | 'board' | 'dashboard' | 'injuries' | 'discovery' | 'planning' | 'waivers' | 'trades'
   | 'idpStream' | 'wrStream' | 'teStream' | 'rbStream' | 'qbStream' | 'dstStream' | 'kStream'
   | 'matchup' | 'sitStart' | 'decide' | 'settings'
   /** Web-only tools from the original web app: draft day, research, rankings, odds. */
   | 'draft' | 'draftPlan' | 'research' | 'powerRankings' | 'odds'
+  /** Web-only: one league's Toilet Bowl hub (src/screens/toiletBowl). */
+  | 'toiletBowl'
 
 export const screenTitle: Record<Screen, string> = {
   board: 'Board', dashboard: 'My Team', injuries: 'Injuries', discovery: 'Discover',
@@ -16,14 +20,26 @@ export const screenTitle: Record<Screen, string> = {
   wrStream: 'WR Stream', teStream: 'TE Stream', rbStream: 'RB Stream', qbStream: 'QB Stream', dstStream: 'D/ST Stream',
   kStream: 'K Stream', matchup: 'Matchup', sitStart: 'Sit/Start', decide: 'Decide', settings: 'Settings',
   draft: 'Draft', draftPlan: 'Draft Plan', research: 'Research', powerRankings: 'Power Rankings', odds: 'Odds',
+  toiletBowl: 'Toilet Bowl',
 }
 
 /**
  * The web-only tools, in sidebar order. Not a phone tab: on a phone they open
  * from My Team, and live under the Team hub.
  */
-export const toolScreens: readonly Screen[] = ['draft', 'draftPlan', 'research', 'powerRankings', 'odds']
+export const toolScreens: readonly Screen[] = ['draft', 'draftPlan', 'research', 'powerRankings', 'odds', 'toiletBowl']
 export const isToolScreen = (s: Screen) => toolScreens.includes(s)
+
+/** Tools built for one league only, and that league's ID. */
+const LEAGUE_ONLY_TOOLS: Partial<Record<Screen, string>> = { toiletBowl: BOWL_LEAGUE_ID }
+
+/** The tools to list for a saved league: league-only tools show only in their league. */
+export function toolScreensFor(leagueID: string | undefined): Screen[] {
+  return toolScreens.filter((s) => LEAGUE_ONLY_TOOLS[s] === undefined || LEAGUE_ONLY_TOOLS[s] === leagueID)
+}
+
+/** Screens that open without a saved league (anyone with the link can follow the bowl). */
+export const opensWithoutSetup = (s: Screen) => s === 'settings' || s === 'toiletBowl'
 
 export type Hub = 'board' | 'team' | 'lineup' | 'market' | 'streams'
 
@@ -93,6 +109,7 @@ const paths: Record<Screen, string> = {
   research: '/tools/research',
   powerRankings: '/tools/power-rankings',
   odds: '/tools/odds',
+  toiletBowl: '/tools/toilet-bowl',
 }
 
 export function pathFor(screen: Screen): string {

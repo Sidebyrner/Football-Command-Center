@@ -149,3 +149,18 @@ describe('screens and hubs', () => {
     expect(screenForPath('/nowhere')).toBeUndefined()
   })
 })
+
+describe('league-only tools', () => {
+  it('lists the Toilet Bowl only for the league it was built for', async () => {
+    const { toolScreensFor, opensWithoutSetup, screenForPath } = await import('./screens')
+    const { BOWL_LEAGUE_ID } = await import('@core/toiletBowl/api')
+    expect(toolScreensFor(BOWL_LEAGUE_ID)).toContain('toiletBowl')
+    expect(toolScreensFor('123')).not.toContain('toiletBowl')
+    expect(toolScreensFor(undefined)).not.toContain('toiletBowl')
+    expect(toolScreensFor('123')).toContain('odds')
+    // Anyone with the link can follow the bowl without connecting a league.
+    expect(opensWithoutSetup('toiletBowl')).toBe(true)
+    expect(opensWithoutSetup('matchup')).toBe(false)
+    expect(screenForPath('/tools/toilet-bowl')).toBe('toiletBowl')
+  })
+})

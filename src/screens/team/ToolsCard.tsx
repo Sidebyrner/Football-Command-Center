@@ -3,8 +3,8 @@
  * so this is where Draft, Research, Power Rankings and Odds live.
  */
 import { ChevronRight } from 'lucide-react'
-import { screenTitle, toolScreens } from '@models/navigation/screens'
-import { useApp } from '@ui/app/AppContext'
+import { screenTitle, toolScreensFor } from '@models/navigation/screens'
+import { useApp, useModel } from '@ui/app/AppContext'
 import { ScreenSection } from '@ui/components/Screen'
 import { screenIcon } from '@ui/icons'
 
@@ -14,14 +14,16 @@ const blurb: Record<string, string> = {
   research: 'Notes, news and defense matchups',
   powerRankings: 'Every team graded, with weekly odds',
   odds: 'Game lines, implied totals and your players’ games',
+  toiletBowl: 'The league’s Toilet Bowl: lineups, scores and the flush',
 }
 
 export function ToolsCard() {
-  const { openScreen } = useApp()
+  const { openScreen, services } = useApp()
+  const tools = toolScreensFor(useModel(services.settingsModel).settings.leagueID)
   return (
     <ScreenSection title="Tools" subtitle="Web-only tools from the original web app." hue="var(--hue-team)">
       <div className="card tools-card">
-        {toolScreens.map((s) => {
+        {tools.map((s) => {
           const Icon = screenIcon[s]
           return (
             <button key={s} type="button" className="tools-row" onClick={() => openScreen(s)}>

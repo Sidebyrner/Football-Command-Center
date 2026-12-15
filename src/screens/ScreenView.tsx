@@ -5,7 +5,7 @@
  */
 import type { ComponentType } from 'react'
 import { isConfigured } from '@models/settings/AppSettings'
-import type { Screen } from '@models/navigation/screens'
+import { opensWithoutSetup, type Screen } from '@models/navigation/screens'
 import { useApp, useModel } from '@ui/app/AppContext'
 import { NeedsSetup } from '@ui/components/State'
 import { Placeholder } from './Placeholder'
@@ -22,6 +22,7 @@ import { InjuriesScreen } from './lineup/InjuriesScreen'
 import { MatchupScreen } from './lineup/MatchupScreen'
 import { SitStartScreen } from './lineup/SitStartScreen'
 import { DecideScreen } from './lineup/DecideScreen'
+import { ToiletBowlScreen } from './toiletBowl/ToiletBowlScreen'
 
 /** Screens built so far; the rest render their placeholder. */
 export const screens: Partial<Record<Screen, ComponentType>> = {
@@ -48,12 +49,13 @@ export const screens: Partial<Record<Screen, ComponentType>> = {
   decide: DecideScreen,
   matchup: MatchupScreen,
   injuries: InjuriesScreen,
+  toiletBowl: ToiletBowlScreen,
 }
 
 export function ScreenView({ screen }: { screen: Screen }) {
   const { services } = useApp()
   const settings = useModel(services.settingsModel).settings
-  if (screen !== 'settings' && !isConfigured(settings)) return <NeedsSetup />
+  if (!opensWithoutSetup(screen) && !isConfigured(settings)) return <NeedsSetup />
   const Component = screens[screen]
   return Component ? <Component /> : <Placeholder screen={screen} />
 }

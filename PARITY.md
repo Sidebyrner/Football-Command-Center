@@ -69,6 +69,7 @@ Legend: ✅ ported with its Swift tests · 🟡 ported, tests partial · ⬜ not
 | Desktop workspaces: 12-column grid, drag and resize with push-and-float, panel tray and library, five presets, link colours, compare lists of four, sidebar list, ⌘[ ⌘] | ✅ Release 2 |
 | All 26 workspace panels (team, market, streams, discovery, player detail, compare, metric, trend) | ✅ Release 2 |
 | Web-only tools on the new design: Draft, Draft Plan, Research, Power Rankings, Odds (Tools sidebar; Team › Season on phones) | — web only |
+| Toilet Bowl hub for Whack-A-Mole: weeks 15–17 losers' match, lineups set on the web from frozen rosters, kickoff locks, Sewer Line, commissioner stamp and void switch (`/tools/toilet-bowl`, Netlify function + Blobs) | — web only |
 | Legacy dark-only app retired; old URLs redirect to their new screens | ✅ Phase 4 |
 
 ## Known platform differences

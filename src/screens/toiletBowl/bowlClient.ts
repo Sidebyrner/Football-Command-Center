@@ -1,0 +1,101 @@
+/**
+ * Talks to the Toilet Bowl function and keeps the two secrets this browser
+ * may hold: a manager's sign-in token and the admin token.
+ */
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { BOWL_ENDPOINT, CLAIM_PARAM, type AdminAction, type BowlState } from '@core/toiletBowl/api'
+import type { Lineup } from '@core/toiletBowl/rules'
+
+const TEAM_KEY = 'fcc.toiletBowl.token'
+const ADMIN_KEY = 'fcc.toiletBowl.admin'
+
+const read = (key: string) => { try { return localStorage.getItem(key) ?? undefined } catch { return undefined } }
+const write = (key: string, value: string | undefined) => {
+  try { if (value) localStorage.setItem(key, value); else localStorage.removeItem(key) } catch { /* private mode */ }
+}
+
+/** Moves a `?claim=` token from the address bar into storage, so the link isn't left on screen. */
+export function adoptClaimFromURL(): void {
+  const url = new URL(window.location.href)
+  const token = url.searchParams.get(CLAIM_PARAM)
+  if (!token) return
+  write(TEAM_KEY, token)
+  url.searchParams.delete(CLAIM_PARAM)
+  window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
+}
+
+export const teamToken = () => read(TEAM_KEY)
+export const setTeamToken = (t: string | undefined) => write(TEAM_KEY, t)
+export const adminToken = () => read(ADMIN_KEY)
+export const setAdminToken = (t: string | undefined) => write(ADMIN_KEY, t)
+
+/** Thrown with the server's own sentence, ready to show. */
+export class BowlError extends Error {
+  constructor(message: string, public status: number) { super(message) }
+}
+
+async function call<T>(op: string, init: RequestInit = {}): Promise<T> {
+  const headers: Record<string, string> = { accept: 'application/json' }
+  if (init.body) headers['content-type'] = 'application/json'
+  const team = teamToken()
+  const admin = adminToken()
+  if (team) headers.authorization = `Bearer ${team}`
+  if (admin) headers['x-bowl-admin'] = admin
+  const base = import.meta.env.BASE_URL.replace(/\/$/, '')
+  let res: Response
+  try {
+    res = await fetch(`${base}${BOWL_ENDPOINT}?op=${op}`, { ...init, headers })
+  } catch {
+    throw new BowlError('Can’t reach the Toilet Bowl server. Check your connection and try again.', 0)
+  }
+  const body = (await res.json().catch(() => ({}))) as T & { error?: string }
+  if (!res.ok) throw new BowlError(body.error ?? `The server answered ${res.status}.`, res.status)
+  return body
+}
+
+export const bowlAPI = {
+  state: () => call<BowlState>('state'),
+  claim: (email: string) => call<{ ok: boolean; message: string; devLink?: string }>('claim', { method: 'POST', body: JSON.stringify({ email }) }),
+  saveLineup: (week: number, lineup: Lineup) => call<{ ok: boolean }>('lineup', { method: 'PUT', body: JSON.stringify({ week, lineup }) }),
+  admin: (action: AdminAction) => call<{ ok: boolean; link?: string }>('admin', { method: 'POST', body: JSON.stringify(action) }),
+}
+
+/** The bowl's state, refreshed every minute while the page is open. */
+export function useBowlState() {
+  const [state, setState] = useState<BowlState>()
+  const [error, setError] = useState<string>()
+  const [loading, setLoading] = useState(true)
+  const alive = useRef(true)
+
+  const reload = useCallback(async () => {
+    setLoading(true)
+    try {
+      const s = await bowlAPI.state()
+      if (!alive.current) return
+      setState(s)
+      setError(undefined)
+    } catch (e) {
+      if (!alive.current) return
+      // A dead sign-in link shouldn't hide the scoreboard: drop it and read again as a visitor.
+      if (e instanceof BowlError && e.status === 401 && teamToken()) {
+        setTeamToken(undefined)
+        setError(e.message)
+        void bowlAPI.state().then((s) => alive.current && setState(s)).catch(() => {})
+      } else {
+        setError(e instanceof Error ? e.message : String(e))
+      }
+    } finally {
+      if (alive.current) setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    alive.current = true
+    adoptClaimFromURL()
+    void reload()
+    const id = window.setInterval(() => { if (document.visibilityState === 'visible') void reload() }, 60_000)
+    return () => { alive.current = false; window.clearInterval(id) }
+  }, [reload])
+
+  return { state, error, loading, reload }
+}

@@ -1,0 +1,520 @@
+/**
+ * The Toilet Bowl's server: the one place lineups are saved, locks are
+ * enforced and the official totals are kept. Netlify runs it as a function
+ * (netlify/functions/toilet-bowl.mts, backed by Netlify Blobs); the Vite dev
+ * server runs the same handler against a JSON file.
+ *
+ * Everything else comes from Sleeper on demand: the league, rosters (until
+ * they freeze), weekly starters and every rostered player's points.
+ */
+import { createHmac, timingSafeEqual } from 'node:crypto'
+import {
+  bowlStanding, checkLineup, effectiveTotal, firstKickoff, lineupFromSleeper, lineupTotal, positionsFromSleeper,
+  restrictToRoster, sewerLineMembers, startingSlots, weekKickoffs,
+  type BowlPlayer, type BracketMatch, type Lineup, type ScheduleGame,
+} from '../../src/core/toiletBowl/rules'
+import { BOWL_LEAGUE_ID, CLAIM_PARAM, type AdminAction, type BowlState, type BowlTeam, type BowlWeek, type BowlWeekLineup } from '../../src/core/toiletBowl/api'
+import { scoreSleeperStats } from '../../src/core/SleeperStatScoring'
+
+// MARK: - Dependencies
+
+/** A JSON key-value store: Netlify Blobs in production, a file in dev. */
+export interface BowlStore {
+  get<T>(key: string): Promise<T | null>
+  set(key: string, value: unknown): Promise<void>
+}
+
+export interface BowlEnv {
+  /** Signs managers' link tokens. Required. */
+  secret: string
+  adminToken?: string
+  resendKey?: string
+  /** `Toilet Bowl <bowl@example.com>`; Resend needs the domain verified. */
+  fromEmail?: string
+  /** Origin the sign-in links point at. */
+  siteURL: string
+  leagueID?: string
+  /** Local dev only: sign-in links come back in the response and `?now=` fakes the clock. */
+  dev?: boolean
+}
+
+export interface BowlDeps {
+  store: BowlStore
+  env: BowlEnv
+  fetch: typeof fetch
+  now: () => number
+}
+
+// MARK: - Stored records
+
+interface BowlConfig {
+  isVoid: boolean
+  punishment?: string
+  emails: Record<number, string>
+  /** Bumped to revoke a team's existing links. */
+  tokenGen: Record<number, number>
+}
+
+interface FrozenRosters {
+  frozenAt: number
+  rosters: Record<number, BowlPlayer[]>
+}
+
+interface SavedLineup {
+  lineup: Lineup
+  updatedAt: number
+}
+
+interface WeekFinal {
+  totals: Record<number, number>
+  overrides: Record<number, number>
+  stampedAt?: number
+}
+
+type PlayerMeta = Record<string, { name: string; positions: BowlPlayer['positions']; team?: string }>
+
+const keys = {
+  config: 'config',
+  frozen: 'rosters',
+  players: 'players',
+  lineup: (week: number, rosterID: number) => `lineup-${week}-${rosterID}`,
+  final: (week: number) => `final-${week}`,
+}
+
+const DEFAULT_CONFIG: BowlConfig = { isVoid: false, emails: {}, tokenGen: {} }
+
+// MARK: - Sleeper reads
+
+const SLEEPER = 'https://api.sleeper.app/v1'
+const SCHEDULE = 'https://raw.githubusercontent.com/Sidebyrner/Football-Command-Center/data/schedule-'
+
+/** A short per-instance cache so a burst of page loads costs Sleeper one call. */
+const memo = new Map<string, { at: number; data: unknown }>()
+
+async function getJSON<T>(deps: BowlDeps, url: string, ttlMs = 60_000): Promise<T> {
+  const hit = memo.get(url)
+  const now = Date.now()
+  if (hit && now - hit.at < ttlMs) return hit.data as T
+  const res = await deps.fetch(url, { headers: { accept: 'application/json' } })
+  if (!res.ok) throw new HttpError(502, `Sleeper answered ${res.status} for ${new URL(url).pathname}`)
+  const data = (await res.json()) as T
+  memo.set(url, { at: now, data })
+  return data
+}
+
+interface RawLeague {
+  name?: string
+  season?: string
+  roster_positions?: string[]
+  scoring_settings?: Record<string, number>
+  settings?: { playoff_week_start?: number }
+}
+interface RawRoster { roster_id: number; owner_id?: string | null; players?: string[] | null }
+interface RawUser { user_id: string; display_name?: string; avatar?: string | null; metadata?: { team_name?: string } | null }
+interface RawMatchup { roster_id: number; starters?: string[] | null; players_points?: Record<string, number> | null }
+interface RawPlayer { full_name?: string; first_name?: string; last_name?: string; position?: string; fantasy_positions?: string[] | null; team?: string | null }
+
+// MARK: - Errors and responses
+
+class HttpError extends Error {
+  constructor(public status: number, message: string) { super(message) }
+}
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } })
+
+// MARK: - Tokens
+
+function sign(env: BowlEnv, payload: string): string {
+  return createHmac('sha256', env.secret).update(payload).digest('base64url')
+}
+
+function teamToken(env: BowlEnv, leagueID: string, rosterID: number, gen: number): string {
+  return `${rosterID}.${gen}.${sign(env, `${leagueID}:${rosterID}:${gen}`)}`
+}
+
+function verifyTeamToken(env: BowlEnv, leagueID: string, config: BowlConfig, token: string | undefined): number | undefined {
+  if (!token) return undefined
+  const [r, g, sig] = token.split('.')
+  const rosterID = Number(r)
+  const gen = Number(g)
+  if (!Number.isInteger(rosterID) || !Number.isInteger(gen) || !sig) return undefined
+  if ((config.tokenGen[rosterID] ?? 0) !== gen) return undefined
+  return safeEqual(sig, sign(env, `${leagueID}:${rosterID}:${gen}`)) ? rosterID : undefined
+}
+
+function safeEqual(a: string, b: string): boolean {
+  const x = Buffer.from(a)
+  const y = Buffer.from(b)
+  return x.length === y.length && timingSafeEqual(x, y)
+}
+
+function bearer(request: Request): string | undefined {
+  const h = request.headers.get('authorization') ?? ''
+  return h.startsWith('Bearer ') ? h.slice(7).trim() : undefined
+}
+
+function isAdmin(env: BowlEnv, request: Request): boolean {
+  const token = request.headers.get('x-bowl-admin') ?? undefined
+  return Boolean(env.adminToken && token && safeEqual(token, env.adminToken))
+}
+
+// MARK: - The league, assembled
+
+interface League {
+  leagueID: string
+  name: string
+  season: number
+  slots: string[]
+  scoring: Record<string, number>
+  firstWeek: number
+  weeks: number[]
+  bowl: number[]
+  bracket: BracketMatch[]
+  teams: Record<number, BowlTeam>
+  liveRosters: Record<number, string[]>
+  currentWeek: number
+}
+
+async function loadLeague(deps: BowlDeps): Promise<League> {
+  const leagueID = deps.env.leagueID ?? BOWL_LEAGUE_ID
+  const base = `${SLEEPER}/league/${leagueID}`
+  const [league, rosters, users, losers, winners, state] = await Promise.all([
+    getJSON<RawLeague>(deps, base, 10 * 60_000),
+    getJSON<RawRoster[]>(deps, `${base}/rosters`),
+    getJSON<RawUser[]>(deps, `${base}/users`, 10 * 60_000),
+    getJSON<BracketMatch[]>(deps, `${base}/losers_bracket`),
+    getJSON<BracketMatch[]>(deps, `${base}/winners_bracket`),
+    getJSON<{ week?: number }>(deps, `${SLEEPER}/state/nfl`),
+  ])
+  const firstWeek = league.settings?.playoff_week_start ?? 15
+  const weeks = [firstWeek, firstWeek + 1, firstWeek + 2]
+  // The bowl is Sleeper's own first-round losers' game; Whack-A-Mole's 7 vs 4 if it's missing.
+  const opener = losers.find((m) => m.r === 1 && typeof m.t1 === 'number' && typeof m.t2 === 'number')
+  const bowl = opener ? [opener.t1!, opener.t2!] : [7, 4]
+
+  const usersByID = new Map(users.map((u) => [u.user_id, u]))
+  const teams: Record<number, BowlTeam> = {}
+  const liveRosters: Record<number, string[]> = {}
+  for (const r of rosters) {
+    const u = r.owner_id ? usersByID.get(r.owner_id) : undefined
+    teams[r.roster_id] = {
+      rosterID: r.roster_id,
+      name: u?.metadata?.team_name || u?.display_name || `Team ${r.roster_id}`,
+      owner: u?.display_name,
+      avatar: u?.avatar ?? undefined,
+    }
+    liveRosters[r.roster_id] = r.players ?? []
+  }
+  const week = state.week ?? firstWeek
+  return {
+    leagueID,
+    name: league.name ?? 'League',
+    season: Number(league.season) || new Date(deps.now()).getUTCFullYear(),
+    slots: startingSlots(league.roster_positions ?? []),
+    scoring: league.scoring_settings ?? {},
+    firstWeek,
+    weeks,
+    bowl,
+    bracket: winners,
+    teams,
+    liveRosters,
+    currentWeek: Math.min(Math.max(week, weeks[0]!), weeks[weeks.length - 1]!),
+  }
+}
+
+/** Names, positions and teams for every rostered player; Sleeper's full list is fetched only for new faces. */
+async function playerMeta(deps: BowlDeps, ids: string[]): Promise<PlayerMeta> {
+  const stored = (await deps.store.get<{ at: number; players: PlayerMeta }>(keys.players)) ?? { at: 0, players: {} }
+  const stale = deps.now() - stored.at > 24 * 3600_000
+  if (!stale && ids.every((id) => stored.players[id])) return stored.players
+  const all = await getJSON<Record<string, RawPlayer>>(deps, `${SLEEPER}/players/nfl`, 3600_000)
+  const players: PlayerMeta = { ...stored.players }
+  for (const id of ids) {
+    const p = all[id]
+    if (!p) continue
+    const name = p.full_name || [p.first_name, p.last_name].filter(Boolean).join(' ') || id
+    players[id] = { name, positions: positionsFromSleeper([...(p.fantasy_positions ?? []), p.position]), team: p.team ?? undefined }
+  }
+  await deps.store.set(keys.players, { at: deps.now(), players })
+  return players
+}
+
+async function scheduleKickoffs(deps: BowlDeps, season: number, week: number): Promise<Record<string, number>> {
+  try {
+    const file = await getJSON<{ byWeek?: Record<string, ScheduleGame[]> }>(deps, `${SCHEDULE}${season}.json`, 3600_000)
+    return weekKickoffs(file.byWeek?.[String(week)] ?? [])
+  } catch {
+    return {}
+  }
+}
+
+/** Rosters as the bowl uses them: frozen at the first kickoff, live from Sleeper until then. */
+async function bowlRosters(deps: BowlDeps, league: League, freezeAt: number | undefined, now: number): Promise<FrozenRosters | { frozenAt?: undefined; rosters: Record<number, BowlPlayer[]> }> {
+  const frozen = await deps.store.get<FrozenRosters>(keys.frozen)
+  if (frozen) return frozen
+  const ids = Object.values(league.liveRosters).flat()
+  const meta = await playerMeta(deps, ids)
+  const rosters: Record<number, BowlPlayer[]> = {}
+  for (const [rid, players] of Object.entries(league.liveRosters)) {
+    rosters[Number(rid)] = players.map((id) => ({ id, name: meta[id]?.name ?? id, positions: meta[id]?.positions ?? [], team: meta[id]?.team }))
+  }
+  if (freezeAt !== undefined && now >= freezeAt) {
+    const snapshot: FrozenRosters = { frozenAt: now, rosters }
+    await deps.store.set(keys.frozen, snapshot)
+    return snapshot
+  }
+  return { rosters }
+}
+
+// MARK: - Building the state
+
+async function buildState(deps: BowlDeps, now: number, viewer: { you?: number; admin: boolean }): Promise<{ state: BowlState; league: League; config: BowlConfig }> {
+  const league = await loadLeague(deps)
+  const config = { ...DEFAULT_CONFIG, ...((await deps.store.get<BowlConfig>(keys.config)) ?? {}) }
+  const kickoffsByWeek: Record<number, Record<string, number>> = {}
+  await Promise.all(league.weeks.map(async (w) => { kickoffsByWeek[w] = await scheduleKickoffs(deps, league.season, w) }))
+  const freezeAt = firstKickoff(kickoffsByWeek[league.firstWeek] ?? {})
+  const { rosters, frozenAt } = await bowlRosters(deps, league, freezeAt, now)
+
+  const weekData: Record<number, BowlWeek> = {}
+  let previous: Record<number, Lineup> = {}
+  for (const week of league.weeks) {
+    const kickoffs = kickoffsByWeek[week] ?? {}
+    const started = (firstKickoff(kickoffs) ?? Infinity) <= now
+    const hubOpen = week > league.firstWeek
+    const matchups = await getJSON<RawMatchup[]>(deps, `${SLEEPER}/league/${league.leagueID}/matchups/${week}`).catch(() => [] as RawMatchup[])
+    const byRoster = new Map(matchups.map((m) => [m.roster_id, m]))
+    const sewer = sewerLineMembers(league.bracket, week, league.firstWeek).filter((r) => !league.bowl.includes(r))
+    const playing = [...league.bowl, ...sewer]
+
+    const lineups: Record<number, BowlWeekLineup> = {}
+    for (const rid of playing) {
+      const roster = rosters[rid] ?? []
+      const fromSleeper = lineupFromSleeper(byRoster.get(rid)?.starters ?? undefined, league.slots.length)
+      const saved = hubOpen ? await deps.store.get<SavedLineup>(keys.lineup(week, rid)) : null
+      if (!hubOpen) {
+        lineups[rid] = fromSleeper ? { lineup: fromSleeper, source: 'sleeper' } : { lineup: league.slots.map(() => null), source: 'none' }
+      } else if (saved) {
+        lineups[rid] = { lineup: saved.lineup, source: 'hub', updatedAt: saved.updatedAt }
+      } else if (fromSleeper && fromSleeper.some(Boolean)) {
+        lineups[rid] = { lineup: restrictToRoster(fromSleeper, roster), source: 'sleeper' }
+      } else if (previous[rid]) {
+        lineups[rid] = { lineup: restrictToRoster(previous[rid]!, roster), source: 'carried' }
+      } else {
+        lineups[rid] = { lineup: league.slots.map(() => null), source: 'none' }
+      }
+    }
+
+    // Sleeper's players_points cover every rostered player; anyone else (dropped
+    // after the freeze) is scored from his stat line under the league's settings.
+    const points: Record<string, number> = {}
+    for (const m of matchups) Object.assign(points, m.players_points ?? {})
+    const missing = playing.flatMap((rid) => lineups[rid]!.lineup).filter((id): id is string => Boolean(id) && points[id!] === undefined)
+    if (started && missing.length) {
+      const stats = await getJSON<Record<string, Record<string, number>>>(deps, `${SLEEPER}/stats/nfl/regular/${league.season}/${week}`).catch(() => ({}) as Record<string, Record<string, number>>)
+      for (const id of missing) points[id] = stats[id] ? scoreSleeperStats(stats[id]!, league.scoring).points : 0
+    }
+
+    const live: Record<number, number> = {}
+    for (const rid of playing) live[rid] = lineupTotal(lineups[rid]!.lineup, points)
+    const final = await deps.store.get<WeekFinal>(keys.final(week))
+    weekData[week] = {
+      week, kickoffs, firstKickoff: firstKickoff(kickoffs), hubOpen, points, lineups, live, sewer,
+      final: final?.stampedAt ? final.totals : undefined,
+      overrides: final && Object.keys(final.overrides).length ? final.overrides : undefined,
+      stampedAt: final?.stampedAt,
+    }
+    previous = Object.fromEntries(Object.entries(lineups).map(([r, l]) => [Number(r), l.lineup]))
+  }
+
+  const standing = bowlStanding({
+    rosterIDs: league.bowl,
+    weeks: league.weeks,
+    isVoid: config.isVoid,
+    weekTotal: (w, r) => {
+      const d = weekData[w]
+      return d && effectiveTotal({ live: d.live[r], final: d.final?.[r], override: d.overrides?.[r] })
+    },
+    isFinal: (w) => Boolean(weekData[w]?.stampedAt),
+  })
+
+  const state: BowlState = {
+    season: league.season,
+    leagueID: league.leagueID,
+    leagueName: league.name,
+    slots: league.slots,
+    now,
+    currentWeek: league.currentWeek,
+    bowl: league.bowl,
+    weeks: league.weeks,
+    isVoid: config.isVoid,
+    punishment: config.punishment,
+    frozenAt,
+    teams: league.teams,
+    rosters,
+    weekData,
+    standing,
+    you: viewer.you,
+    admin: viewer.admin ? { emails: config.emails } : undefined,
+  }
+  return { state, league, config }
+}
+
+// MARK: - Email
+
+async function sendLink(deps: BowlDeps, to: string, team: BowlTeam, link: string): Promise<boolean> {
+  const { resendKey, fromEmail } = deps.env
+  if (!resendKey || !fromEmail) return false
+  const text = `Here's your Toilet Bowl link for ${team.name}. Open it on any device to set your lineup:\n\n${link}\n\nKeep it to yourself: anyone with this link can change your lineup.`
+  const res = await deps.fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { authorization: `Bearer ${resendKey}`, 'content-type': 'application/json' },
+    body: JSON.stringify({
+      from: fromEmail,
+      to: [to],
+      subject: `Your Toilet Bowl link: ${team.name}`,
+      text,
+      html: `<p>Here's your Toilet Bowl link for <strong>${escapeHTML(team.name)}</strong>. Open it on any device to set your lineup.</p><p><a href="${link}">Set my lineup</a></p><p>Keep it to yourself: anyone with this link can change your lineup.</p>`,
+    }),
+  })
+  return res.ok
+}
+
+const escapeHTML = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)
+
+const linkFor = (env: BowlEnv, token: string) => `${env.siteURL.replace(/\/$/, '')}/tools/toilet-bowl?${CLAIM_PARAM}=${encodeURIComponent(token)}`
+
+// MARK: - Handler
+
+async function body<T>(request: Request): Promise<T> {
+  try {
+    return (await request.json()) as T
+  } catch {
+    throw new HttpError(400, 'Expected a JSON body.')
+  }
+}
+
+export async function handleBowl(request: Request, deps: BowlDeps): Promise<Response> {
+  if (!deps.env.secret) return json({ error: 'The Toilet Bowl is not set up on this server yet.' }, 503)
+  const url = new URL(request.url)
+  const op = url.searchParams.get('op') ?? 'state'
+  const fakeNow = deps.env.dev ? Number(url.searchParams.get('now')) : NaN
+  const now = Number.isFinite(fakeNow) && fakeNow > 0 ? fakeNow : deps.now()
+  const leagueID = deps.env.leagueID ?? BOWL_LEAGUE_ID
+
+  try {
+    const config = { ...DEFAULT_CONFIG, ...((await deps.store.get<BowlConfig>(keys.config)) ?? {}) }
+    const you = verifyTeamToken(deps.env, leagueID, config, bearer(request))
+    const admin = isAdmin(deps.env, request)
+
+    if (op === 'state' && request.method === 'GET') {
+      if (bearer(request) && you === undefined) return json({ error: 'That sign-in link is no longer valid. Ask for a new one.' }, 401)
+      const { state } = await buildState(deps, now, { you, admin })
+      return json(state)
+    }
+
+    if (op === 'claim' && request.method === 'POST') {
+      const { email } = await body<{ email?: string }>(request)
+      const clean = (email ?? '').trim().toLowerCase()
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(clean)) return json({ error: 'Enter the email the commissioner has for you.' }, 400)
+      const match = Object.entries(config.emails).find(([, e]) => e.trim().toLowerCase() === clean)
+      // The reply is the same whether or not the email is on the list.
+      const reply: Record<string, unknown> = { ok: true, message: 'If that email is on the list, a sign-in link is on its way.' }
+      if (match) {
+        const rosterID = Number(match[0])
+        const league = await loadLeague(deps)
+        const link = linkFor(deps.env, teamToken(deps.env, leagueID, rosterID, config.tokenGen[rosterID] ?? 0))
+        const sent = await sendLink(deps, clean, league.teams[rosterID] ?? { rosterID, name: `Team ${rosterID}` }, link)
+        if (!sent && deps.env.dev) reply.devLink = link
+      }
+      return json(reply)
+    }
+
+    if (op === 'lineup' && request.method === 'PUT') {
+      if (you === undefined) return json({ error: 'Sign in with your link to set a lineup.' }, 401)
+      const { week, lineup } = await body<{ week?: number; lineup?: Lineup }>(request)
+      const { state } = await buildState(deps, now, { you, admin })
+      const data = week !== undefined ? state.weekData[week] : undefined
+      if (!data || !Array.isArray(lineup)) return json({ error: 'Unknown week.' }, 400)
+      if (!data.hubOpen) return json({ error: `Week ${week} runs on Sleeper; set that lineup there.` }, 400)
+      if (data.stampedAt) return json({ error: `Week ${week} is final.` }, 409)
+      const current = data.lineups[you]
+      if (!current) return json({ error: `Your team isn't in the bowl or the Sewer Line in week ${week}.` }, 403)
+      const next = lineup.map((id) => (typeof id === 'string' && id ? id : null))
+      const check = checkLineup({ slots: state.slots, next, previous: current.lineup, roster: state.rosters[you] ?? [], kickoffs: data.kickoffs, now })
+      if (!check.ok) return json({ error: check.error }, 409)
+      await deps.store.set(keys.lineup(week!, you), { lineup: next, updatedAt: now } satisfies SavedLineup)
+      return json({ ok: true })
+    }
+
+    if (op === 'admin' && request.method === 'POST') {
+      if (!admin) return json({ error: 'Admin only.' }, 403)
+      const action = await body<AdminAction>(request)
+      return json(await runAdmin(deps, now, config, action))
+    }
+
+    return json({ error: 'Not found.' }, 404)
+  } catch (e) {
+    if (e instanceof HttpError) return json({ error: e.message }, e.status)
+    return json({ error: 'Something went wrong on the server.' }, 500)
+  }
+}
+
+async function runAdmin(deps: BowlDeps, now: number, config: BowlConfig, a: AdminAction): Promise<Record<string, unknown>> {
+  const leagueID = deps.env.leagueID ?? BOWL_LEAGUE_ID
+  const save = (c: BowlConfig) => deps.store.set(keys.config, c)
+  switch (a.action) {
+    case 'setEmails': {
+      const emails: Record<number, string> = {}
+      for (const [r, e] of Object.entries(a.emails ?? {})) if (typeof e === 'string' && e.trim()) emails[Number(r)] = e.trim()
+      await save({ ...config, emails })
+      return { ok: true }
+    }
+    case 'setVoid':
+      await save({ ...config, isVoid: Boolean(a.isVoid) })
+      return { ok: true }
+    case 'setPunishment':
+      await save({ ...config, punishment: String(a.punishment ?? '').slice(0, 280) || undefined })
+      return { ok: true }
+    case 'finalize': {
+      const { state } = await buildState(deps, now, { admin: true })
+      const data = state.weekData[a.week]
+      if (!data) throw new HttpError(400, 'Unknown week.')
+      const existing = await deps.store.get<WeekFinal>(keys.final(a.week))
+      await deps.store.set(keys.final(a.week), { totals: data.live, overrides: existing?.overrides ?? {}, stampedAt: now } satisfies WeekFinal)
+      return { ok: true }
+    }
+    case 'unfinalize': {
+      const existing = await deps.store.get<WeekFinal>(keys.final(a.week))
+      await deps.store.set(keys.final(a.week), { totals: {}, overrides: existing?.overrides ?? {} } satisfies WeekFinal)
+      return { ok: true }
+    }
+    case 'override': {
+      const existing = (await deps.store.get<WeekFinal>(keys.final(a.week))) ?? { totals: {}, overrides: {} }
+      const overrides = { ...existing.overrides }
+      if (a.total === null || a.total === undefined || !Number.isFinite(a.total)) delete overrides[a.rosterID]
+      else overrides[a.rosterID] = a.total
+      await deps.store.set(keys.final(a.week), { ...existing, overrides })
+      return { ok: true }
+    }
+    case 'link':
+      return { ok: true, link: linkFor(deps.env, teamToken(deps.env, leagueID, a.rosterID, config.tokenGen[a.rosterID] ?? 0)) }
+    case 'revoke':
+      await save({ ...config, tokenGen: { ...config.tokenGen, [a.rosterID]: (config.tokenGen[a.rosterID] ?? 0) + 1 } })
+      return { ok: true }
+    case 'refreeze': {
+      const league = await loadLeague(deps)
+      const ids = Object.values(league.liveRosters).flat()
+      const meta = await playerMeta(deps, ids)
+      const rosters: Record<number, BowlPlayer[]> = {}
+      for (const [rid, players] of Object.entries(league.liveRosters)) {
+        rosters[Number(rid)] = players.map((id) => ({ id, name: meta[id]?.name ?? id, positions: meta[id]?.positions ?? [], team: meta[id]?.team }))
+      }
+      await deps.store.set(keys.frozen, { frozenAt: now, rosters } satisfies FrozenRosters)
+      return { ok: true }
+    }
+    default:
+      throw new HttpError(400, 'Unknown admin action.')
+  }
+}
