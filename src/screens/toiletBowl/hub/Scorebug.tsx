@@ -51,7 +51,7 @@ export function ShareBar({ game, started, names, projected }: { game: BowlGame; 
   )
 }
 
-export function Scorebug({ state, data, game, go, projected }: { state: BowlState; data: BowlWeek; game: BowlGame; go: (r: HubRoute) => void; projected?: Record<string, number> }) {
+export function Scorebug({ state, data, game, go, projected, yours }: { state: BowlState; data: BowlWeek; game: BowlGame; go: (r: HubRoute) => void; projected?: Record<string, number>; /** The signed-in manager plays in it. */ yours?: boolean }) {
   const status = gameStatus(state, data, game)
   const started = status !== 'upcoming'
   const proj = started ? undefined : projectedScores(game, data, projected)
@@ -70,17 +70,17 @@ export function Scorebug({ state, data, game, go, projected }: { state: BowlStat
       : `${[...game.teams.map(name), ...game.placeholders].join(' v ')}. ${statusText(state, data, game)}.`
   return (
     <a
-      className={`hub-bug hub-${identity(game.kind)} hub-${status}`}
+      className={`hub-bug hub-${identity(game.kind)} hub-${status}${yours ? ' hub-yours' : ''}`}
       href={hrefFor(route)}
       onClick={open}
       data-game={game.id}
       style={{ viewTransitionName: transitionName(game.id) } as CSSProperties}
-      aria-label={`${game.name}. ${spoken} Open the game.`}
+      aria-label={`${game.name}${yours ? ', your game' : ''}. ${spoken} Open the game.`}
     >
       <span className="hub-bug-tab" aria-hidden />
       <span className="hub-bug-body">
         <span className="hub-bug-head">
-          <span className="hub-bowl-name">{game.name}</span>
+          <span className="hub-bowl-name">{game.name}{yours && <span className="hub-yours-mark">Your game</span>}</span>
           <span className={`hub-status hub-status-${status}`}>{statusText(state, data, game)}</span>
         </span>
         {game.teams.map((r) => {

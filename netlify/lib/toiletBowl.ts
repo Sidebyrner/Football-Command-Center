@@ -18,6 +18,8 @@ import { byes, gameKind, seedsFromStandings, weekGames, type GameKind } from '..
 import { projectWeek, type WeekProjections } from './bowlProjections'
 import { BOWL_LEAGUE_ID, CLAIM_PARAM, type AdminAction, type BowlState, type BowlTeam, type BowlWeek, type BowlWeekLineup } from '../../src/core/toiletBowl/api'
 import { scoreSleeperStats } from '../../src/core/SleeperStatScoring'
+import { InjuryReportFile } from '../../src/core/InSeasonFiles'
+import { blocksStart, evaluateStart, startBadge } from '../../src/core/StartAvailability'
 
 // MARK: - Dependencies
 
@@ -147,7 +149,11 @@ interface RawRoster {
 }
 interface RawUser { user_id: string; display_name?: string; avatar?: string | null; metadata?: { team_name?: string } | null }
 interface RawMatchup { roster_id: number; starters?: string[] | null; players?: string[] | null; players_points?: Record<string, number> | null }
-interface RawPlayer { full_name?: string; first_name?: string; last_name?: string; position?: string; fantasy_positions?: string[] | null; team?: string | null }
+interface RawPlayer {
+  full_name?: string; first_name?: string; last_name?: string; position?: string; fantasy_positions?: string[] | null; team?: string | null
+  injury_status?: string | null
+  gsis_id?: string | null
+}
 
 // MARK: - Errors and responses
 
@@ -302,13 +308,53 @@ async function playerMeta(deps: BowlDeps, ids: string[]): Promise<PlayerMeta> {
   return players
 }
 
-async function scheduleKickoffs(deps: BowlDeps, season: number, week: number): Promise<Record<string, number>> {
+async function scheduleWeek(deps: BowlDeps, season: number, week: number): Promise<{ kickoffs: Record<string, number>; opponents: Record<string, string> }> {
   try {
     const file = await getJSON<{ byWeek?: Record<string, ScheduleGame[]> }>(deps, `${SCHEDULE}${season}.json`, 3600_000)
-    return weekKickoffs(file.byWeek?.[String(week)] ?? [])
+    const games = file.byWeek?.[String(week)] ?? []
+    return { kickoffs: weekKickoffs(games), opponents: weekOpponents(games) }
   } catch {
-    return {}
+    return { kickoffs: {}, opponents: {} }
   }
+}
+
+const scheduleKickoffs = async (deps: BowlDeps, season: number, week: number) => (await scheduleWeek(deps, season, week)).kickoffs
+
+/** Each nflverse team's opponent this week; a team that isn't listed is on bye. */
+export function weekOpponents(games: readonly ScheduleGame[]): Record<string, string> {
+  const out: Record<string, string> = {}
+  for (const g of games) {
+    if (!g.home || !g.away) continue
+    out[g.home] = g.away
+    out[g.away] = g.home
+  }
+  return out
+}
+
+const INJURY_FILE = 'https://raw.githubusercontent.com/Sidebyrner/Football-Command-Center/data/injuries-'
+
+/**
+ * Who can't start, or might not, among these players this week: Sleeper's
+ * injury tag, made worse by the official report's designation when that file
+ * is published, under the app's own rules. Players who are clear are left out.
+ */
+async function weekInjuries(deps: BowlDeps, season: number, week: number, ids: readonly string[]): Promise<Record<string, { badge: string; out: boolean }>> {
+  if (ids.length === 0) return {}
+  const [all, file] = await Promise.all([
+    getJSON<Record<string, RawPlayer>>(deps, `${SLEEPER}/players/nfl`, 3600_000).catch(() => ({}) as Record<string, RawPlayer>),
+    getJSON<unknown>(deps, `${INJURY_FILE}${season}.json`, 3600_000).catch(() => undefined),
+  ])
+  let report: ReturnType<InjuryReportFile['reportsByPlayer']> | undefined
+  try { report = file ? new InjuryReportFile(file).reportsByPlayer(week) : undefined } catch { report = undefined }
+  const out: Record<string, { badge: string; out: boolean }> = {}
+  for (const id of new Set(ids)) {
+    const p = all[id]
+    const gsis = p?.gsis_id?.trim()
+    const a = evaluateStart(p?.injury_status ?? undefined, gsis ? report?.get(gsis)?.designation : undefined, false)
+    const badge = startBadge(a)
+    if (badge) out[id] = { badge, out: blocksStart(a) }
+  }
+  return out
 }
 
 /**
@@ -371,7 +417,12 @@ async function buildState(deps: BowlDeps, now: number, viewer: { you?: number; a
   const league = await loadLeague(deps)
   const config = { ...DEFAULT_CONFIG, ...((await deps.store.get<BowlConfig>(keys.config)) ?? {}) }
   const kickoffsByWeek: Record<number, Record<string, number>> = {}
-  await Promise.all(league.weeks.map(async (w) => { kickoffsByWeek[w] = await scheduleKickoffs(deps, league.season, w) }))
+  const opponentsByWeek: Record<number, Record<string, string>> = {}
+  await Promise.all(league.weeks.map(async (w) => {
+    const s = await scheduleWeek(deps, league.season, w)
+    kickoffsByWeek[w] = s.kickoffs
+    opponentsByWeek[w] = s.opponents
+  }))
   const freezeAt = firstKickoff(kickoffsByWeek[league.firstWeek] ?? {})
   const { rosters, frozenAt } = await bowlRosters(deps, league, freezeAt, now)
 
@@ -467,8 +518,20 @@ async function buildState(deps: BowlDeps, now: number, viewer: { you?: number; a
         })
       : undefined
 
+    // Injuries matter only while someone can still change a hub lineup: an
+    // open week with a game still to kick off.
+    const stillToPlay = Object.values(kickoffs).some((k) => k > now)
+    const hubRun = playing.filter((r) => lineups[r]!.editable)
+    const injuries = hubOpen && !final?.stampedAt && stillToPlay && hubRun.length
+      ? await weekInjuries(deps, league.season, week, hubRun.flatMap((r) => (weekRosters[r] ?? []).map((p) => p.id)))
+      : undefined
+    // A rostered player's team, as the schedule spells it, gives his opponent.
+    const opponents = opponentsByWeek[week] ?? {}
+
     weekData[week] = {
       week, kickoffs, firstKickoff: firstKickoff(kickoffs), hubOpen, points, lineups, rosters: weekRosters, live, sewer,
+      opponents: Object.keys(opponents).length ? opponents : undefined,
+      injuries: injuries && Object.keys(injuries).length ? injuries : undefined,
       final: finalTotals,
       overrides,
       stampedAt: final?.stampedAt,

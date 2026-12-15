@@ -5,13 +5,13 @@
  * the title for the winner, or the flush for the Toilet Bowl.
  */
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
-import { ArrowLeft, Lock } from 'lucide-react'
+import { ArrowLeft } from 'lucide-react'
 import type { BowlState, BowlWeek } from '@core/toiletBowl/api'
 import type { BowlGame } from '@core/toiletBowl/games'
-import { isLocked, playerKickoff, slotLabel, type BowlPlayer } from '@core/toiletBowl/rules'
+import { PlayerRow } from './PlayerRow'
 import { RollingScore, ShareBar, TeamBadges } from './Scorebug'
 import {
-  formatKickoff, formatKickoffTime, gameStatus, projectedScores, hrefFor, identity, playedFor, pts, seedLabel, statusText, transitionName, useOnce, useReducedMotion,
+  formatKickoff, gameStatus, projectedScores, hrefFor, identity, playedFor, pts, seedLabel, statusText, transitionName, useOnce, useReducedMotion,
   type HubRoute,
 } from './shared'
 
@@ -93,7 +93,7 @@ export function GamePage({ state, data, game, go, projected, children }: {
         <section className="card hub-panel" aria-labelledby="hub-players">
           <h3 id="hub-players" className="hub-h2">Player by player</h3>
           <div className="hub-lineups">
-            {game.teams.map((r) => <TeamLineup key={r} state={state} data={data} rosterID={r} name={name(r)} projected={started ? undefined : projected} />)}
+            {game.teams.map((r) => <TeamLineup key={r} state={state} data={data} rosterID={r} name={name(r)} projected={projected} />)}
           </div>
         </section>
         <section className="card hub-panel" aria-labelledby="hub-moments">
@@ -199,32 +199,15 @@ function TeamLineup({ state, data, rosterID, name, projected }: { state: BowlSta
       <ol className="hub-slots">
         {state.slots.map((slot, i) => {
           const id = lineup[i] ?? null
-          const p = id ? byID.get(id) : undefined
           return (
             <li key={i} className="hub-slot">
-              <span className="hub-slot-pos">{slotLabel(slot)}</span>
-              <span className="hub-slot-player">
-                <span className="hub-slot-name">{p?.name ?? (id ? 'Unknown player' : 'Empty')}</span>
-                <span className="hub-slot-state">{playerState(p, data, state.now, id)}</span>
-              </span>
-              {id && !isLocked(p, data.kickoffs, state.now) && projected?.[id] !== undefined
-                ? <span className="hub-slot-pts hub-proj"><span className="sr-only">Projected </span>{projected[id]!.toFixed(1)}</span>
-                : <span className="hub-slot-pts">{id ? pts(data.points[id] ?? (isLocked(p, data.kickoffs, state.now) ? 0 : undefined)) : '–'}</span>}
+              <PlayerRow compact slot={slot} id={id} player={id ? byID.get(id) : undefined} data={data} now={state.now} projections={projected} />
             </li>
           )
         })}
       </ol>
     </div>
   )
-}
-
-function playerState(p: BowlPlayer | undefined, data: BowlWeek, now: number, id: string | null): ReactNode {
-  if (!id) return 'No one started'
-  const k = playerKickoff(p, data.kickoffs)
-  const team = p?.team ?? 'FA'
-  if (k === undefined) return `${team}, no game`
-  if (now >= k) return <><Lock size={11} aria-hidden /> {team}, kicked off</>
-  return `${team}, ${formatKickoffTime(k)}`
 }
 
 /** The result's moment: the title for the winner, the flush for the Toilet Bowl. */

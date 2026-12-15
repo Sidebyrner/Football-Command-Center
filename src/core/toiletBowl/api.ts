@@ -36,6 +36,14 @@ export interface BowlWeek {
   week: number
   /** Kickoff per nflverse team code, epoch ms. */
   kickoffs: Record<string, number>
+  /** Opponent per nflverse team code; a team that isn't listed is on bye. */
+  opponents?: Record<string, string>
+  /**
+   * Hub-run players who can't start or might not (Sleeper's tag and the
+   * official report, under the app's rules), while the week can still change.
+   * `out`: don't start him. Clear players are left out.
+   */
+  injuries?: Record<string, { badge: string; out: boolean }>
   firstKickoff?: number
   /** Hub lineups count this week (every week after the first, which Sleeper runs). */
   hubOpen: boolean

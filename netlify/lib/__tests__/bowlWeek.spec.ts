@@ -36,7 +36,7 @@ const bracket = [
 function sleeper() {
   // Team 5 picks up a second QB during week 16, before the hub takes over in week 17.
   const roster = (r: number, week: number) => (r === 5 && week >= 16 ? [qb(5), qb(5, 2)] : [qb(r)])
-  const players = Object.fromEntries(teams.flatMap((r) => [qb(r), qb(r, 2)]).map((id) => [id, { full_name: id.toUpperCase(), position: 'QB', team: 'AAA' }]))
+  const players = Object.fromEntries(teams.flatMap((r) => [qb(r), qb(r, 2)]).map((id) => [id, { full_name: id.toUpperCase(), position: 'QB', team: 'AAA', injury_status: id === qb(7) ? 'Out' : id === qb(4) ? 'Questionable' : null }]))
   const matchups = (week: number) => teams.map((r) => ({ roster_id: r, starters: [r === 5 && week >= 16 ? qb(5, 2) : qb(r)], players: roster(r, week), players_points: {} }))
   // Passing yards per player per week; 0.1 a yard.
   const yards: Record<number, Record<string, number>> = {
@@ -207,5 +207,17 @@ describe('Bowl Week', () => {
     expect(g('plunger').stakes).toBe('Loser buys the first round')
     expect(g('toilet').stakes).toBe('Wears the jersey to the draft')
     expect(g('bronze').stakes).toBeUndefined()
+  })
+
+  it('sends each team’s opponent, and injuries for hub-run players while the week can change', async () => {
+    const before = await state(memoryStore(), BEFORE_WEEK17)
+    expect(before.weekData[17]!.opponents).toEqual({ AAA: 'BBB', BBB: 'AAA' })
+    // Week 17's hub teams: the Toilet Bowl (7 v 4) and the Plunger Bowl (5 v 2).
+    expect(before.weekData[17]!.injuries).toEqual({ [qb(7)]: { badge: 'Out', out: true }, [qb(4)]: { badge: 'Q', out: false } })
+    // Week 15 is Sleeper's, and long over.
+    expect(before.weekData[15]!.injuries).toBeUndefined()
+    clearBowlCache()
+    const after = await state(memoryStore(), AFTER_WEEK17)
+    expect(after.weekData[17]!.injuries).toBeUndefined()
   })
 })

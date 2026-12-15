@@ -44,7 +44,9 @@ async function call<T>(op: string, init: RequestInit = {}): Promise<T> {
   const base = import.meta.env.BASE_URL.replace(/\/$/, '')
   let res: Response
   try {
-    res = await fetch(`${base}${BOWL_ENDPOINT}?op=${op}`, { ...init, headers })
+    // Local dev only: `?now=<epoch ms>` on the page fakes the server's clock, to see kickoff locks.
+    const fake = import.meta.env.DEV ? new URLSearchParams(window.location.search).get('now') : null
+    res = await fetch(`${base}${BOWL_ENDPOINT}?op=${op}${fake ? `&now=${encodeURIComponent(fake)}` : ''}`, { ...init, headers })
   } catch {
     throw new BowlError('Can’t reach the Toilet Bowl server. Check your connection and try again.', 0)
   }
@@ -67,10 +69,13 @@ const projectionCache = new Map<number, Promise<Record<string, number> | undefin
 
 /**
  * The model's pregame projection for every rostered player in `week`, by
- * Sleeper id, while that week hasn't kicked off. Undefined until it arrives,
- * or if it can't be had: the hub then shows dashes as before.
+ * Sleeper id, while that week is open (not yet stamped). After the first
+ * kickoff the server keeps the last pregame numbers, so players still to play
+ * keep a projection. Undefined until it arrives, or if it can't be had: the
+ * hub then shows dashes as before.
  */
-export function useWeekProjections(week: number | undefined, pregame: boolean): Record<string, number> | undefined {
+export function useWeekProjections(week: number | undefined, open: boolean): Record<string, number> | undefined {
+  const pregame = open
   const [points, setPoints] = useState<{ week: number; points: Record<string, number> }>()
   useEffect(() => {
     if (week === undefined || !pregame) return
