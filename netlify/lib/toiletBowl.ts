@@ -15,6 +15,7 @@ import {
 } from '../../src/core/toiletBowl/rules'
 import { placementLabel, sleeperGame, teamsInMatch, titleHolders, weekAwards, type HallEntry } from '../../src/core/toiletBowl/cup'
 import { byes, gameKind, seedsFromStandings, weekGames, type GameKind } from '../../src/core/toiletBowl/games'
+import { projectWeek, type WeekProjections } from './bowlProjections'
 import { BOWL_LEAGUE_ID, CLAIM_PARAM, type AdminAction, type BowlState, type BowlTeam, type BowlWeek, type BowlWeekLineup } from '../../src/core/toiletBowl/api'
 import { scoreSleeperStats } from '../../src/core/SleeperStatScoring'
 
@@ -101,7 +102,11 @@ const keys = {
   sewerRoster: (rosterID: number) => `sewer-roster-${rosterID}`,
   hall: 'hall',
   final: (week: number) => `final-${week}`,
+  projections: (week: number) => `projections-${week}`,
 }
+
+/** How long a week's projections stand before they're rebuilt; once the week kicks off they're kept as they were. */
+const PROJECTION_TTL = 3 * 3600_000
 
 const DEFAULT_CONFIG: BowlConfig = { isVoid: false, emails: {}, tokenGen: {} }
 
@@ -648,6 +653,23 @@ export async function handleBowl(request: Request, given: BowlDeps): Promise<Res
       if (bearer(request) && you === undefined) return json({ error: 'That sign-in link is no longer valid. Ask for a new one.' }, 401)
       const { state } = await buildState(deps, now, { you, admin, needsAdminSetup })
       return json(state)
+    }
+
+    if (op === 'projections' && request.method === 'GET') {
+      const league = await loadLeague(deps)
+      const week = Number(url.searchParams.get('week'))
+      if (!league.weeks.includes(week)) return json({ error: 'Unknown week.' }, 400)
+      const saved = await deps.store.get<WeekProjections>(keys.projections(week))
+      const kickoff = firstKickoff(await scheduleKickoffs(deps, league.season, week))
+      const started = kickoff !== undefined && now >= kickoff
+      // Pregame numbers stay pregame: after kickoff the last ones made before it are kept.
+      if (saved && (started || now - saved.computedAt < PROJECTION_TTL)) return json(saved)
+      const frozen = await deps.store.get<FrozenRosters>(keys.frozen)
+      const sewer = await Promise.all(Object.keys(league.teams).map((r) => deps.store.get<SewerRoster>(keys.sewerRoster(Number(r)))))
+      const alsoIDs = [...Object.values(frozen?.rosters ?? {}).flat(), ...sewer.flatMap((s) => s?.players ?? [])].map((p) => p.id)
+      const fresh = await projectWeek((u, ttl) => getJSON(deps, u, ttl), { leagueID: league.leagueID, season: league.season, week, now, alsoIDs })
+      await deps.store.set(keys.projections(week), fresh)
+      return json(fresh)
     }
 
     if (op === 'claim' && request.method === 'POST') {

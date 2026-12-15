@@ -190,6 +190,10 @@ a.hub-node:focus-visible { outline: 3px solid var(--c); outline-offset: 2px; }
 @media (max-width: 760px) {
   .hub-game-cols { grid-template-columns: 1fr; }
   .hub-faceoff { padding: var(--space-l); }
+  /* Both scores side by side; the kickoff line gets its own row so the names keep their width. */
+  .hub-sides { grid-template-columns: 1fr 1fr; grid-template-areas: 'a b' 'mid mid'; row-gap: var(--space-s); }
+  .hub-faceoff-mid { padding-bottom: 0; }
+  .hub-faceoff .hub-proj-note { display: inline; margin: 0 0 0 8px; }
   .hub-map { grid-template-columns: 1fr; gap: var(--space-l); }
   .hub-pipes { display: none; }
   .hub-col { justify-content: flex-start; }
@@ -207,3 +211,11 @@ a.hub-node:focus-visible { outline: 3px solid var(--c); outline-offset: 2px; }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
 ::view-transition-group(*) { animation-duration: 320ms; animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+/* Before kickoff: the model's projections stand in for scores, set apart in italic. */
+.hub-proj { font-style: italic; }
+.hub-upcoming .hub-bug-score.hub-proj { color: var(--text-2); }
+.hub-slot-pts.hub-proj { color: var(--text-2); font-weight: 600; }
+.hub-proj-note { font-size: 0.75rem; font-weight: 600; color: var(--text-2); }
+.hub-faceoff .hub-proj-note { display: block; color: var(--c-on); opacity: 0.85; margin-top: 2px; }
+.hub-share-proj i { opacity: 0.55; }

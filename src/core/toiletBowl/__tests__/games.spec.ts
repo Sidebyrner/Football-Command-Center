@@ -72,8 +72,23 @@ describe('weekGames', () => {
   it('says who a game is waiting on', () => {
     const g = weekGames(input())[0]!
     expect(g.teams).toEqual([8])
-    expect(g.placeholders).toEqual(['Winner of T5 vs T6'])
+    expect(g.placeholders).toEqual(['Winner of T5 vs T6 (week 15 wild card)'])
     expect(g.feeds).toEqual([{ gameID: '15-wildcard-1', result: 'winner' }])
+  })
+
+  it('names each open Bowl Week spot by the game that fills it and its week', () => {
+    const full: BracketMatch[] = [
+      ...bracket,
+      { m: 4, r: 2, t1: 3, t2: null, t2_from: { w: 2 } },
+      { m: 5, r: 2, p: 5, t1: null, t2: null, t1_from: { l: 1 }, t2_from: { l: 2 } },
+      { m: 6, r: 3, p: 1, t1: null, t2: null, t1_from: { w: 3 }, t2_from: { w: 4 } },
+      { m: 7, r: 3, p: 3, t1: null, t2: null, t1_from: { l: 3 }, t2_from: { l: 4 } },
+    ]
+    const games = weekGames(input({ week: 17, bracket: full }))
+    const note = (kind: string) => games.find((g) => g.kind === kind)!.placeholders
+    expect(note('championship')).toEqual(['Winner of T8’s semifinal (week 16)', 'Winner of T3’s semifinal (week 16)'])
+    expect(note('bronze')).toEqual(['Loser of T8’s semifinal (week 16)', 'Loser of T3’s semifinal (week 16)'])
+    expect(note('plunger')).toEqual(['Loser of T5 vs T6 (week 15 wild card)', 'Loser of T2 vs T1 (week 15 wild card)'])
   })
 
   it('drops the Toilet Bowl from weeks that don’t count when the offer is void', () => {

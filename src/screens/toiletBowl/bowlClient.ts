@@ -55,10 +55,35 @@ async function call<T>(op: string, init: RequestInit = {}): Promise<T> {
 
 export const bowlAPI = {
   state: () => call<BowlState>('state'),
+  /** The model's pregame projection for every rostered player that week, by Sleeper id. */
+  projections: (week: number) => call<{ week: number; computedAt: number; points: Record<string, number> }>(`projections&week=${week}`),
   claim: (email: string) => call<{ ok: boolean; message: string; devLink?: string }>('claim', { method: 'POST', body: JSON.stringify({ email }) }),
   saveLineup: (week: number, lineup: Lineup) => call<{ ok: boolean }>('lineup', { method: 'PUT', body: JSON.stringify({ week, lineup }) }),
   setup: (password: string) => call<{ ok: boolean }>('setup', { method: 'POST', body: JSON.stringify({ password }) }),
   admin: (action: AdminAction) => call<{ ok: boolean; link?: string }>('admin', { method: 'POST', body: JSON.stringify(action) }),
+}
+
+const projectionCache = new Map<number, Promise<Record<string, number> | undefined>>()
+
+/**
+ * The model's pregame projection for every rostered player in `week`, by
+ * Sleeper id, while that week hasn't kicked off. Undefined until it arrives,
+ * or if it can't be had: the hub then shows dashes as before.
+ */
+export function useWeekProjections(week: number | undefined, pregame: boolean): Record<string, number> | undefined {
+  const [points, setPoints] = useState<{ week: number; points: Record<string, number> }>()
+  useEffect(() => {
+    if (week === undefined || !pregame) return
+    let live = true
+    let request = projectionCache.get(week)
+    if (!request) {
+      request = bowlAPI.projections(week).then((r) => r.points, () => { projectionCache.delete(week); return undefined })
+      projectionCache.set(week, request)
+    }
+    void request.then((p) => { if (live && p) setPoints({ week, points: p }) })
+    return () => { live = false }
+  }, [week, pregame])
+  return pregame && points && points.week === week ? points.points : undefined
 }
 
 /** The bowl's state, refreshed every minute while the page is open. */

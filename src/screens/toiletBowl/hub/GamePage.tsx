@@ -11,21 +11,24 @@ import type { BowlGame } from '@core/toiletBowl/games'
 import { isLocked, playerKickoff, slotLabel, type BowlPlayer } from '@core/toiletBowl/rules'
 import { RollingScore, ShareBar, TeamBadges } from './Scorebug'
 import {
-  formatKickoff, gameStatus, hrefFor, identity, playedFor, pts, seedLabel, statusText, transitionName, useOnce, useReducedMotion,
+  formatKickoff, formatKickoffTime, gameStatus, projectedScores, hrefFor, identity, playedFor, pts, seedLabel, statusText, transitionName, useOnce, useReducedMotion,
   type HubRoute,
 } from './shared'
 
-export function GamePage({ state, data, game, go, children }: {
+export function GamePage({ state, data, game, go, projected, children }: {
   state: BowlState
   data: BowlWeek
   game: BowlGame
   go: (r: HubRoute) => void
+  /** The model's pregame projection by player, before kickoff. */
+  projected?: Record<string, number>
   /** The signed-in manager's lineup editor, when this is their game. */
   children?: ReactNode
 }) {
   const status = gameStatus(state, data, game)
   const started = status !== 'upcoming'
   const name = (r: number | undefined) => (r === undefined ? '' : state.teams[r]?.name ?? `Team ${r}`)
+  const proj = started ? undefined : projectedScores(game, data, projected)
   const [a, b] = game.teams
   const lead = game.winner ?? game.leader
   const margin = a !== undefined && b !== undefined ? Math.abs((game.score[a] ?? 0) - (game.score[b] ?? 0)) : 0
@@ -37,7 +40,7 @@ export function GamePage({ state, data, game, go, children }: {
   // A new page for screen readers and keyboards: start at its title.
   const title = useRef<HTMLHeadingElement>(null)
   useEffect(() => { title.current?.focus({ preventScroll: true }) }, [game.id])
-  const verdict = !started ? undefined
+  const verdict = !started ? projectedVerdict(game, proj, name)
     : lead === undefined ? 'Dead even'
     : game.kind === 'toilet'
       ? status === 'final' ? `${name(game.loser)} is flushed by ${pts(margin)}` : `${name(lead)} leads the series by ${pts(margin)}`
@@ -58,19 +61,20 @@ export function GamePage({ state, data, game, go, children }: {
             <div key={r} className={`hub-side hub-side-${i === 0 ? 'a' : 'b'}${started && lead !== undefined && lead !== r ? ' hub-trail' : ''}`}>
               <span className="hub-side-seed">{seedLabel(state, r)}</span>
               <span className="hub-side-name">{name(r)}<TeamBadges state={state} rosterID={r} /></span>
-              <RollingScore value={started ? game.score[r] : undefined} from={0} className="hub-side-score" />
-              <span className="sr-only">{started ? `${pts(game.score[r])} points` : 'Not started'}</span>
+              <RollingScore value={started ? game.score[r] : proj?.[r]} digits={started ? 2 : 1} from={0} className={`hub-side-score${proj ? ' hub-proj' : ''}`} />
+              <span className="sr-only">{started ? `${pts(game.score[r])} points` : proj ? `Projected ${proj[r]!.toFixed(1)} points` : 'Not started'}</span>
               {game.kind === 'toilet' && started && <span className="hub-side-week">This week {pts(game.totals[r])}</span>}
             </div>
           ))}
           {game.placeholders.map((p) => <div key={p} className="hub-side hub-side-placeholder"><span className="hub-side-name">{p}</span></div>)}
           <div className="hub-faceoff-mid">
             <span className={`hub-status hub-status-${status}`}>{statusText(state, data, game)}</span>
+            {proj && <span className="hub-proj-note">Projected</span>}
           </div>
         </div>
         {game.teams.length === 2 && (
           <>
-            <ShareBar game={game} started={started} names={[name(a), name(b)]} />
+            <ShareBar game={game} started={started} names={[name(a), name(b)]} projected={proj} />
             <p className="hub-verdict" aria-live="polite">{verdict ?? 'Not started yet'}</p>
           </>
         )}
@@ -89,7 +93,7 @@ export function GamePage({ state, data, game, go, children }: {
         <section className="card hub-panel" aria-labelledby="hub-players">
           <h3 id="hub-players" className="hub-h2">Player by player</h3>
           <div className="hub-lineups">
-            {game.teams.map((r) => <TeamLineup key={r} state={state} data={data} rosterID={r} name={name(r)} />)}
+            {game.teams.map((r) => <TeamLineup key={r} state={state} data={data} rosterID={r} name={name(r)} projected={started ? undefined : projected} />)}
           </div>
         </section>
         <section className="card hub-panel" aria-labelledby="hub-moments">
@@ -185,7 +189,7 @@ function topScorer(state: BowlState, data: BowlWeek, game: BowlGame) {
   return best
 }
 
-function TeamLineup({ state, data, rosterID, name }: { state: BowlState; data: BowlWeek; rosterID: number; name: string }) {
+function TeamLineup({ state, data, rosterID, name, projected }: { state: BowlState; data: BowlWeek; rosterID: number; name: string; projected?: Record<string, number> }) {
   const roster = data.rosters[rosterID] ?? state.rosters[rosterID] ?? []
   const byID = new Map(roster.map((p) => [p.id, p]))
   const lineup = data.lineups[rosterID]?.lineup ?? []
@@ -203,7 +207,9 @@ function TeamLineup({ state, data, rosterID, name }: { state: BowlState; data: B
                 <span className="hub-slot-name">{p?.name ?? (id ? 'Unknown player' : 'Empty')}</span>
                 <span className="hub-slot-state">{playerState(p, data, state.now, id)}</span>
               </span>
-              <span className="hub-slot-pts">{id ? pts(data.points[id] ?? (isLocked(p, data.kickoffs, state.now) ? 0 : undefined)) : '–'}</span>
+              {id && !isLocked(p, data.kickoffs, state.now) && projected?.[id] !== undefined
+                ? <span className="hub-slot-pts hub-proj"><span className="sr-only">Projected </span>{projected[id]!.toFixed(1)}</span>
+                : <span className="hub-slot-pts">{id ? pts(data.points[id] ?? (isLocked(p, data.kickoffs, state.now) ? 0 : undefined)) : '–'}</span>}
             </li>
           )
         })}
@@ -218,7 +224,7 @@ function playerState(p: BowlPlayer | undefined, data: BowlWeek, now: number, id:
   const team = p?.team ?? 'FA'
   if (k === undefined) return `${team}, no game`
   if (now >= k) return <><Lock size={11} aria-hidden /> {team}, kicked off</>
-  return `${team}, ${formatKickoff(k)}`
+  return `${team}, ${formatKickoffTime(k)}`
 }
 
 /** The result's moment: the title for the winner, the flush for the Toilet Bowl. */
@@ -248,4 +254,18 @@ function FinalWhistle({ state, game, margin }: { state: BowlState; game: BowlGam
       <p className="hub-final-line">{name(game.winner)} wins {game.name} by {pts(margin)}.</p>
     </section>
   )
+}
+
+/** Before kickoff, who the model has ahead and by how much. */
+function projectedVerdict(game: BowlGame, proj: Record<number, number> | undefined, name: (r: number | undefined) => string): string {
+  const [a, b] = game.teams
+  if (!proj || a === undefined || b === undefined) return 'Not started yet'
+  const gap = Math.abs(proj[a]! - proj[b]!)
+  if (gap < 0.05) return 'Projected dead even'
+  const ahead = proj[a]! > proj[b]! ? a : b
+  const behind = ahead === a ? b : a
+  if (game.kind !== 'toilet') return `${name(ahead)} projected to win by ${gap.toFixed(1)}`
+  return game.leg && game.leg.index < game.leg.of
+    ? `${name(ahead)} projected to lead the series by ${gap.toFixed(1)} after this leg`
+    : `Projected to flush ${name(behind)} by ${gap.toFixed(1)}`
 }

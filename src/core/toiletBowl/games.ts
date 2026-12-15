@@ -38,7 +38,7 @@ export interface BowlGame {
   name: string
   /** Who the game is between; fewer than two until the bracket settles. */
   teams: number[]
-  /** What each missing team will be, e.g. "Winner of 8 vs 6". */
+  /** What each missing team will be, e.g. "Winner of A vs B (week 15 wild card)". */
   placeholders: string[]
   /** Where lineups are set. */
   where: 'sleeper' | 'hub'
@@ -252,7 +252,7 @@ export function weekGames(input: WeekGamesInput): BowlGame[] {
       if (!src) continue
       const resolved = from.w !== undefined ? src.w : src.l
       if (typeof resolved === 'number') continue
-      placeholders.push(`${from.w !== undefined ? 'Winner' : 'Loser'} of ${describeMatch(input, src)}`)
+      placeholders.push(spotNote(input, src, from.w !== undefined ? 'Winner' : 'Loser'))
     }
     const feeds = [m.t1_from, m.t2_from].flatMap((from) => {
       const src = from && input.bracket.find((x) => x.m === (from.w ?? from.l))
@@ -286,7 +286,7 @@ export function weekGames(input: WeekGamesInput): BowlGame[] {
     const teams = input.plungerTeams.length === 2
       ? [...input.plungerTeams]
       : roundOneLosses.map((x) => x.l).filter((t): t is number => typeof t === 'number')
-    const waiting = input.plungerTeams.length === 2 ? [] : roundOneLosses.filter((x) => typeof x.l !== 'number').map((x) => `Loser of ${describeMatch(input, x)}`)
+    const waiting = input.plungerTeams.length === 2 ? [] : roundOneLosses.filter((x) => typeof x.l !== 'number').map((x) => spotNote(input, x, 'Loser'))
     const totals = weekTotals(teams)
     const prev = input.previousTotal
     const previous = prev && teams.length === 2
@@ -387,13 +387,18 @@ function matchID(input: WeekGamesInput, m: BracketMatch): string {
   return `${input.firstWeek + m.r - 1}-${gameKind(m, input.rounds)}-${m.m}`
 }
 
-/** A bracket game in words: "A vs B", or "A’s semifinal" while one side is still to be decided. */
-function describeMatch(input: WeekGamesInput, m: BracketMatch): string {
+/**
+ * Who takes an open spot, game first and then when it's played:
+ * "Winner of A vs B (week 15 wild card)", or "Loser of A’s semifinal (week 16)"
+ * while one side of that game is still to be decided.
+ */
+function spotNote(input: WeekGamesInput, m: BracketMatch, result: 'Winner' | 'Loser'): string {
   const known = teamsInMatch(input.bracket, m)
-  if (known.length === 2) return known.map(input.name).join(' vs ')
-  const label = gameName(gameKind(m, input.rounds), input.leagueName, m.p).replace(/^The /, '')
-  if (known.length === 1) return `${input.name(known[0]!)}’s ${label.toLowerCase()}`
-  return `the other ${label.toLowerCase()}`
+  const week = input.firstWeek + m.r - 1
+  const label = gameName(gameKind(m, input.rounds), input.leagueName, m.p).replace(/^The /, '').toLowerCase()
+  if (known.length === 2) return `${result} of ${known.map(input.name).join(' vs ')} (week ${week} ${label})`
+  if (known.length === 1) return `${result} of ${input.name(known[0]!)}’s ${label} (week ${week})`
+  return `${result} of the other ${label} (week ${week})`
 }
 
 /** Teams with no game this week (week-one byes); none while any game is still waiting on a result. */

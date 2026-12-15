@@ -7,7 +7,7 @@ import type { CSSProperties, MouseEvent } from 'react'
 import type { BowlState, BowlWeek } from '@core/toiletBowl/api'
 import { sameTeam } from '@core/toiletBowl/cup'
 import type { BowlGame } from '@core/toiletBowl/games'
-import { gameStatus, hrefFor, identity, pts, statusText, transitionName, useBump, useRollingNumber, type HubRoute } from './shared'
+import { gameStatus, hrefFor, identity, projectedScores, pts, statusText, transitionName, useBump, useRollingNumber, type HubRoute } from './shared'
 
 const BADGES = [
   { key: 'champion', mark: '🏆', label: 'Reigning champion' },
@@ -23,34 +23,38 @@ export function TeamBadges({ state, rosterID }: { state: BowlState; rosterID: nu
   return held.length ? <>{held.map((b) => <span key={b.key} className="bowl-badge" role="img" aria-label={b.label} title={b.label}>{b.mark}</span>)}</> : null
 }
 
-export function RollingScore({ value, className, from }: { value: number | undefined; className?: string; from?: number }) {
+export function RollingScore({ value, className, from, digits = 2 }: { value: number | undefined; className?: string; from?: number; digits?: number }) {
   const shown = useRollingNumber(value ?? 0, { from })
   const bump = useBump(value)
   return (
     <span className={`hub-num${bump ? ' hub-bump' : ''}${className ? ` ${className}` : ''}`} aria-hidden>
-      {value === undefined ? '–' : shown.toFixed(2)}
+      {value === undefined ? '–' : shown.toFixed(digits)}
     </span>
   )
 }
 
-/** Each side's share of the points so far; even before kickoff. */
-export function ShareBar({ game, started, names }: { game: BowlGame; started: boolean; names: [string, string] }) {
+/** Each side's share of the points so far; before kickoff, of the projected points. */
+export function ShareBar({ game, started, names, projected }: { game: BowlGame; started: boolean; names: [string, string]; projected?: Record<number, number> }) {
   const [a, b] = game.teams
-  const sa = a !== undefined ? game.score[a] ?? 0 : 0
-  const sb = b !== undefined ? game.score[b] ?? 0 : 0
-  const share = started && sa + sb > 0 ? sa / (sa + sb) : 0.5
+  const from = started ? game.score : projected ?? {}
+  const sa = a !== undefined ? from[a] ?? 0 : 0
+  const sb = b !== undefined ? from[b] ?? 0 : 0
+  const has = (started || projected !== undefined) && sa + sb > 0
+  const share = has ? sa / (sa + sb) : 0.5
   const pct = Math.round(share * 100)
-  const label = started && sa + sb > 0 ? `Share of the points: ${names[0]} ${pct}%, ${names[1]} ${100 - pct}%` : 'Share of the points: no points yet'
+  const label = !has ? 'Share of the points: no points yet'
+    : `${started ? 'Share of the points' : 'Projected share of the points'}: ${names[0]} ${pct}%, ${names[1]} ${100 - pct}%`
   return (
-    <div className="hub-share" role="img" aria-label={label}>
+    <div className={`hub-share${!started && has ? ' hub-share-proj' : ''}`} role="img" aria-label={label}>
       <i style={{ transform: `scaleX(${share})` }} />
     </div>
   )
 }
 
-export function Scorebug({ state, data, game, go }: { state: BowlState; data: BowlWeek; game: BowlGame; go: (r: HubRoute) => void }) {
+export function Scorebug({ state, data, game, go, projected }: { state: BowlState; data: BowlWeek; game: BowlGame; go: (r: HubRoute) => void; projected?: Record<string, number> }) {
   const status = gameStatus(state, data, game)
   const started = status !== 'upcoming'
+  const proj = started ? undefined : projectedScores(game, data, projected)
   const name = (r: number) => state.teams[r]?.name ?? `Team ${r}`
   const route: HubRoute = { view: 'game', id: game.id }
   const open = (e: MouseEvent) => {
@@ -61,7 +65,9 @@ export function Scorebug({ state, data, game, go }: { state: BowlState; data: Bo
   const [a, b] = game.teams
   const spoken = game.teams.length === 2 && started
     ? `${name(a!)} ${pts(game.score[a!])}, ${name(b!)} ${pts(game.score[b!])}. ${status === 'final' ? 'Final.' : 'Live.'}`
-    : `${[...game.teams.map(name), ...game.placeholders].join(' v ')}. ${statusText(state, data, game)}.`
+    : proj
+      ? `${name(a!)} projected ${proj[a!]!.toFixed(1)}, ${name(b!)} projected ${proj[b!]!.toFixed(1)}. ${statusText(state, data, game)}.`
+      : `${[...game.teams.map(name), ...game.placeholders].join(' v ')}. ${statusText(state, data, game)}.`
   return (
     <a
       className={`hub-bug hub-${identity(game.kind)} hub-${status}`}
@@ -86,15 +92,16 @@ export function Scorebug({ state, data, game, go }: { state: BowlState; data: Bo
               <span className="hub-team">{name(r)}<TeamBadges state={state} rosterID={r} /></span>
               {game.kind === 'toilet' && game.loser === r && <span className="hub-tag hub-tag-flushed">Flushed</span>}
               {game.winner === r && game.kind !== 'toilet' && <span className="hub-tag">Won</span>}
-              <RollingScore value={started ? game.score[r] : undefined} className="hub-bug-score" />
+              <RollingScore value={started ? game.score[r] : proj?.[r]} digits={started ? 2 : 1} className={`hub-bug-score${proj ? ' hub-proj' : ''}`} />
             </span>
           )
         })}
         {game.placeholders.map((p) => (
           <span key={p} className="hub-bug-row hub-placeholder"><span className="hub-seed" /><span className="hub-team">{p}</span></span>
         ))}
-        {game.teams.length === 2 && <ShareBar game={game} started={started} names={[name(a!), name(b!)]} />}
+        {game.teams.length === 2 && <ShareBar game={game} started={started} names={[name(a!), name(b!)]} projected={proj} />}
         <span className="hub-bug-foot">
+          {proj && <span className="hub-proj-note">Projected</span>}
           <span>{game.where === 'hub' ? 'Lineups set here' : 'Played in Sleeper'}</span>
           {game.escape && started && <span>{name(game.escape.rosterID)} needs {pts(game.escape.behindBy)} to escape</span>}
           {game.previous && <span>Rematch of week {game.previous.week}</span>}
