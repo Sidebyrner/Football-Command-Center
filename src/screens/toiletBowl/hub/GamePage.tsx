@@ -1,0 +1,251 @@
+/**
+ * One game, face to face: the bowl's header with both scores, each side's
+ * share of the points, the moments that decide it, and every starter with
+ * his points and lock state. When it's final, the result gets its moment:
+ * the title for the winner, or the flush for the Toilet Bowl.
+ */
+import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
+import { ArrowLeft, Lock } from 'lucide-react'
+import type { BowlState, BowlWeek } from '@core/toiletBowl/api'
+import type { BowlGame } from '@core/toiletBowl/games'
+import { isLocked, playerKickoff, slotLabel, type BowlPlayer } from '@core/toiletBowl/rules'
+import { RollingScore, ShareBar, TeamBadges } from './Scorebug'
+import {
+  formatKickoff, gameStatus, hrefFor, identity, playedFor, pts, seedLabel, statusText, transitionName, useOnce, useReducedMotion,
+  type HubRoute,
+} from './shared'
+
+export function GamePage({ state, data, game, go, children }: {
+  state: BowlState
+  data: BowlWeek
+  game: BowlGame
+  go: (r: HubRoute) => void
+  /** The signed-in manager's lineup editor, when this is their game. */
+  children?: ReactNode
+}) {
+  const status = gameStatus(state, data, game)
+  const started = status !== 'upcoming'
+  const name = (r: number | undefined) => (r === undefined ? '' : state.teams[r]?.name ?? `Team ${r}`)
+  const [a, b] = game.teams
+  const lead = game.winner ?? game.leader
+  const margin = a !== undefined && b !== undefined ? Math.abs((game.score[a] ?? 0) - (game.score[b] ?? 0)) : 0
+  const back = (e: React.MouseEvent) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return
+    e.preventDefault()
+    go({ view: 'games' })
+  }
+  // A new page for screen readers and keyboards: start at its title.
+  const title = useRef<HTMLHeadingElement>(null)
+  useEffect(() => { title.current?.focus({ preventScroll: true }) }, [game.id])
+  const verdict = !started ? undefined
+    : lead === undefined ? 'Dead even'
+    : game.kind === 'toilet'
+      ? status === 'final' ? `${name(game.loser)} is flushed by ${pts(margin)}` : `${name(lead)} leads the series by ${pts(margin)}`
+      : status === 'final' ? `${name(lead)} wins by ${pts(margin)}` : `${name(lead)} leads by ${pts(margin)}`
+
+  return (
+    <article className={`hub-game hub-${identity(game.kind)}`} aria-labelledby="hub-game-title">
+      <a className="hub-back" href={hrefFor({ view: 'games' })} onClick={back}>
+        <ArrowLeft size={16} aria-hidden /> All games
+      </a>
+
+      <header className="hub-faceoff" style={{ viewTransitionName: transitionName(game.id) } as CSSProperties}>
+        <h2 id="hub-game-title" className="hub-faceoff-name" ref={title} tabIndex={-1}>{game.name}</h2>
+        {playedFor(game) && <p className="hub-faceoff-for">{playedFor(game)}</p>}
+        {game.stakes && <p className="hub-faceoff-stakes">{game.stakes}</p>}
+        <div className="hub-sides">
+          {game.teams.map((r, i) => (
+            <div key={r} className={`hub-side hub-side-${i === 0 ? 'a' : 'b'}${started && lead !== undefined && lead !== r ? ' hub-trail' : ''}`}>
+              <span className="hub-side-seed">{seedLabel(state, r)}</span>
+              <span className="hub-side-name">{name(r)}<TeamBadges state={state} rosterID={r} /></span>
+              <RollingScore value={started ? game.score[r] : undefined} from={0} className="hub-side-score" />
+              <span className="sr-only">{started ? `${pts(game.score[r])} points` : 'Not started'}</span>
+              {game.kind === 'toilet' && started && <span className="hub-side-week">This week {pts(game.totals[r])}</span>}
+            </div>
+          ))}
+          {game.placeholders.map((p) => <div key={p} className="hub-side hub-side-placeholder"><span className="hub-side-name">{p}</span></div>)}
+          <div className="hub-faceoff-mid">
+            <span className={`hub-status hub-status-${status}`}>{statusText(state, data, game)}</span>
+          </div>
+        </div>
+        {game.teams.length === 2 && (
+          <>
+            <ShareBar game={game} started={started} names={[name(a), name(b)]} />
+            <p className="hub-verdict" aria-live="polite">{verdict ?? 'Not started yet'}</p>
+          </>
+        )}
+      </header>
+
+      {status === 'final' && <FinalWhistle state={state} game={game} margin={margin} />}
+
+      {game.legs && game.legs.length > 0 && (
+        <section className="card hub-panel" aria-labelledby="hub-series-title">
+          <h3 id="hub-series-title" className="hub-h2">The series</h3>
+          <Series state={state} game={game} />
+        </section>
+      )}
+
+      <div className="hub-game-cols">
+        <section className="card hub-panel" aria-labelledby="hub-players">
+          <h3 id="hub-players" className="hub-h2">Player by player</h3>
+          <div className="hub-lineups">
+            {game.teams.map((r) => <TeamLineup key={r} state={state} data={data} rosterID={r} name={name(r)} />)}
+          </div>
+        </section>
+        <section className="card hub-panel" aria-labelledby="hub-moments">
+          <h3 id="hub-moments" className="hub-h2">Moments</h3>
+          <Moments state={state} data={data} game={game} started={started} />
+        </section>
+      </div>
+      {children}
+    </article>
+  )
+}
+
+function Moments({ state, data, game, started }: { state: BowlState; data: BowlWeek; game: BowlGame; started: boolean }) {
+  const name = (r: number | undefined) => (r === undefined ? '' : state.teams[r]?.name ?? `Team ${r}`)
+  const items: { key: string; title: string; detail?: string }[] = []
+  if (game.escape && started) {
+    items.push({ key: 'escape', title: `${name(game.escape.rosterID)} needs ${pts(game.escape.behindBy)} to escape`, detail: escapeWindow(game.escape.legsLeft) })
+  }
+  for (const x of game.achievements) items.push({ key: x.id, title: x.provisional ? `${x.label}, so far` : x.label, detail: x.detail })
+  const top = topScorer(state, data, game)
+  if (top) items.push({ key: 'top', title: `Top scorer: ${top.player}`, detail: `${pts(top.points)} for ${name(top.rosterID)}` })
+  if (game.previous) {
+    const [a, b] = game.teams
+    const p = game.previous
+    items.push({
+      key: 'rematch',
+      title: `Rematch of week ${p.week}`,
+      detail: `${name(a)} ${pts(p.totals[a!])}, ${name(b)} ${pts(p.totals[b!])}.${p.winner !== undefined ? ` ${name(p.winner)} won that one.` : ''}`,
+    })
+  }
+  return (
+    <>
+      {items.length === 0
+        ? <p className="t-body muted hub-empty">{started ? 'Nothing yet. Achievements and big plays show here as they happen.' : `Kicks off ${data.firstKickoff ? formatKickoff(data.firstKickoff) : 'soon'}. Achievements and big plays show here as they happen.`}</p>
+        : (
+          <ul className="hub-moments">
+            {items.map((m) => <li key={m.key}><b>{m.title}</b>{m.detail && <span>{m.detail}</span>}</li>)}
+          </ul>
+        )}
+    </>
+  )
+}
+
+/** How long the trailing team has, counting the leg being played now. */
+function escapeWindow(legsLeft: number): string {
+  if (legsLeft === 0) return 'The last leg is under way.'
+  return `This leg and ${legsLeft === 1 ? 'one more' : `${legsLeft} more`} to find it.`
+}
+
+/** The Toilet Bowl's legs, each with its own result, and the running total. */
+function Series({ state, game }: { state: BowlState; game: BowlGame }) {
+  const name = (r: number) => state.teams[r]?.name ?? `Team ${r}`
+  return (
+    <table className="hub-series">
+      <thead>
+        <tr>
+          <th scope="col">Leg</th>
+          {game.teams.map((r) => <th key={r} scope="col" className="hub-num-col">{name(r)}</th>)}
+        </tr>
+      </thead>
+      <tbody>
+        {game.legs!.map((l, i) => (
+          <tr key={l.week}>
+            <th scope="row">
+              Leg {i + 1}, week {l.week}
+              <span className="hub-series-note">
+                {l.winner !== undefined ? `${name(l.winner)} by ${pts(l.margin)}` : l.final ? 'Tied' : 'Live'}
+                {game.teams.some((r) => state.weekData[l.week]?.overrides?.[r] !== undefined) ? ', corrected by the commissioner' : ''}
+              </span>
+            </th>
+            {game.teams.map((r) => <td key={r} className={`hub-num-col${l.winner === r || l.leader === r ? ' hub-strong' : ''}`}>{pts(l.totals[r])}</td>)}
+          </tr>
+        ))}
+        <tr className="hub-series-total">
+          <th scope="row">Total</th>
+          {game.teams.map((r) => <td key={r} className="hub-num-col">{pts(game.score[r])}</td>)}
+        </tr>
+      </tbody>
+    </table>
+  )
+}
+
+function topScorer(state: BowlState, data: BowlWeek, game: BowlGame) {
+  let best: { rosterID: number; player: string; points: number } | undefined
+  for (const r of game.teams) {
+    const roster = data.rosters[r] ?? state.rosters[r] ?? []
+    for (const id of data.lineups[r]?.lineup ?? []) {
+      const p = id ? data.points[id] : undefined
+      if (!id || p === undefined || p <= 0) continue
+      if (!best || p > best.points) best = { rosterID: r, player: roster.find((x) => x.id === id)?.name ?? id, points: p }
+    }
+  }
+  return best
+}
+
+function TeamLineup({ state, data, rosterID, name }: { state: BowlState; data: BowlWeek; rosterID: number; name: string }) {
+  const roster = data.rosters[rosterID] ?? state.rosters[rosterID] ?? []
+  const byID = new Map(roster.map((p) => [p.id, p]))
+  const lineup = data.lineups[rosterID]?.lineup ?? []
+  return (
+    <div className="hub-lineup">
+      <h4 className="hub-lineup-name">{name}</h4>
+      <ol className="hub-slots">
+        {state.slots.map((slot, i) => {
+          const id = lineup[i] ?? null
+          const p = id ? byID.get(id) : undefined
+          return (
+            <li key={i} className="hub-slot">
+              <span className="hub-slot-pos">{slotLabel(slot)}</span>
+              <span className="hub-slot-player">
+                <span className="hub-slot-name">{p?.name ?? (id ? 'Unknown player' : 'Empty')}</span>
+                <span className="hub-slot-state">{playerState(p, data, state.now, id)}</span>
+              </span>
+              <span className="hub-slot-pts">{id ? pts(data.points[id] ?? (isLocked(p, data.kickoffs, state.now) ? 0 : undefined)) : '–'}</span>
+            </li>
+          )
+        })}
+      </ol>
+    </div>
+  )
+}
+
+function playerState(p: BowlPlayer | undefined, data: BowlWeek, now: number, id: string | null): ReactNode {
+  if (!id) return 'No one started'
+  const k = playerKickoff(p, data.kickoffs)
+  const team = p?.team ?? 'FA'
+  if (k === undefined) return `${team}, no game`
+  if (now >= k) return <><Lock size={11} aria-hidden /> {team}, kicked off</>
+  return `${team}, ${formatKickoff(k)}`
+}
+
+/** The result's moment: the title for the winner, the flush for the Toilet Bowl. */
+function FinalWhistle({ state, game, margin }: { state: BowlState; game: BowlGame; margin: number }) {
+  const reduced = useReducedMotion()
+  const play = useOnce(`final:${state.season}:${game.id}`, !reduced)
+  const name = (r: number | undefined) => (r === undefined ? '' : state.teams[r]?.name ?? `Team ${r}`)
+  if (game.kind === 'toilet') {
+    return (
+      <section className={`hub-final hub-final-flush${play ? ' hub-play' : ''}`} aria-label="Final whistle">
+        <div className="hub-swirl" aria-hidden />
+        <p className="hub-final-word">Flushed</p>
+        <p className="hub-final-line">
+          {name(game.loser)} finishes {pts(margin)} short over {game.legs?.length ?? 3} weeks. {name(game.winner)} escapes the bowl.
+        </p>
+      </section>
+    )
+  }
+  const word: Partial<Record<BowlGame['kind'], string>> = {
+    championship: 'Champion', bronze: 'Bronze', plunger: 'Plunger Cup', semifinal: 'Through to the final', wildcard: 'Through to the semifinals', fifth: 'Fifth place',
+  }
+  const mark = game.kind === 'championship' ? '🏆' : game.kind === 'bronze' ? '🥉' : game.kind === 'plunger' ? '🪠' : ''
+  return (
+    <section className={`hub-final${play ? ' hub-play' : ''}`} aria-label="Final whistle">
+      {mark && <span className="hub-final-mark" aria-hidden>{mark}</span>}
+      <p className="hub-final-word">{word[game.kind] ?? 'Final'}</p>
+      <p className="hub-final-line">{name(game.winner)} wins {game.name} by {pts(margin)}.</p>
+    </section>
+  )
+}

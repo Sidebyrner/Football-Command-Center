@@ -73,6 +73,7 @@ describe('weekGames', () => {
     const g = weekGames(input())[0]!
     expect(g.teams).toEqual([8])
     expect(g.placeholders).toEqual(['Winner of T5 vs T6'])
+    expect(g.feeds).toEqual([{ gameID: '15-wildcard-1', result: 'winner' }])
   })
 
   it('drops the Toilet Bowl from weeks that don’t count when the offer is void', () => {
