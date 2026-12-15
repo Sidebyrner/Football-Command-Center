@@ -1,0 +1,60 @@
+/**
+ * Runs the Toilet Bowl function inside `vite dev`, so the hub works locally
+ * without the Netlify CLI. State goes to `.bowl-dev/state.json` (git-ignored);
+ * sign-in links come back in the claim response instead of an email, and
+ * `?now=<epoch ms>` on a request fakes the clock to test kickoff locks.
+ */
+import { promises as fs } from 'node:fs'
+import path from 'node:path'
+import type { Plugin } from 'vite'
+
+const ROUTE = '/.netlify/functions/toilet-bowl'
+
+export function devBowlPlugin(root: string): Plugin {
+  const file = path.join(root, '.bowl-dev', 'state.json')
+  const read = async (): Promise<Record<string, unknown>> => {
+    try { return JSON.parse(await fs.readFile(file, 'utf8')) } catch { return {} }
+  }
+  const store = {
+    async get<T>(key: string) { return ((await read())[key] ?? null) as T | null },
+    async set(key: string, value: unknown) {
+      const all = await read()
+      all[key] = value
+      await fs.mkdir(path.dirname(file), { recursive: true })
+      await fs.writeFile(file, JSON.stringify(all, null, 2))
+    },
+  }
+  return {
+    name: 'fcc-dev-toilet-bowl',
+    apply: 'serve',
+    configureServer(server) {
+      server.middlewares.use(async (req, res, next) => {
+        if (!req.url?.startsWith(ROUTE)) return next()
+        const { handleBowl } = await server.ssrLoadModule(path.join(root, 'netlify/lib/toiletBowl.ts'))
+        const chunks: Buffer[] = []
+        for await (const c of req) chunks.push(c as Buffer)
+        const origin = `http://${req.headers.host}`
+        const request = new Request(origin + req.url, {
+          method: req.method,
+          headers: req.headers as Record<string, string>,
+          body: ['GET', 'HEAD'].includes(req.method ?? 'GET') ? undefined : Buffer.concat(chunks),
+        })
+        const response: Response = await handleBowl(request, {
+          store,
+          env: {
+            secret: process.env.TOILET_BOWL_SECRET ?? 'dev-secret',
+            adminToken: process.env.TOILET_BOWL_ADMIN_TOKEN ?? 'dev-admin',
+            siteURL: origin,
+            leagueID: process.env.TOILET_BOWL_LEAGUE_ID,
+            dev: true,
+          },
+          fetch,
+          now: Date.now,
+        })
+        res.statusCode = response.status
+        response.headers.forEach((v, k) => res.setHeader(k, v))
+        res.end(Buffer.from(await response.arrayBuffer()))
+      })
+    },
+  }
+}

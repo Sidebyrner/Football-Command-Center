@@ -19,6 +19,7 @@ export const REDIRECTS: Readonly<Record<string, string>> = {
   '/research': '/tools/research',
   '/power-rankings': '/tools/power-rankings',
   '/odds': '/tools/odds',
+  '/toilet-bowl': '/tools/toilet-bowl',
   // Short paths.
   '/waivers': pathFor('waivers'),
   '/injuries': pathFor('injuries'),

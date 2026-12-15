@@ -25,6 +25,7 @@
     "ar:lock": "vite-node --config vitest.config.ts autoresearch/lock.ts"
   },
   "dependencies": {
+    "@netlify/blobs": "^8.2.0",
     "axios": "^1.7.9",
     "lucide-react": "^0.469.0",
     "react": "^18.3.1",

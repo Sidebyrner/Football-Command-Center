@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { fileURLToPath } from 'node:url'
+import { devBowlPlugin } from './netlify/lib/devBowlPlugin'
 
 const src = (p) => fileURLToPath(new URL(`./src/${p}`, import.meta.url))
 
@@ -8,7 +9,7 @@ const src = (p) => fileURLToPath(new URL(`./src/${p}`, import.meta.url))
 // and sets Vite's base at build time). Code builds URLs from
 // import.meta.env.BASE_URL, never from '/'.
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), devBowlPlugin(fileURLToPath(new URL('.', import.meta.url)))],
   resolve: {
     alias: { '@core': src('core'), '@data': src('data'), '@models': src('models'), '@ui': src('ui') },
   },

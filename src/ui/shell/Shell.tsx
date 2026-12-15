@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight, MessageSquareHeart, Settings as SettingsIcon } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { hubs, hubScreens, hubTitle, hubFor, screenTitle, segmentLabel, toolScreens, type Screen } from '@models/navigation/screens'
+import { hubs, hubScreens, hubTitle, hubFor, screenTitle, segmentLabel, toolScreensFor, type Screen } from '@models/navigation/screens'
 import { shortLabel, trailLabel, type Place } from '@models/navigation/NavigationHistory'
 import { useApp, useModel } from '@ui/app/AppContext'
 import { SegmentBar } from '@ui/components/Screen'
@@ -193,6 +193,8 @@ function TabBar({ current }: { current: Screen }) {
 }
 
 function Sidebar({ current: place }: { current: Place }) {
+  const { services } = useApp()
+  const tools = toolScreensFor(useModel(services.settingsModel).settings.leagueID)
   const { open } = useNavigation()
   const current = place.kind === 'screen' ? place.screen : undefined
   return (
@@ -220,7 +222,7 @@ function Sidebar({ current: place }: { current: Place }) {
       ))}
       <div className="sidebar-group">
         <div className="t-micro muted sidebar-heading">Tools</div>
-        {toolScreens.map((s) => {
+        {tools.map((s) => {
           const Icon = screenIcon[s]
           const on = s === current
           return (
