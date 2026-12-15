@@ -57,6 +57,7 @@ export const bowlAPI = {
   state: () => call<BowlState>('state'),
   claim: (email: string) => call<{ ok: boolean; message: string; devLink?: string }>('claim', { method: 'POST', body: JSON.stringify({ email }) }),
   saveLineup: (week: number, lineup: Lineup) => call<{ ok: boolean }>('lineup', { method: 'PUT', body: JSON.stringify({ week, lineup }) }),
+  setup: (password: string) => call<{ ok: boolean }>('setup', { method: 'POST', body: JSON.stringify({ password }) }),
   admin: (action: AdminAction) => call<{ ok: boolean; link?: string }>('admin', { method: 'POST', body: JSON.stringify(action) }),
 }
 
@@ -64,26 +65,30 @@ export const bowlAPI = {
 export function useBowlState() {
   const [state, setState] = useState<BowlState>()
   const [error, setError] = useState<string>()
+  /** A non-failure the page should mention, such as a sign-in link that stopped working. */
+  const [notice, setNotice] = useState<string>()
   const [loading, setLoading] = useState(true)
   const alive = useRef(true)
 
   const reload = useCallback(async () => {
     setLoading(true)
     try {
-      const s = await bowlAPI.state()
+      let s: BowlState
+      try {
+        s = await bowlAPI.state()
+      } catch (e) {
+        // A dead sign-in link shouldn't hide the scoreboard: drop it and read again as a visitor.
+        if (!(e instanceof BowlError && e.status === 401)) throw e
+        setTeamToken(undefined)
+        setNotice('Your sign-in link no longer works. Ask the commissioner for a new one.')
+        s = await bowlAPI.state()
+      }
       if (!alive.current) return
       setState(s)
       setError(undefined)
     } catch (e) {
       if (!alive.current) return
-      // A dead sign-in link shouldn't hide the scoreboard: drop it and read again as a visitor.
-      if (e instanceof BowlError && e.status === 401 && teamToken()) {
-        setTeamToken(undefined)
-        setError(e.message)
-        void bowlAPI.state().then((s) => alive.current && setState(s)).catch(() => {})
-      } else {
-        setError(e instanceof Error ? e.message : String(e))
-      }
+      setError(e instanceof Error ? e.message : String(e))
     } finally {
       if (alive.current) setLoading(false)
     }
@@ -97,5 +102,5 @@ export function useBowlState() {
     return () => { alive.current = false; window.clearInterval(id) }
   }, [reload])
 
-  return { state, error, loading, reload }
+  return { state, error, notice, loading, reload }
 }
