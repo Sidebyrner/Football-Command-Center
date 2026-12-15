@@ -11,7 +11,7 @@ export default defineConfig({
     alias: { '@core': src('core'), '@data': src('data'), '@models': src('models'), '@ui': src('ui') },
   },
   test: {
-    include: ['src/**/*.spec.ts', 'src/**/*.spec.tsx', 'tests/**/*.spec.ts'],
+    include: ['src/**/*.spec.ts', 'src/**/*.spec.tsx', 'tests/**/*.spec.ts', 'autoresearch/__tests__/*.spec.ts'],
     environment: 'node',
   },
 })

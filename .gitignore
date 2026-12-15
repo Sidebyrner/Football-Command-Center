@@ -28,6 +28,9 @@ apple/**/*.xcodeproj/xcuserdata/
 backtest-data/**
 !backtest-data/*/
 !backtest-data/*/manifest.json
+autoresearch/data/
+autoresearch/.incumbent/
+autoresearch/runs/
 
 # Local Toilet Bowl state from the Vite dev server (netlify/lib/devBowlPlugin.ts).
 .bowl-dev/
