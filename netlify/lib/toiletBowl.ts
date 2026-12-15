@@ -494,6 +494,12 @@ async function buildState(deps: BowlDeps, now: number, viewer: { you?: number; a
   }
   const lastWeek = league.weeks[league.weeks.length - 1]!
   const stakes = { ...(config.punishment ? { toilet: config.punishment } : {}), ...(config.stakes ?? {}) }
+  // Each Toilet Bowl leg on its own, for the weeks that have kicked off.
+  const toiletLegs = standing.countedWeeks.flatMap((w) => {
+    const d = weekData[w]
+    if (!d || !((d.firstKickoff ?? Infinity) <= now || d.stampedAt)) return []
+    return [{ week: w, totals: Object.fromEntries(league.bowl.map((r) => [r, totalOf(w, r) ?? 0])), final: Boolean(d.stampedAt) }]
+  })
   for (const week of league.weeks) {
     const d = weekData[week]!
     const started = (d.firstKickoff ?? Infinity) <= now || Boolean(d.stampedAt)
@@ -511,7 +517,7 @@ async function buildState(deps: BowlDeps, now: number, viewer: { you?: number; a
       bowl: league.bowl,
       seeds: league.seeds,
       total: (r) => totalOf(week, r),
-      toilet: { score: running, decided: standing.decided, onTheBowl: standing.onTheBowl, countedWeeks: standing.countedWeeks },
+      toilet: { score: running, decided: standing.decided, onTheBowl: standing.onTheBowl, countedWeeks: standing.countedWeeks, legs: toiletLegs },
       // Higher seed first, as Sleeper lists its games.
       plungerTeams: week === lastWeek ? d.sewer.filter((r) => !gameTeams.includes(r)).sort((x, y) => (league.seeds[x] ?? 99) - (league.seeds[y] ?? 99)) : [],
       previousTotal: weekData[week - 1] ? (r) => totalOf(week - 1, r) : undefined,

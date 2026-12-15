@@ -80,6 +80,20 @@ describe('weekGames', () => {
     expect(g.some((x) => x.kind === 'toilet')).toBe(false)
   })
 
+  it('scores each Toilet Bowl leg on its own, up to this week', () => {
+    const legs = [
+      { week: 15, totals: { 7: 101.2, 4: 92.8 }, final: true },
+      { week: 16, totals: { 7: 88, 4: 88 }, final: true },
+      { week: 17, totals: { 7: 40.5, 4: 52 }, final: false },
+    ]
+    const at = (week: number) => weekGames(input({ week, toilet: { score: {}, decided: false, countedWeeks: [15, 16, 17], legs } })).find((g) => g.kind === 'toilet')!.legs
+    expect(at(16)).toEqual([
+      { week: 15, totals: { 7: 101.2, 4: 92.8 }, margin: 8.4, final: true, winner: 7 },
+      { week: 16, totals: { 7: 88, 4: 88 }, margin: 0, final: true },
+    ])
+    expect(at(17)![2]).toEqual({ week: 17, totals: { 7: 40.5, 4: 52 }, margin: 11.5, final: false, leader: 4 })
+  })
+
   it('names the escapee and the flushed once the Toilet Bowl is decided', () => {
     const g = weekGames(input({ week: 17, toilet: { score: { 7: 300, 4: 290 }, decided: true, onTheBowl: 4, countedWeeks: [15, 16, 17] }, started: true, stamped: true }))
     const toilet = g.find((x) => x.kind === 'toilet')!

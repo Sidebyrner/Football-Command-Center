@@ -474,6 +474,18 @@ function GameCard({ state, game, started, name }: { state: BowlState; game: Bowl
       ))}
       {game.placeholders.map((p) => <div key={p} className="bowl-sewer-row t-meta muted">{p}</div>)}
       {game.escape && started && <div className="t-meta">{name(game.escape.rosterID)} is {pts(game.escape.behindBy)} behind.</div>}
+      {game.legs && game.legs.length > 0 && (
+        <ol className="bowl-legs t-meta">
+          {game.legs.map((l, i) => (
+            <li key={l.week}>
+              Leg {i + 1}, week {l.week}:{' '}
+              {l.winner !== undefined ? `${name(l.winner)} by ${pts(l.margin)}`
+                : l.leader !== undefined ? `${name(l.leader)} ahead by ${pts(l.margin)}, live`
+                : l.final ? 'tied' : 'level, live'}
+            </li>
+          ))}
+        </ol>
+      )}
       {game.previous && <div className="t-meta muted">Week {game.previous.week}: {game.teams.map((r) => `${name(r)} ${pts(game.previous!.totals[r])}`).join(', ')}</div>}
       {game.achievements.length > 0 && (
         <div className="bowl-chips">

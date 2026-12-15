@@ -61,6 +61,8 @@ export interface BowlGame {
   escape?: { rosterID: number; behindBy: number; legsLeft: number }
   /** Toilet Bowl: which leg of how many. */
   leg?: { of: number; index: number }
+  /** Toilet Bowl: each leg played so far, up to this week, with its own winner once it's final. */
+  legs?: ToiletLeg[]
 }
 
 // MARK: - Seeds
@@ -160,6 +162,18 @@ export function gameAchievements(args: {
 
 // MARK: - Building a week's games
 
+/** One week of the Toilet Bowl series, scored on its own. */
+export interface ToiletLeg {
+  week: number
+  totals: Record<number, number>
+  /** The higher score that week, once the week is stamped; none on a tie. */
+  winner?: number
+  /** Who's ahead while the week is still being played. */
+  leader?: number
+  margin: number
+  final: boolean
+}
+
 export interface WeekGamesInput {
   week: number
   firstWeek: number
@@ -172,7 +186,14 @@ export interface WeekGamesInput {
   /** Effective total (override, stamp, live) for a team this week. */
   total: (rosterID: number) => number | undefined
   /** The Toilet Bowl's running totals through this week, and the standing's verdict. */
-  toilet: { score: Record<number, number>; decided: boolean; onTheBowl?: number; countedWeeks: readonly number[] }
+  toilet: {
+    score: Record<number, number>
+    decided: boolean
+    onTheBowl?: number
+    countedWeeks: readonly number[]
+    /** Each counted week's own totals, for the legs that have kicked off. */
+    legs?: readonly { week: number; totals: Record<number, number>; final: boolean }[]
+  }
   /** Round-one losers with no Sleeper game this week (last week only: the Plunger Bowl). */
   plungerTeams: readonly number[]
   /** Last week's totals, for the Plunger Bowl rematch. */
@@ -311,6 +332,7 @@ export function weekGames(input: WeekGamesInput): BowlGame[] {
     score,
     decided: toiletDecided,
     leg: { of: legs.length, index: legIndex + 1 },
+    legs: toiletLegs(input, bowl),
     escape: !toiletDecided && behindBy > 0 && trailing !== undefined
       ? { rosterID: trailing, behindBy, legsLeft: legs.length - legIndex - (input.started ? 1 : 0) }
       : undefined,
@@ -325,6 +347,25 @@ export function weekGames(input: WeekGamesInput): BowlGame[] {
   }
   games.push(toilet)
   return games
+}
+
+/** The series so far, leg by leg, up to and including this week. */
+function toiletLegs(input: WeekGamesInput, bowl: readonly number[]): ToiletLeg[] {
+  return (input.toilet.legs ?? [])
+    .filter((l) => l.week <= input.week && input.toilet.countedWeeks.includes(l.week))
+    .sort((a, b) => a.week - b.week)
+    .map((l) => {
+      const [x, y] = bowl
+      const tx = l.totals[x!] ?? 0, ty = l.totals[y!] ?? 0
+      const ahead = tx === ty ? undefined : tx > ty ? x : y
+      return {
+        week: l.week,
+        totals: Object.fromEntries(bowl.map((r) => [r, l.totals[r] ?? 0])),
+        margin: roundHalfUp(Math.abs(tx - ty), 2),
+        final: l.final,
+        ...(ahead === undefined ? {} : l.final ? { winner: ahead } : { leader: ahead }),
+      }
+    })
 }
 
 /** A bracket game in words: "A vs B", or "A’s semifinal" while one side is still to be decided. */

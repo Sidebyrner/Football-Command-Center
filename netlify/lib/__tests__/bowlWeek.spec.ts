@@ -130,6 +130,11 @@ describe('Bowl Week', () => {
     const toilet = games.find((g) => g.kind === 'toilet')!
     expect(toilet.leg).toEqual({ of: 3, index: 3 })
     expect(toilet.escape).toEqual({ rosterID: 4, behindBy: 0.6, legsLeft: 1 })
+    // Each leg on its own: live leaders until a week is stamped; week 17 hasn't kicked off.
+    expect(toilet.legs).toEqual([
+      { week: 15, totals: { 7: 10.7, 4: 10.4 }, margin: 0.3, final: false, leader: 7 },
+      { week: 16, totals: { 7: 20.7, 4: 20.4 }, margin: 0.3, final: false, leader: 7 },
+    ])
   })
 
   it('earns achievements live and locks them in when stamped', async () => {
@@ -157,6 +162,8 @@ describe('Bowl Week', () => {
     // Sewer Rat: the lowest score in the league in Bowl Week, team 5's 5.
     expect(s.hall).toEqual([{ season: 2026, champion: t(8), bronze: t(6), plungerCup: t(2), flushed: t(4), sewerRat: t(5) }])
     expect(s.badges).toEqual({ champion: t(8), bronze: t(6), plungerCup: t(2) })
+    const legs = s.weekData[17]!.games.find((g) => g.kind === 'toilet')!.legs!
+    expect(legs.map((l) => [l.week, l.final, l.winner])).toEqual([[15, true, 7], [16, true, 7], [17, true, 7]])
     expect(s.weekData[17]!.awards).toMatchObject({ mvp: { rosterID: 8, playerID: qb(8), points: 80 }, sewerRat: { rosterID: 5, total: 5 } })
 
     await admin(store, AFTER_WEEK17, { action: 'unfinalize', week: 17 })

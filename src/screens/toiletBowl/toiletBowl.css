@@ -86,3 +86,5 @@
   .bowl-low-tag { margin-left: 0; margin-top: 2px; }
   .bowl-admin-row > label, .bowl-admin-row > span:first-child { min-width: 100%; }
 }
+
+.bowl-legs { margin: 0; padding: var(--space-s) 0 0 1.2em; color: var(--text-2); }
