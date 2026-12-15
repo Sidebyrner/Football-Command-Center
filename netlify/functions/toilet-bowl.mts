@@ -7,7 +7,7 @@
 //   TOILET_BOWL_SECRET       overrides the stored signing secret
 //   TOILET_BOWL_ADMIN_TOKEN  overrides the password set on the page
 //   RESEND_API_KEY           sends sign-in emails through Resend
-//   TOILET_BOWL_FROM         sender, e.g. "Toilet Bowl <bowl@connorbyrne.net>"
+//   TOILET_BOWL_FROM         sender, e.g. "Toilet Bowl <bowl@your-verified-domain>"
 //   TOILET_BOWL_LEAGUE_ID    optional; defaults to Whack-A-Mole
 import { getStore } from '@netlify/blobs'
 import { handleBowl } from '../lib/toiletBowl'
