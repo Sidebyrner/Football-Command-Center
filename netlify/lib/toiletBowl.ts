@@ -100,6 +100,9 @@ const SCHEDULE = 'https://raw.githubusercontent.com/Sidebyrner/Football-Command-
 /** A short per-instance cache so a burst of page loads costs Sleeper one call. */
 const memo = new Map<string, { at: number; data: unknown }>()
 
+/** For tests: forget cached Sleeper responses. */
+export const clearBowlCache = () => memo.clear()
+
 async function getJSON<T>(deps: BowlDeps, url: string, ttlMs = 60_000): Promise<T> {
   const hit = memo.get(url)
   const now = Date.now()
@@ -120,7 +123,7 @@ interface RawLeague {
 }
 interface RawRoster { roster_id: number; owner_id?: string | null; players?: string[] | null }
 interface RawUser { user_id: string; display_name?: string; avatar?: string | null; metadata?: { team_name?: string } | null }
-interface RawMatchup { roster_id: number; starters?: string[] | null; players_points?: Record<string, number> | null }
+interface RawMatchup { roster_id: number; starters?: string[] | null; players?: string[] | null; players_points?: Record<string, number> | null }
 interface RawPlayer { full_name?: string; first_name?: string; last_name?: string; position?: string; fantasy_positions?: string[] | null; team?: string | null }
 
 // MARK: - Errors and responses
@@ -273,17 +276,37 @@ async function scheduleKickoffs(deps: BowlDeps, season: number, week: number): P
   }
 }
 
+/**
+ * Each team's player IDs as the freeze should copy them. Once the first week
+ * is under way that's Sleeper's own record of the roster for that week (the
+ * matchup's `players`), so a pickup made after kickoff can't sneak in however
+ * late the first visit comes. Before then, or if Sleeper has no record, it's
+ * the live roster.
+ */
+async function rosterIDsForFreeze(deps: BowlDeps, league: League, useWeekRecord: boolean): Promise<Record<number, string[]>> {
+  const ids: Record<number, string[]> = { ...league.liveRosters }
+  if (!useWeekRecord) return ids
+  const matchups = await getJSON<RawMatchup[]>(deps, `${SLEEPER}/league/${league.leagueID}/matchups/${league.firstWeek}`).catch(() => [] as RawMatchup[])
+  for (const m of matchups) if (m.players?.length) ids[m.roster_id] = m.players
+  return ids
+}
+
+async function withMeta(deps: BowlDeps, byRoster: Record<number, string[]>): Promise<Record<number, BowlPlayer[]>> {
+  const meta = await playerMeta(deps, Object.values(byRoster).flat())
+  const rosters: Record<number, BowlPlayer[]> = {}
+  for (const [rid, players] of Object.entries(byRoster)) {
+    rosters[Number(rid)] = players.map((id) => ({ id, name: meta[id]?.name ?? id, positions: meta[id]?.positions ?? [], team: meta[id]?.team }))
+  }
+  return rosters
+}
+
 /** Rosters as the bowl uses them: frozen at the first kickoff, live from Sleeper until then. */
 async function bowlRosters(deps: BowlDeps, league: League, freezeAt: number | undefined, now: number): Promise<FrozenRosters | { frozenAt?: undefined; rosters: Record<number, BowlPlayer[]> }> {
   const frozen = await deps.store.get<FrozenRosters>(keys.frozen)
   if (frozen) return frozen
-  const ids = Object.values(league.liveRosters).flat()
-  const meta = await playerMeta(deps, ids)
-  const rosters: Record<number, BowlPlayer[]> = {}
-  for (const [rid, players] of Object.entries(league.liveRosters)) {
-    rosters[Number(rid)] = players.map((id) => ({ id, name: meta[id]?.name ?? id, positions: meta[id]?.positions ?? [], team: meta[id]?.team }))
-  }
-  if (freezeAt !== undefined && now >= freezeAt) {
+  const freezing = freezeAt !== undefined && now >= freezeAt
+  const rosters = await withMeta(deps, await rosterIDsForFreeze(deps, league, freezing))
+  if (freezing) {
     const snapshot: FrozenRosters = { frozenAt: now, rosters }
     await deps.store.set(keys.frozen, snapshot)
     return snapshot
@@ -330,14 +353,19 @@ async function buildState(deps: BowlDeps, now: number, viewer: { you?: number; a
       }
     }
 
-    // Sleeper's players_points cover every rostered player; anyone else (dropped
-    // after the freeze) is scored from his stat line under the league's settings.
-    const points: Record<string, number> = {}
-    for (const m of matchups) Object.assign(points, m.players_points ?? {})
-    const missing = playing.flatMap((rid) => lineups[rid]!.lineup).filter((id): id is string => Boolean(id) && points[id!] === undefined)
-    if (started && missing.length) {
+    // Week one is Sleeper's game, so its numbers stand. After that the hub
+    // keeps score itself: every player in a lineup is scored from his live
+    // stat line under the league's own settings (matches Sleeper to the
+    // hundredth), so it doesn't matter whether Sleeper still runs a matchup
+    // for these teams. Sleeper's number is only the fallback.
+    const sleeperPoints: Record<string, number> = {}
+    for (const m of matchups) Object.assign(sleeperPoints, m.players_points ?? {})
+    const inLineups = [...new Set(playing.flatMap((rid) => lineups[rid]!.lineup).filter((id): id is string => Boolean(id)))]
+    const points: Record<string, number> = hubOpen ? {} : { ...sleeperPoints }
+    const toScore = inLineups.filter((id) => points[id] === undefined)
+    if (started && toScore.length) {
       const stats = await getJSON<Record<string, Record<string, number>>>(deps, `${SLEEPER}/stats/nfl/regular/${league.season}/${week}`).catch(() => ({}) as Record<string, Record<string, number>>)
-      for (const id of missing) points[id] = stats[id] ? scoreSleeperStats(stats[id]!, league.scoring).points : 0
+      for (const id of toScore) points[id] = stats[id] ? scoreSleeperStats(stats[id]!, league.scoring).points : (sleeperPoints[id] ?? 0)
     }
 
     const live: Record<number, number> = {}
@@ -549,12 +577,9 @@ async function runAdmin(deps: BowlDeps, now: number, config: BowlConfig, a: Admi
       return { ok: true }
     case 'refreeze': {
       const league = await loadLeague(deps)
-      const ids = Object.values(league.liveRosters).flat()
-      const meta = await playerMeta(deps, ids)
-      const rosters: Record<number, BowlPlayer[]> = {}
-      for (const [rid, players] of Object.entries(league.liveRosters)) {
-        rosters[Number(rid)] = players.map((id) => ({ id, name: meta[id]?.name ?? id, positions: meta[id]?.positions ?? [], team: meta[id]?.team }))
-      }
+      const kickoffs = await scheduleKickoffs(deps, league.season, league.firstWeek)
+      const begun = (firstKickoff(kickoffs) ?? Infinity) <= now
+      const rosters = await withMeta(deps, await rosterIDsForFreeze(deps, league, begun))
       await deps.store.set(keys.frozen, { frozenAt: now, rosters } satisfies FrozenRosters)
       return { ok: true }
     }
