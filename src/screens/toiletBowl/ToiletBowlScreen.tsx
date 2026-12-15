@@ -80,7 +80,7 @@ export function ToiletBowlScreen() {
       <AboutThisData>
         <p>The commissioner’s rules: the starters of the two teams in Sleeper’s first-round losers’ game are added up over weeks {state.weeks.join(', ')}. The lowest total is flushed. If lineups can’t be set after week {state.weeks[0]}, the multi-week offer is void and week {state.weeks[0]} decides it.</p>
         <p>Week {state.weeks[0]} lineups are set in Sleeper. After that they’re set here, from the roster each team had at the first kickoff of week {state.weeks[0]}. There are no pickups. A player locks when his game kicks off.</p>
-        <p>Points come from Sleeper under the league’s scoring, so they move as games are played. On Tuesday, once stats are final, the commissioner stamps the week. That stamp, or his correction to match the shared sheet, is what counts.</p>
+        <p>Week {state.weeks[0]} points are Sleeper’s own. From week {state.weeks[1]} the hub keeps score itself: each starter’s live stat line is scored with the league’s exact settings, the same numbers Sleeper would show, refreshed about once a minute during games. On Tuesday, once stats are final, the commissioner stamps the week. That stamp, or his correction to match the shared sheet, is what counts.</p>
         <p>The Sewer Line is for bragging rights only: playoff teams join it the week after they’re knocked out, and the lowest score each week gets called out.</p>
       </AboutThisData>
     </div>
@@ -130,7 +130,7 @@ function weekStatus(state: BowlState, d: BowlWeek): { label: string; tone: 'star
 
 function weekSubtitle(state: BowlState, d: BowlWeek): string {
   const status = d.stampedAt && d.overrides ? 'Final, with corrections (*)' : weekStatus(state, d).label
-  const where = d.hubOpen ? 'Lineups set here.' : 'Lineups set in Sleeper.'
+  const where = d.hubOpen ? 'Lineups set and scored here.' : 'Lineups set in Sleeper.'
   const kick = d.firstKickoff ? ` First kickoff ${formatKickoff(d.firstKickoff)}.` : ''
   return `${status}. ${where}${kick}`
 }
