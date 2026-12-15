@@ -15,6 +15,7 @@ import {
 } from '../../src/core/toiletBowl/rules'
 import { placementLabel, sleeperGame, teamsInMatch, titleHolders, weekAwards, type HallEntry } from '../../src/core/toiletBowl/cup'
 import { byes, gameKind, seedsFromStandings, weekGames, type GameKind } from '../../src/core/toiletBowl/games'
+import { projectWeek, type WeekProjections } from './bowlProjections'
 import { BOWL_LEAGUE_ID, CLAIM_PARAM, type AdminAction, type BowlState, type BowlTeam, type BowlWeek, type BowlWeekLineup } from '../../src/core/toiletBowl/api'
 import { scoreSleeperStats } from '../../src/core/SleeperStatScoring'
 
@@ -101,7 +102,11 @@ const keys = {
   sewerRoster: (rosterID: number) => `sewer-roster-${rosterID}`,
   hall: 'hall',
   final: (week: number) => `final-${week}`,
+  projections: (week: number) => `projections-${week}`,
 }
+
+/** How long a week's projections stand before they're rebuilt; once the week kicks off they're kept as they were. */
+const PROJECTION_TTL = 3 * 3600_000
 
 const DEFAULT_CONFIG: BowlConfig = { isVoid: false, emails: {}, tokenGen: {} }
 
@@ -582,7 +587,11 @@ async function buildState(deps: BowlDeps, now: number, viewer: { you?: number; a
 
 async function sendLink(deps: BowlDeps, to: string, team: BowlTeam, link: string): Promise<boolean> {
   const { resendKey, fromEmail } = deps.env
-  if (!resendKey || !fromEmail) return false
+  // The page's reply never says whether an email went out, so the function log does.
+  if (!resendKey || !fromEmail) {
+    console.warn(`Toilet Bowl: sign-in email for roster ${team.rosterID} not sent: ${!resendKey ? 'RESEND_API_KEY' : 'TOILET_BOWL_FROM'} isn't set.`)
+    return false
+  }
   const text = `Here's your Toilet Bowl link for ${team.name}. Open it on any device to set your lineup:\n\n${link}\n\nKeep it to yourself: anyone with this link can change your lineup.`
   const res = await deps.fetch('https://api.resend.com/emails', {
     method: 'POST',
@@ -595,6 +604,7 @@ async function sendLink(deps: BowlDeps, to: string, team: BowlTeam, link: string
       html: `<p>Here's your Toilet Bowl link for <strong>${escapeHTML(team.name)}</strong>. Open it on any device to set your lineup.</p><p><a href="${link}">Set my lineup</a></p><p>Keep it to yourself: anyone with this link can change your lineup.</p>`,
     }),
   })
+  if (!res.ok) console.warn(`Toilet Bowl: Resend refused the sign-in email for roster ${team.rosterID}: ${res.status} ${(await res.text().catch(() => '')).slice(0, 300)}`)
   return res.ok
 }
 
@@ -650,13 +660,36 @@ export async function handleBowl(request: Request, given: BowlDeps): Promise<Res
       return json(state)
     }
 
+    if (op === 'projections' && request.method === 'GET') {
+      const league = await loadLeague(deps)
+      const week = Number(url.searchParams.get('week'))
+      if (!league.weeks.includes(week)) return json({ error: 'Unknown week.' }, 400)
+      const saved = await deps.store.get<WeekProjections>(keys.projections(week))
+      const kickoff = firstKickoff(await scheduleKickoffs(deps, league.season, week))
+      const started = kickoff !== undefined && now >= kickoff
+      // Pregame numbers stay pregame: after kickoff the last ones made before it are kept.
+      if (saved && (started || now - saved.computedAt < PROJECTION_TTL)) return json(saved)
+      const frozen = await deps.store.get<FrozenRosters>(keys.frozen)
+      const sewer = await Promise.all(Object.keys(league.teams).map((r) => deps.store.get<SewerRoster>(keys.sewerRoster(Number(r)))))
+      const alsoIDs = [...Object.values(frozen?.rosters ?? {}).flat(), ...sewer.flatMap((s) => s?.players ?? [])].map((p) => p.id)
+      const fresh = await projectWeek((u, ttl) => getJSON(deps, u, ttl), { leagueID: league.leagueID, season: league.season, week, now, alsoIDs })
+      await deps.store.set(keys.projections(week), fresh)
+      return json(fresh)
+    }
+
     if (op === 'claim' && request.method === 'POST') {
       const { email } = await body<{ email?: string }>(request)
       const clean = (email ?? '').trim().toLowerCase()
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(clean)) return json({ error: 'Enter the email the commissioner has for you.' }, 400)
       const match = Object.entries(config.emails).find(([, e]) => e.trim().toLowerCase() === clean)
       // The reply is the same whether or not the email is on the list.
+      // Without email set up nothing can be sent to anyone, so say so (it gives nothing away about the list).
+      if (!deps.env.resendKey || !deps.env.fromEmail) {
+        console.warn('Toilet Bowl: a sign-in email was asked for, but RESEND_API_KEY or TOILET_BOWL_FROM isn’t set.')
+        if (!deps.env.dev) return json({ ok: false, message: 'Email sign-in isn’t switched on yet. Ask the commissioner for your link.' })
+      }
       const reply: Record<string, unknown> = { ok: true, message: 'If that email is on the list, a sign-in link is on its way.' }
+      if (!match) console.info('Toilet Bowl: a sign-in email was asked for an address that isn’t on the commissioner’s list.')
       if (match) {
         const rosterID = Number(match[0])
         const league = await loadLeague(deps)

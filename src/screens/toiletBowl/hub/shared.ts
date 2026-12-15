@@ -186,6 +186,30 @@ export function playedFor(g: BowlGame): string | undefined {
 }
 
 export function formatKickoff(ms: number): string {
+  return new Date(ms).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+}
+
+/**
+ * Each side's projected score before kickoff: what it has banked (the Toilet
+ * Bowl's earlier legs) plus the model's projection for the starters in its
+ * lineup now. Undefined when there's nothing to project from, or when an
+ * earlier Toilet Bowl leg is still to be played: one week isn't the series.
+ */
+export function projectedScores(game: BowlGame, data: BowlWeek, points: Record<string, number> | undefined): Record<number, number> | undefined {
+  if (!points || game.teams.length !== 2) return undefined
+  if (game.leg && (game.legs ?? []).filter((l) => l.week < game.week && l.final).length < game.leg.index - 1) return undefined
+  const out: Record<number, number> = {}
+  for (const r of game.teams) {
+    const lineup = data.lineups[r]?.lineup
+    if (!lineup?.some(Boolean)) return undefined
+    const week = lineup.reduce((n, id) => n + (id ? points[id] ?? 0 : 0), 0)
+    out[r] = Math.round(((game.score[r] ?? 0) - (game.totals[r] ?? 0) + week) * 10) / 10
+  }
+  return out
+}
+
+/** A kickoff inside a week the reader is already looking at: "Sun 8:20 PM". */
+export function formatKickoffTime(ms: number): string {
   return new Date(ms).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })
 }
 

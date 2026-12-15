@@ -16,10 +16,10 @@ import { isLocked, playerKickoff, slotAccepts, slotLabel, type BowlPlayer, type 
 import { AboutThisData, Callout, ScreenSection, SegmentBar, StatusLabel } from '@ui/components/Screen'
 import { ErrorState, InlineErrorBanner, LoadingPlaceholder } from '@ui/components/State'
 import { PositionChip } from '@ui/components/Player'
-import { adminToken, bowlAPI, BowlError, setAdminToken, setTeamToken, useBowlState } from './bowlClient'
+import { adminToken, bowlAPI, BowlError, setAdminToken, setTeamToken, useBowlState, useWeekProjections } from './bowlClient'
 import { GamePage } from './hub/GamePage'
 import { Scorebug, TeamBadges } from './hub/Scorebug'
-import { useHubFonts, useHubRoute } from './hub/shared'
+import { formatKickoff, useHubFonts, useHubRoute } from './hub/shared'
 import { Standings } from './hub/Standings'
 import './toiletBowl.css'
 import './hub/hub.css'
@@ -33,6 +33,13 @@ export function ToiletBowlScreen() {
   const [weekKey, setWeekKey] = useState<string>()
   const [route, go] = useHubRoute()
   useHubFonts()
+  const shownWeek = (() => {
+    if (!state) return undefined
+    const g = route.view === 'game' ? findGame(state, route.id) : undefined
+    return g ? g.week : Number(weekKey ?? state.currentWeek)
+  })()
+  const shownData = state && shownWeek !== undefined ? state.weekData[shownWeek] : undefined
+  const projected = useWeekProjections(shownWeek, Boolean(state && shownData && !hasStarted(state, shownData)))
   // Back from a game: keyboard and screen-reader users land on the game they left.
   const left = useRef<string | undefined>(undefined)
   useEffect(() => {
@@ -76,7 +83,7 @@ export function ToiletBowlScreen() {
     return (
       <div className="bowl">
         {banners}
-        <GamePage state={state} data={data} game={opened} go={go}>
+        <GamePage state={state} data={data} game={opened} go={go} projected={projected}>
           {mine && editor}
           {mine && sleeperNote}
         </GamePage>
@@ -121,7 +128,7 @@ export function ToiletBowlScreen() {
       {view === 'standings' ? <Standings state={state} go={go} /> : (
         <>
           <section className="hub-bugs" aria-label={`Week ${week} games`}>
-            {data.games.map((g) => <Scorebug key={g.id} state={state} data={data} game={g} go={go} />)}
+            {data.games.map((g) => <Scorebug key={g.id} state={state} data={data} game={g} go={go} projected={projected} />)}
           </section>
           {data.byes.length > 0 && <p className="hub-byes">Bye: {data.byes.map((r) => name(r)).join(', ')}</p>}
           {editor}
@@ -165,8 +172,6 @@ function weekLine(state: BowlState, d: BowlWeek): string {
 
 const hasStarted = (state: BowlState, d: BowlWeek) => Boolean(d.stampedAt) || (d.firstKickoff !== undefined && state.now >= d.firstKickoff)
 
-const formatKickoff = (ms: number) =>
-  new Date(ms).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })
 
 // MARK: - Lineups
 
@@ -448,7 +453,7 @@ function SignIn({ state, name, onChange }: { state: BowlState; name: (r?: number
     setReply(undefined)
     try {
       const r = await bowlAPI.claim(email)
-      setReply({ ok: true, text: r.message, link: r.devLink })
+      setReply({ ok: r.ok, text: r.message, link: r.devLink })
     } catch (e) {
       setReply({ ok: false, text: errorText(e) })
     } finally {
