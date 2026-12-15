@@ -250,6 +250,9 @@ export interface BracketMatch {
   l?: number | null
   /** Set on placement games (5th, 3rd, 1st); absent on elimination games. */
   p?: number | null
+  /** Where a slot's team comes from before Sleeper fills it in: the winner or loser of match `w`/`l`. */
+  t1_from?: { w?: number; l?: number } | null
+  t2_from?: { w?: number; l?: number } | null
 }
 
 /**

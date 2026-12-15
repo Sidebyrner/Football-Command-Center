@@ -9,8 +9,10 @@
  * Sleeper won't take their lineups. The server keeps the official copy.
  */
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
-import { CheckCircle2, Lock, LogOut, Mail, ShieldCheck, Toilet } from 'lucide-react'
+import { Award, CheckCircle2, Lock, LogOut, Mail, ShieldCheck, Toilet, Trophy } from 'lucide-react'
 import type { BowlState, BowlWeek, LineupSource } from '@core/toiletBowl/api'
+import { sameTeam } from '@core/toiletBowl/cup'
+import type { BowlGame } from '@core/toiletBowl/games'
 import { isLocked, playerKickoff, slotAccepts, slotLabel, type BowlPlayer, type Lineup } from '@core/toiletBowl/rules'
 import { AboutThisData, Callout, ScreenHero, ScreenSection, SegmentBar, StatusLabel } from '@ui/components/Screen'
 import { ErrorState, InlineErrorBanner, LoadingPlaceholder } from '@ui/components/State'
@@ -32,6 +34,8 @@ export function ToiletBowlScreen() {
   const week = Number(weekKey ?? state.currentWeek)
   const data = state.weekData[week]!
   const name = (r: number | undefined) => (r === undefined ? '' : state.teams[r]?.name ?? `Team ${r}`)
+  const you = state.you !== undefined ? data.lineups[state.you] : undefined
+  const lastWeek = state.weeks[state.weeks.length - 1]!
 
   return (
     <div className="bowl" style={{ '--hue-bowl': 'var(--hue-team)' } as CSSProperties}>
@@ -68,11 +72,24 @@ export function ToiletBowlScreen() {
         </div>
       </ScreenSection>
 
-      {state.you !== undefined && data.lineups[state.you] && data.hubOpen && !data.stampedAt && (
+      {state.you !== undefined && you?.editable && !data.stampedAt && (
         <LineupEditor key={week} state={state} data={data} rosterID={state.you} onSaved={reload} />
       )}
+      {you?.sleeperGame && !data.stampedAt && (
+        <Callout tone="caution">
+          <p className="t-body" style={{ margin: 0 }}>
+            You play {you.sleeperGame} in Sleeper in week {week}. Set that lineup in Sleeper; the hub follows it.
+          </p>
+        </Callout>
+      )}
 
-      {week > state.weeks[0]! && <SewerLine state={state} data={data} name={name} />}
+      {data.awards && <Awards state={state} data={data} name={name} />}
+
+      <Games state={state} data={data} name={name} />
+
+      {/* In Bowl Week every team has a named game, so the games take the Sewer Line's place. */}
+      {week > state.weeks[0]! && week !== lastWeek && <SewerLine state={state} data={data} name={name} />}
+      {state.hall.length > 0 && <HallOfFlush state={state} />}
 
       <SignIn state={state} name={name} onChange={reload} />
       <AdminPanel state={state} name={name} onChange={reload} />
@@ -81,7 +98,9 @@ export function ToiletBowlScreen() {
         <p>The commissioner’s rules: the starters of the two teams in Sleeper’s first-round losers’ game are added up over weeks {state.weeks.join(', ')}. The lowest total is flushed. If lineups can’t be set after week {state.weeks[0]}, the multi-week offer is void and week {state.weeks[0]} decides it.</p>
         <p>Week {state.weeks[0]} lineups are set in Sleeper. After that they’re set here, from the roster each team had at the first kickoff of week {state.weeks[0]}. There are no pickups. A player locks when his game kicks off.</p>
         <p>Week {state.weeks[0]} points are Sleeper’s own. From week {state.weeks[1]} the hub keeps score itself: each starter’s live stat line is scored with the league’s exact settings, the same numbers Sleeper would show, refreshed about once a minute during games. On Tuesday, once stats are final, the commissioner stamps the week. That stamp, or his correction to match the shared sheet, is what counts.</p>
-        <p>The Sewer Line is for bragging rights only: playoff teams join it the week after they’re knocked out, and the lowest score each week gets called out.</p>
+        <p>The Sewer Line is for bragging rights only: playoff teams join it the week after they’re knocked out, and the lowest score each week gets called out. While a Sewer team still plays a placement game in Sleeper, the hub mirrors that lineup. In a week Sleeper gives them nothing, they set it here, from their roster as it stood at that week’s first kickoff.</p>
+        <p>Week {lastWeek} is Bowl Week: every team plays a named game. The {state.leagueName} Bowl crowns the champion (🏆), the Bronze Bowl settles 3rd place (🥉), the Plunger Bowl is the round-one losers’ rematch for the Plunger Cup (🪠), and the Toilet Bowl decides who gets flushed. Badges stay next to the winners’ names until they’re won again. The Hall of Flush keeps every season’s titles.</p>
+        <p>Weekly awards cover every team on the hub; in Bowl Week that’s the whole league, with a Bowl Week MVP and a Sewer Rat for the lowest team score, champions included. Bench Blunder compares the lineup started with the best one the roster allowed. Achievements (Upset, Photo Finish, Blowout, Kicker Hero) show on each game while it’s played and stick once it’s final.</p>
       </AboutThisData>
     </div>
   )
@@ -162,7 +181,7 @@ function Scoreboard({ state, name }: { state: BowlState; name: (r?: number) => s
             {state.bowl.map((r) => (
               <tr key={r} className={state.standing.onTheBowl === r ? 'bowl-low' : undefined}>
                 <th scope="row" className="t-body">
-                  {name(r)}
+                  {name(r)}<CupBadge state={state} rosterID={r} />
                   {state.standing.onTheBowl === r && <span className="t-meta bowl-low-tag"><Toilet size={12} aria-hidden /> On the bowl</span>}
                 </th>
                 {state.weeks.map((w) => {
@@ -191,19 +210,37 @@ const SOURCE_LABEL: Record<LineupSource, string> = {
   sleeper: 'From Sleeper',
   carried: 'Carried over from last week',
   none: 'No lineup yet',
+  sleeperGame: 'Mirrors Sleeper',
+}
+
+const sourceText = (entry: BowlWeek['lineups'][number] | undefined) =>
+  !entry ? SOURCE_LABEL.none : entry.sleeperGame ? `Playing ${entry.sleeperGame} in Sleeper` : SOURCE_LABEL[entry.source]
+
+const BADGES = [
+  { key: 'champion', mark: '🏆', label: 'Reigning champion' },
+  { key: 'bronze', mark: '🥉', label: 'Bronze Bowl holder' },
+  { key: 'plungerCup', mark: '🪠', label: 'Plunger Cup holder' },
+] as const
+
+/** Badges next to a team's name, until each title is won again. */
+function CupBadge({ state, rosterID }: { state: BowlState; rosterID: number }) {
+  const team = state.teams[rosterID]
+  if (!team) return null
+  const held = BADGES.filter((b) => { const h = state.badges[b.key]; return h && sameTeam(h, team) })
+  return held.length ? <>{held.map((b) => <span key={b.key} className="bowl-badge" role="img" aria-label={b.label} title={b.label}>{b.mark}</span>)}</> : null
 }
 
 function LineupCard({ state, data, rosterID, name }: { state: BowlState; data: BowlWeek; rosterID: number; name: string }) {
   const entry = data.lineups[rosterID]
-  const roster = state.rosters[rosterID] ?? []
+  const roster = data.rosters[rosterID] ?? state.rosters[rosterID] ?? []
   const byID = new Map(roster.map((p) => [p.id, p]))
   const total = data.overrides?.[rosterID] ?? data.final?.[rosterID] ?? (hasStarted(state, data) ? data.live[rosterID] : undefined)
   return (
     <div className="card bowl-lineup">
       <header className="bowl-lineup-head">
         <div>
-          <div className="t-section">{name}{state.you === rosterID && <span className="t-meta muted"> · you</span>}</div>
-          <div className="t-meta muted">{entry ? SOURCE_LABEL[entry.source] : SOURCE_LABEL.none}</div>
+          <div className="t-section">{name}<CupBadge state={state} rosterID={rosterID} />{state.you === rosterID && <span className="t-meta muted"> · you</span>}</div>
+          <div className="t-meta muted">{sourceText(entry)}</div>
         </div>
         <div className="t-title num">{pts(total)}</div>
       </header>
@@ -234,7 +271,7 @@ function LineupEditor({ state, data, rosterID, onSaved }: { state: BowlState; da
   // A fresh copy from the server (after a save, or another device's) replaces the draft.
   const currentKey = current.join(',')
   useEffect(() => setDraft(current), [currentKey]) // eslint-disable-line react-hooks/exhaustive-deps
-  const roster = state.rosters[rosterID] ?? []
+  const roster = data.rosters[rosterID] ?? state.rosters[rosterID] ?? []
   const byID = useMemo(() => new Map(roster.map((p) => [p.id, p])), [roster])
   const now = Date.now()
   const locked = (p: BowlPlayer | undefined) => isLocked(p, data.kickoffs, now)
@@ -349,16 +386,147 @@ function SewerLine({ state, data, name }: { state: BowlState; data: BowlWeek; na
       {rows.length === 0 ? (
         <p className="t-body muted">Nobody’s been knocked out of the playoffs yet. Check back after week {data.week - 1}.</p>
       ) : (
-        <div className="card bowl-sewer">
-          {rows.map(({ r, total }, i) => (
-            <div key={r} className="bowl-sewer-row">
-              <span className="t-body">{name(r)}{state.you === r && <span className="t-meta muted"> · you</span>}</span>
-              {i === 0 && started && rows.length > 1 && <span className="t-meta bowl-low-tag"><Toilet size={12} aria-hidden /> Lowest</span>}
-              <span className="num t-body">{pts(total)}</span>
+        <>
+          <div className="card bowl-sewer">
+            {rows.map(({ r, total }, i) => (
+              <div key={r} className="bowl-sewer-row">
+                <span className="t-body">
+                  {name(r)}<CupBadge state={state} rosterID={r} />{state.you === r && <span className="t-meta muted"> · you</span>}
+                  <span className="t-meta muted bowl-row-note">{sourceText(data.lineups[r])}</span>
+                </span>
+                {i === 0 && started && rows.length > 1 && <span className="t-meta bowl-low-tag"><Toilet size={12} aria-hidden /> Lowest</span>}
+                <span className="num t-body">{started ? pts(total) : '–'}</span>
+              </div>
+            ))}
+          </div>
+          <details className="bowl-bench">
+            <summary className="t-meta muted">Sewer Line lineups</summary>
+            <div className="bowl-matchup">
+              {rows.map(({ r }) => <LineupCard key={r} state={state} data={data} rosterID={r} name={name(r)} />)}
             </div>
+          </details>
+        </>
+      )}
+    </ScreenSection>
+  )
+}
+
+// MARK: - Awards, the Plunger Cup and the Hall of Flush
+
+function Awards({ state, data, name }: { state: BowlState; data: BowlWeek; name: (r?: number) => string }) {
+  const a = data.awards!
+  const playerName = (r: number, id: string) => (data.rosters[r] ?? state.rosters[r] ?? []).find((p) => p.id === id)?.name ?? id
+  const items = [
+    a.mvp && { title: 'Bowl Week MVP', who: playerName(a.mvp.rosterID, a.mvp.playerID), detail: `${pts(a.mvp.points)} for ${name(a.mvp.rosterID)}` },
+    a.top && { title: 'Top score', who: name(a.top.rosterID), detail: `${pts(a.top.total)} points` },
+    a.sewerRat && { title: 'Sewer Rat', who: name(a.sewerRat.rosterID), detail: `Lowest score in the league: ${pts(a.sewerRat.total)}` },
+    a.benchBlunder && { title: 'Bench Blunder', who: name(a.benchBlunder.rosterID), detail: `Left ${pts(a.benchBlunder.left)} on the bench (best lineup ${pts(a.benchBlunder.best)})` },
+    a.dud && { title: 'Dud of the Week', who: playerName(a.dud.rosterID, a.dud.playerID), detail: `${pts(a.dud.points)} for ${name(a.dud.rosterID)}` },
+  ].filter((x): x is { title: string; who: string; detail: string } => Boolean(x))
+  if (items.length === 0) return null
+  return (
+    <ScreenSection title={`Week ${data.week} awards`} icon={Award} hue={HUE} subtitle={data.stampedAt ? 'Every team on the hub this week. Final.' : 'Every team on the hub this week, so far.'}>
+      <div className="bowl-awards">
+        {items.map((it) => (
+          <div key={it.title} className="card bowl-award">
+            <div className="t-micro muted">{it.title}</div>
+            <div className="t-section">{it.who}</div>
+            <div className="t-meta muted">{it.detail}</div>
+          </div>
+        ))}
+      </div>
+    </ScreenSection>
+  )
+}
+
+function Games({ state, data, name }: { state: BowlState; data: BowlWeek; name: (r?: number) => string }) {
+  const started = hasStarted(state, data)
+  const isBowlWeek = data.week === state.weeks[state.weeks.length - 1]
+  return (
+    <ScreenSection title={isBowlWeek ? 'Bowl Week' : `Week ${data.week} games`} icon={Trophy} hue={HUE} count={data.games.length}
+      subtitle={isBowlWeek ? 'Every team plays a named game.' : 'Every game this week.'}>
+      <div className="bowl-matchup">
+        {data.games.map((g) => <GameCard key={g.id} state={state} game={g} started={started} name={name} />)}
+      </div>
+      {data.byes.length > 0 && <p className="t-meta muted" style={{ margin: 0 }}>Bye: {data.byes.map((r) => name(r)).join(', ')}</p>}
+    </ScreenSection>
+  )
+}
+
+function GameCard({ state, game, started, name }: { state: BowlState; game: BowlGame; started: boolean; name: (r?: number) => string }) {
+  const rows = game.teams.length ? game.teams : []
+  return (
+    <div className="card bowl-sewer">
+      <div className="t-section">{game.name}</div>
+      <div className="t-meta muted">
+        {game.leg ? `Leg ${game.leg.index} of ${game.leg.of}, running total. ` : ''}
+        {game.where === 'sleeper' ? 'Played in Sleeper.' : 'Lineups set here.'}
+        {game.title && game.kind !== 'toilet' ? ` Winner: ${game.title}.` : ''}
+      </div>
+      {game.stakes && <div className="t-meta">{game.stakes}</div>}
+      {rows.map((r) => (
+        <div key={r} className="bowl-sewer-row">
+          <span className="t-body">{name(r)}<CupBadge state={state} rosterID={r} />{state.seeds[r] ? <span className="t-meta muted"> · No. {state.seeds[r]}</span> : null}</span>
+          {game.winner === r && <span className="t-meta bowl-win-tag"><Trophy size={12} aria-hidden /> {game.kind === 'toilet' ? 'Escaped' : 'Won'}</span>}
+          {game.kind === 'toilet' && game.loser === r && <span className="t-meta bowl-low-tag"><Toilet size={12} aria-hidden /> Flushed</span>}
+          <span className="num t-body">{started ? pts(game.score[r]) : '–'}</span>
+        </div>
+      ))}
+      {game.placeholders.map((p) => <div key={p} className="bowl-sewer-row t-meta muted">{p}</div>)}
+      {game.escape && started && <div className="t-meta">{name(game.escape.rosterID)} is {pts(game.escape.behindBy)} behind.</div>}
+      {game.legs && game.legs.length > 0 && (
+        <ol className="bowl-legs t-meta">
+          {game.legs.map((l, i) => (
+            <li key={l.week}>
+              Leg {i + 1}, week {l.week}:{' '}
+              {l.winner !== undefined ? `${name(l.winner)} by ${pts(l.margin)}`
+                : l.leader !== undefined ? `${name(l.leader)} ahead by ${pts(l.margin)}, live`
+                : l.final ? 'tied' : 'level, live'}
+            </li>
           ))}
+        </ol>
+      )}
+      {game.previous && <div className="t-meta muted">Week {game.previous.week}: {game.teams.map((r) => `${name(r)} ${pts(game.previous!.totals[r])}`).join(', ')}</div>}
+      {game.achievements.length > 0 && (
+        <div className="bowl-chips">
+          {game.achievements.map((a) => <span key={a.id} className="t-meta bowl-win-tag" title={a.detail}>{a.label}{a.provisional ? ' (so far)' : ''}</span>)}
         </div>
       )}
+    </div>
+  )
+}
+
+function HallOfFlush({ state }: { state: BowlState }) {
+  const t = (x?: { name: string; owner?: string }) => (x ? <>{x.name}{x.owner && <span className="t-meta muted"> · {x.owner}</span>}</> : <span className="muted">–</span>)
+  return (
+    <ScreenSection title="Hall of Flush" hue={HUE} subtitle="Every season’s titles.">
+      <div className="card bowl-scoreboard">
+        <table>
+          <caption className="sr-only">Hall of Flush</caption>
+          <thead>
+            <tr>
+              <th scope="col" className="t-micro muted">Season</th>
+              <th scope="col" className="t-micro muted">🏆 Champion</th>
+              <th scope="col" className="t-micro muted">🥉 Bronze</th>
+              <th scope="col" className="t-micro muted">🪠 Plunger</th>
+              <th scope="col" className="t-micro muted">Flushed</th>
+              <th scope="col" className="t-micro muted">Sewer Rat</th>
+            </tr>
+          </thead>
+          <tbody>
+            {state.hall.map((e) => (
+              <tr key={e.season}>
+                <th scope="row" className="t-body">{e.season}</th>
+                <td className="t-body">{t(e.champion)}</td>
+                <td className="t-body">{t(e.bronze)}</td>
+                <td className="t-body">{t(e.plungerCup)}</td>
+                <td className="t-body">{t(e.flushed)}</td>
+                <td className="t-body">{t(e.sewerRat)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </ScreenSection>
   )
 }

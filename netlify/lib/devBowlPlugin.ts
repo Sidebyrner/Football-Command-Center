@@ -30,6 +30,18 @@ export function devBowlPlugin(root: string): Plugin {
     configureServer(server) {
       server.middlewares.use(async (req, res, next) => {
         if (!req.url?.startsWith(ROUTE)) return next()
+        // A request the browser drops mid-read (a reload while the server
+        // rebuilds) must not take the whole dev server down with it.
+        try {
+          await serve(req, res)
+        } catch (e) {
+          if (res.headersSent || res.writableEnded || req.destroyed) return
+          res.statusCode = 500
+          res.end(JSON.stringify({ error: e instanceof Error ? e.message : String(e) }))
+        }
+      })
+
+      async function serve(req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse) {
         const { handleBowl } = await server.ssrLoadModule(path.join(root, 'netlify/lib/toiletBowl.ts'))
         const chunks: Buffer[] = []
         for await (const c of req) chunks.push(c as Buffer)
@@ -54,7 +66,7 @@ export function devBowlPlugin(root: string): Plugin {
         res.statusCode = response.status
         response.headers.forEach((v, k) => res.setHeader(k, v))
         res.end(Buffer.from(await response.arrayBuffer()))
-      })
+      }
     },
   }
 }

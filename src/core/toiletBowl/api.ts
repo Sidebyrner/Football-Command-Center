@@ -3,6 +3,8 @@
  * Shared so both sides agree on the shape.
  */
 import type { BowlPlayer, BowlStanding, Lineup } from './rules'
+import type { BadgeTitle, HallEntry, HallTeam, WeekAwards } from './cup'
+import type { BowlGame, GameKind } from './games'
 
 export const BOWL_ENDPOINT = '/.netlify/functions/toilet-bowl'
 
@@ -17,13 +19,17 @@ export interface BowlTeam {
   avatar?: string
 }
 
-/** Where a week's lineup came from. */
-export type LineupSource = 'hub' | 'sleeper' | 'carried' | 'none'
+/** Where a week's lineup came from. `sleeperGame`: the team plays a Sleeper placement game that week, so the hub mirrors it. */
+export type LineupSource = 'hub' | 'sleeper' | 'carried' | 'none' | 'sleeperGame'
 
 export interface BowlWeekLineup {
   lineup: Lineup
   source: LineupSource
   updatedAt?: number
+  /** The manager can change it here this week. */
+  editable: boolean
+  /** "the 5th-place game", when the team still plays one in Sleeper this week. */
+  sleeperGame?: string
 }
 
 export interface BowlWeek {
@@ -36,6 +42,8 @@ export interface BowlWeek {
   /** Points per player ID, league scoring. */
   points: Record<string, number>
   lineups: Record<number, BowlWeekLineup>
+  /** Each playing team's roster this week (Sewer teams' can differ from the bowl freeze). */
+  rosters: Record<number, BowlPlayer[]>
   live: Record<number, number>
   /** The admin's Tuesday stamp, once made. */
   final?: Record<number, number>
@@ -43,6 +51,12 @@ export interface BowlWeek {
   stampedAt?: number
   /** Playoff teams knocked out before this week. */
   sewer: number[]
+  /** Once the week has kicked off. */
+  awards?: WeekAwards
+  /** Every game this week: Sleeper's bracket games, the Toilet Bowl and, in Bowl Week, the Plunger Bowl. */
+  games: BowlGame[]
+  /** Teams with no game this week. */
+  byes: number[]
 }
 
 export interface BowlState {
@@ -62,6 +76,12 @@ export interface BowlState {
   rosters: Record<number, BowlPlayer[]>
   weekData: Record<number, BowlWeek>
   standing: BowlStanding
+  /** Regular-season seeds, 1 = best. */
+  seeds: Record<number, number>
+  /** Every season's titles, newest first. */
+  hall: HallEntry[]
+  /** Who carries each badge (🏆 champion, 🥉 bronze, 🪠 Plunger Cup) until it's won again. */
+  badges: Partial<Record<BadgeTitle, HallTeam>>
   /** The signed-in manager's team, when the request carried a valid link token. */
   you?: number
   /** Present only for the admin. */
@@ -74,6 +94,7 @@ export type AdminAction =
   | { action: 'setEmails'; emails: Record<number, string> }
   | { action: 'setVoid'; isVoid: boolean }
   | { action: 'setPunishment'; punishment: string }
+  | { action: 'setStakes'; kind: GameKind; text: string }
   | { action: 'finalize'; week: number }
   | { action: 'unfinalize'; week: number }
   | { action: 'override'; week: number; rosterID: number; total: number | null }
