@@ -14,7 +14,7 @@ import { InjuryBadge } from '../../lineup/shared'
 import { formatKickoffTime, pts } from './shared'
 
 /** Sleeper spells the Rams LAR; the schedule file spells them LA. Rows use Sleeper's. */
-const shown = (team: string) => (team === 'LA' ? 'LAR' : team)
+export const shown = (team: string) => (team === 'LA' ? 'LAR' : team)
 
 /** "BUF v MIA, Sun 1:00 PM", "BUF v MIA, kicked off", "MIA, bye". */
 export function matchupLine(p: BowlPlayer, data: BowlWeek, now: number): { text: string; locked: boolean; bye: boolean } {
@@ -88,4 +88,13 @@ export function PlayerRow({ slot, id, player, data, now, projections, trailing, 
       {trailing}
     </span>
   )
+}
+
+/** A row for a screen reader: who, the injury, the matchup and his number. */
+export function spokenRow(id: string | null, p: BowlPlayer | undefined, data: BowlWeek, now: number, projections?: Record<string, number>): string {
+  if (!id || !p) return 'empty'
+  const v = rowValue(id, p, data, now, projections)
+  const injury = data.injuries?.[id]?.badge
+  const number = v.value === undefined ? 'no projection' : v.projected ? `projected ${v.value.toFixed(1)}` : `${v.value.toFixed(2)} points`
+  return `${p.name}${injury ? `, ${injury === 'Q' ? 'questionable' : injury}` : ''}, ${matchupLine(p, data, now).text}, ${number}`
 }

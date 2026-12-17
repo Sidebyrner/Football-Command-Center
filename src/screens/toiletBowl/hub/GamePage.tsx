@@ -8,7 +8,7 @@ import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import type { BowlState, BowlWeek } from '@core/toiletBowl/api'
 import type { BowlGame } from '@core/toiletBowl/games'
-import { PlayerRow } from './PlayerRow'
+import { FaceoffBoard } from './FaceoffBoard'
 import { RollingScore, ShareBar, TeamBadges } from './Scorebug'
 import {
   formatKickoff, gameStatus, projectedScores, hrefFor, identity, playedFor, pts, seedLabel, statusText, transitionName, useOnce, useReducedMotion,
@@ -92,9 +92,24 @@ export function GamePage({ state, data, game, go, projected, children }: {
       <div className="hub-game-cols">
         <section className="card hub-panel" aria-labelledby="hub-players">
           <h3 id="hub-players" className="hub-h2">Player by player</h3>
-          <div className="hub-lineups">
-            {game.teams.map((r) => <TeamLineup key={r} state={state} data={data} rosterID={r} name={name(r)} projected={projected} />)}
-          </div>
+          {game.teams.length > 0 ? (
+            <>
+              {game.teams.length === 2 && (
+                <p className="t-meta muted hub-fo-key">
+                  Each starter faces the one he’s up against. The bar marks who’s ahead in that slot{started ? '' : ', on projections'}.
+                </p>
+              )}
+              <FaceoffBoard
+                slots={state.slots} data={data} now={state.now} projections={projected}
+                caption={`Starters slot by slot${started ? ', points so far' : ', projected'}`}
+                sides={game.teams.map((r) => ({
+                  rosterID: r, name: name(r),
+                  lineup: data.lineups[r]?.lineup ?? state.slots.map(() => null),
+                  roster: data.rosters[r] ?? state.rosters[r] ?? [],
+                }))}
+              />
+            </>
+          ) : <p className="t-body muted hub-empty">The teams aren’t set yet.</p>}
         </section>
         <section className="card hub-panel" aria-labelledby="hub-moments">
           <h3 id="hub-moments" className="hub-h2">Moments</h3>
@@ -187,27 +202,6 @@ function topScorer(state: BowlState, data: BowlWeek, game: BowlGame) {
     }
   }
   return best
-}
-
-function TeamLineup({ state, data, rosterID, name, projected }: { state: BowlState; data: BowlWeek; rosterID: number; name: string; projected?: Record<string, number> }) {
-  const roster = data.rosters[rosterID] ?? state.rosters[rosterID] ?? []
-  const byID = new Map(roster.map((p) => [p.id, p]))
-  const lineup = data.lineups[rosterID]?.lineup ?? []
-  return (
-    <div className="hub-lineup">
-      <h4 className="hub-lineup-name">{name}</h4>
-      <ol className="hub-slots">
-        {state.slots.map((slot, i) => {
-          const id = lineup[i] ?? null
-          return (
-            <li key={i} className="hub-slot">
-              <PlayerRow compact slot={slot} id={id} player={id ? byID.get(id) : undefined} data={data} now={state.now} projections={projected} />
-            </li>
-          )
-        })}
-      </ol>
-    </div>
-  )
 }
 
 /** The result's moment: the title for the winner, the flush for the Toilet Bowl. */

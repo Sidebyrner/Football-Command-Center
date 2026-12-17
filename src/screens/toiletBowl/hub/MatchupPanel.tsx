@@ -1,6 +1,7 @@
 /**
- * Beside My team: what the draft means against whoever you're up against.
- * A head-to-head game pairs both lineups slot by slot; the Toilet Bowl adds
+ * On My team: what the draft means against whoever you're up against. A
+ * head-to-head game gets both totals and the edge count (the face-off board
+ * under it shows each slot); the Toilet Bowl adds
  * the escape line over the series; a Sewer Line team with no game sees where
  * it sits against the week's lowest score. Every number is the draft's, so it
  * moves as the lineup does. No win probabilities: the app has no model for one.
@@ -8,7 +9,7 @@
 import type { BowlState, BowlWeek } from '@core/toiletBowl/api'
 import type { BowlGame } from '@core/toiletBowl/games'
 import { escapeLine, expectedPoints, pairSlots, projectedTotal, type LineupInputs } from '@core/toiletBowl/bestLineup'
-import { slotLabel, type BowlPlayer, type Lineup } from '@core/toiletBowl/rules'
+import type { Lineup } from '@core/toiletBowl/rules'
 import { ShareBar } from './Scorebug'
 import { hrefFor, projectedScores, pts, weekStarted, type HubRoute } from './shared'
 
@@ -47,7 +48,6 @@ export function MatchupPanel({ state, data, rosterID, draft, game, projections, 
     const withDraft: BowlWeek = { ...data, lineups: { ...data.lineups, [rosterID]: { ...data.lineups[rosterID]!, lineup: draft } } }
     const series = projectedScores(game, withDraft, expected)
     const pairs = pairSlots({ lineup: draft, x: mine }, { lineup: theirs, x: other })
-    const byID = new Map([...mine.roster, ...other.roster].map((p) => [p.id, p]))
     const wins = pairs.filter((p) => p.edge === 'mine').length
     const losses = pairs.filter((p) => p.edge === 'theirs').length
     const open = (e: React.MouseEvent) => {
@@ -67,22 +67,7 @@ export function MatchupPanel({ state, data, rosterID, draft, game, projections, 
         <ShareBar game={{ ...game, teams: [rosterID, them] }} started={false} names={['You', name(them)]}
           projected={{ [rosterID]: yours, [them]: their }} />
         {game.kind === 'toilet' && <Escape game={game} rosterID={rosterID} them={them} yours={yours} theirs={their} series={series} />}
-        <p className="t-body hub-matchup-edge">You have the edge in {wins} of {pairs.length} slots{losses ? `; ${name(them)} in ${losses}` : ''}.</p>
-        <table className="hub-pairs">
-          <caption className="sr-only">Slot by slot, {label}</caption>
-          <thead><tr><th scope="col">Slot</th><th scope="col">You</th><th scope="col" className="hub-num-col"><abbr title={label === 'projected' ? 'Projected' : 'Points so far'}>{label === 'projected' ? 'Proj' : 'Pts'}</abbr></th><th scope="col" className="hub-num-col"><abbr title={label === 'projected' ? 'Projected' : 'Points so far'}>{label === 'projected' ? 'Proj' : 'Pts'}</abbr></th><th scope="col">{name(them)}</th></tr></thead>
-          <tbody>
-            {pairs.map((p) => (
-              <tr key={p.slot} className={`hub-pair hub-pair-${p.edge}`}>
-                <th scope="row">{slotLabel(state.slots[p.slot]!)}</th>
-                <td className="hub-pair-name">{p.mine ? <Short p={byID.get(p.mine)} id={p.mine} /> : <span className="muted">Empty</span>}</td>
-                <td className="hub-num-col hub-pair-mine">{p.myValue === undefined ? '–' : p.myValue.toFixed(1)}</td>
-                <td className="hub-num-col hub-pair-theirs">{p.theirValue === undefined ? '–' : p.theirValue.toFixed(1)}</td>
-                <td className="hub-pair-name">{p.theirs ? <Short p={byID.get(p.theirs)} id={p.theirs} /> : <span className="muted">Empty</span>}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <p className="t-body hub-matchup-edge">You have the edge in {wins} of {pairs.length} slots{losses ? `; ${name(them)} in ${losses}` : ''}. Slot by slot is below.</p>
       </aside>
     )
   }
@@ -153,18 +138,3 @@ function Escape({ game, rosterID, them, yours, theirs, series }: {
 }
 
 const ordinal = (n: number) => `${n}${n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th'}`
-
-/** "J. Daniels" for a table cell; a team defence by its nickname ("Buccaneers"). */
-function short(p: BowlPlayer | undefined, id: string): string {
-  if (!p) return id
-  const parts = p.name.split(' ')
-  if (parts.length < 2) return p.name
-  return p.positions.includes('DEF') ? parts[parts.length - 1]! : `${parts[0]![0]}. ${parts.slice(1).join(' ')}`
-}
-
-/** The first initial drops on a narrow panel, so the surname keeps its room. */
-function Short({ p, id }: { p: BowlPlayer | undefined; id: string }) {
-  const s = short(p, id)
-  const m = /^(\S\. )(.+)$/.exec(s)
-  return m ? <><span className="hub-pair-init">{m[1]}</span>{m[2]}</> : <>{s}</>
-}
