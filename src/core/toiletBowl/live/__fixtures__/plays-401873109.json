@@ -1,0 +1,78 @@
+{
+ "count": 1,
+ "pageIndex": 1,
+ "pageSize": 400,
+ "pageCount": 1,
+ "items": [
+  {
+   "id": "4018731092955",
+   "sequenceNumber": "295500",
+   "type": {
+    "id": "29",
+    "text": "Fumble Recovery (Opponent)"
+   },
+   "text": "(Shotgun) K.Cousins FUMBLES (Aborted) at MIN 36, RECOVERED by NE-K.Byard at MIN 39.",
+   "shortText": "Kirk Cousins Aborted Snap Kirk Cousins Fumble Kevin Byard 0 Yd Fumble Recovery",
+   "awayScore": 7,
+   "homeScore": 3,
+   "period": {
+    "number": 3
+   },
+   "clock": {
+    "value": 19.0,
+    "displayValue": "0:19"
+   },
+   "scoringPlay": false,
+   "scoreValue": 0,
+   "statYardage": 0,
+   "start": {
+    "down": 3,
+    "distance": 3,
+    "yardLine": 62,
+    "yardsToEndzone": 62,
+    "team": {
+     "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2026/teams/16?lang=en&region=us"
+    }
+   },
+   "end": {
+    "down": 1,
+    "distance": 10,
+    "yardLine": 61,
+    "yardsToEndzone": 39,
+    "team": {
+     "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2026/teams/17?lang=en&region=us"
+    }
+   },
+   "team": {
+    "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2026/teams/17?lang=en&region=us"
+   },
+   "participants": [
+    {
+     "athlete": {
+      "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2026/athletes/14880?lang=en&region=us"
+     },
+     "type": "rusher",
+     "order": 1
+    },
+    {
+     "athlete": {
+      "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2026/athletes/2574056?lang=en&region=us"
+     },
+     "type": "recoverer",
+     "order": 2
+    },
+    {
+     "athlete": {
+      "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2026/athletes/14880?lang=en&region=us"
+     },
+     "type": "fumbler",
+     "order": 3
+    }
+   ],
+   "isTurnover": true,
+   "isPenalty": false,
+   "wallclock": "2026-12-11T03:27:28Z",
+   "modified": "2026-12-11T04:32Z"
+  }
+ ]
+}

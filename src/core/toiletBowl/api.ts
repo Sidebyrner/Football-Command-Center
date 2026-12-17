@@ -5,6 +5,7 @@
 import type { BowlPlayer, BowlStanding, Lineup } from './rules'
 import type { BadgeTitle, HallEntry, HallTeam, WeekAwards } from './cup'
 import type { BowlGame, GameKind } from './games'
+import type { Moment } from './moments'
 
 export const BOWL_ENDPOINT = '/.netlify/functions/toilet-bowl'
 
@@ -61,6 +62,10 @@ export interface BowlWeek {
   sewer: number[]
   /** Once the week has kicked off. */
   awards?: WeekAwards
+  /** From the first kickoff until the last game should be over, before the stamp: the page refreshes faster. */
+  inProgress?: boolean
+  /** The week's big moments so far, newest first (lead changes, the Toilet Bowl's escape and flush, milestones). */
+  moments?: Moment[]
   /** Every game this week: Sleeper's bracket games, the Toilet Bowl and, in Bowl Week, the Plunger Bowl. */
   games: BowlGame[]
   /** Teams with no game this week. */
@@ -90,6 +95,10 @@ export interface BowlState {
   hall: HallEntry[]
   /** Who carries each badge (🏆 champion, 🥉 bronze, 🪠 Plunger Cup) until it's won again. */
   badges: Partial<Record<BadgeTitle, HallTeam>>
+  /** The league's scoring settings, for sizing live plays. */
+  scoring: Record<string, number>
+  /** ESPN's id for each rostered player, by Sleeper id, for matching ESPN's plays. */
+  espnIDs: Record<string, string>
   /** The signed-in manager's team, when the request carried a valid link token. */
   you?: number
   /** The hub's saved copy of the signed-in manager's roster. */

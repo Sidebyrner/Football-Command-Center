@@ -1,0 +1,615 @@
+{
+ "count": 8,
+ "pageIndex": 1,
+ "pageSize": 400,
+ "pageCount": 1,
+ "items": [
+  {
+   "id": "401873115132",
+   "sequenceNumber": "13200",
+   "type": {
+    "id": "3",
+    "text": "Pass Incompletion"
+   },
+   "text": "(Shotgun) S.Rattler pass incomplete short left to C.Olave.",
+   "shortText": "Spencer Rattler Incomplete Pass, Intended For Chris Olave",
+   "awayScore": 0,
+   "homeScore": 0,
+   "period": {
+    "number": 1
+   },
+   "clock": {
+    "value": 818.0,
+    "displayValue": "13:38"
+   },
+   "scoringPlay": false,
+   "scoreValue": 0,
+   "statYardage": 0,
+   "start": {
+    "down": 3,
+    "distance": 10,
+    "yardLine": 67,
+    "yardsToEndzone": 67,
+    "team": {
+     "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2026/teams/18?lang=en&region=us"
+    }
+   },
+   "end": {
+    "down": 4,
+    "distance": 10,
+    "yardLine": 67,
+    "yardsToEndzone": 67,
+    "team": {
+     "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2026/teams/18?lang=en&region=us"
+    }
+   },
+   "team": {
+    "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2026/teams/18?lang=en&region=us"
+   },
+   "participants": [
+    {
+     "athlete": {
+      "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2026/athletes/4426339?lang=en&region=us"
+     },
+     "type": "passer",
+     "order": 1
+    },
+    {
+     "athlete": {
+      "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2026/athletes/4361370?lang=en&region=us"
+     },
+     "type": "receiver",
+     "order": 2
+    },
+    {
+     "athlete": {
+      "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2026/athletes/4361370?lang=en&region=us"
+     },
+     "type": "receiver",
+     "order": 3
+    }
+   ],
+   "isTurnover": false,
+   "isPenalty": false,
+   "wallclock": "2026-12-13T18:05:21Z",
+   "modified": "2026-12-16T21:40Z"
+  },
+  {
+   "id": "401873115208",
+   "sequenceNumber": "20800",
+   "type": {
+    "id": "5",
+    "text": "Rush"
+   },
+   "text": "(No Huddle) C.Hubbard left end to CAR 34 for 7 yards (Q.Riley).",
+   "shortText": "Chuba Hubbard 7 Yd Rush",
+   "awayScore": 0,
+   "homeScore": 0,
+   "period": {
+    "number": 1
+   },
+   "clock": {
+    "value": 779.0,
+    "displayValue": "12:59"
+   },
+   "scoringPlay": false,
+   "scoreValue": 0,
+   "statYardage": 7,
+   "start": {
+    "down": 2,
+    "distance": 6,
+    "yardLine": 27,
+    "yardsToEndzone": 73,
+    "team": {
+     "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2026/teams/29?lang=en&region=us"
+    }
+   },
+   "end": {
+    "down": 1,
+    "distance": 10,
+    "yardLine": 34,
+    "yardsToEndzone": 66,
+    "team": {
+     "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2026/teams/29?lang=en&region=us"
+    }
+   },
+   "team": {
+    "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2026/teams/29?lang=en&region=us"
+   },
+   "participants": [
+    {
+     "athlete": {
+      "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2026/athletes/4241416?lang=en&region=us"
+     },
+     "type": "rusher",
+     "order": 1
+    },
+    {
+     "athlete": {
+      "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2026/athletes/4428350?lang=en&region=us"
+     },
+     "type": "tackler",
+     "order": 2
+    }
+   ],
+   "isTurnover": false,
+   "isPenalty": false,
+   "wallclock": "2026-12-13T18:07:28Z",
+   "modified": "2026-12-16T21:40Z"
+  },
+  {
+   "id": "401873115230",
+   "sequenceNumber": "23000",
+   "type": {
+    "id": "24",
+    "text": "Pass Reception"
+   },
+   "text": "(No Huddle) B.Young pass short left to J.Coker pushed ob at 50 for 16 yards (J.Howden).",
+   "shortText": "Bryce Young Pass Complete for 16 Yds to Jalen Coker",
+   "awayScore": 0,
+   "homeScore": 0,
+   "period": {
+    "number": 1
+   },
+   "clock": {
+    "value": 754.0,
+    "displayValue": "12:34"
+   },
+   "scoringPlay": false,
+   "scoreValue": 0,
+   "statYardage": 16,
+   "start": {
+    "down": 1,
+    "distance": 10,
+    "yardLine": 34,
+    "yardsToEndzone": 66,
+    "team": {
+     "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2026/teams/29?lang=en&region=us"
+    }
+   },
+   "end": {
+    "down": 1,
+    "distance": 10,
+    "yardLine": 50,
+    "yardsToEndzone": 50,
+    "team": {
+     "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2026/teams/29?lang=en&region=us"
+    }
+   },
+   "team": {
+    "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2026/teams/29?lang=en&region=us"
+   },
+   "participants": [
+    {
+     "athlete": {
+      "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2026/athletes/4685720?lang=en&region=us"
+     },
+     "type": "passer",
+     "order": 1
+    },
+    {
+     "athlete": {
+      "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2026/athletes/4695883?lang=en&region=us"
+     },
+     "type": "receiver",
+     "order": 2
+    },
+    {
+     "athlete": {
+      "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2026/athletes/4360949?lang=en&region=us"
+     },
+     "type": "tackler",
+     "order": 3
+    }
+   ],
+   "isTurnover": false,
+   "isPenalty": false,
+   "wallclock": "2026-12-13T18:07:53Z",
+   "modified": "2026-12-16T21:40Z"
+  },
+  {
+   "id": "401873115426",
+   "sequenceNumber": "42600",
+   "type": {
+    "id": "26",
+    "text": "Pass Interception Return"
+   },
+   "text": "(Shotgun) S.Rattler pass short left intended for J.Tyson INTERCEPTED by C.Smith-Wade at NO 36. C.Smith-Wade to NO 14 for 22 yards (A.Estime).",
+   "shortText": "Chau Smith-Wade 22 Yd Interception Return",
+   "awayScore": 0,
+   "homeScore": 7,
+   "period": {
+    "number": 1
+   },
+   "clock": {
+    "value": 613.0,
+    "displayValue": "10:13"
+   },
+   "scoringPlay": false,
+   "scoreValue": 0,
+   "statYardage": 22,
+   "start": {
+    "down": 2,
+    "distance": 9,
+    "yardLine": 73,
+    "yardsToEndzone": 73,
+    "team": {
+     "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2026/teams/18?lang=en&region=us"
+    }
+   },
+   "end": {
+    "down": 1,
+    "distance": 10,
+    "yardLine": 86,
+    "yardsToEndzone": 14,
+    "team": {
+     "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2026/teams/29?lang=en&region=us"
+    }
+   },
+   "team": {
+    "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2026/teams/29?lang=en&region=us"
+   },
+   "participants": [
+    {
+     "athlete": {
+      "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2026/athletes/4426339?lang=en&region=us"
+     },
+     "type": "passer",
+     "order": 1
+    },
+    {
+     "athlete": {
+      "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2026/athletes/4697636?lang=en&region=us"
+     },
+     "type": "passDefender",
+     "order": 2
+    },
+    {
+     "athlete": {
+      "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2026/athletes/4697636?lang=en&region=us"
+     },
+     "type": "returner",
+     "order": 3
+    },
+    {
+     "athlete": {
+      "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2026/athletes/4569682?lang=en&region=us"
+     },
+     "type": "tackler",
+     "order": 4
+    },
+    {
+     "athlete": {
+      "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2026/athletes/4880281?lang=en&region=us"
+     },
+     "type": "other",
+     "order": 5
+    }
+   ],
+   "isTurnover": true,
+   "isPenalty": false,
+   "wallclock": "2026-12-13T18:15:16Z",
+   "modified": "2026-12-16T21:40Z"
+  },
+  {
+   "id": "401873115577",
+   "sequenceNumber": "57700",
+   "type": {
+    "id": "68",
+    "text": "Rushing Touchdown"
+   },
+   "text": "S.Forsythe reported in as eligible.  C.Hubbard right guard for 1 yard, TOUCHDOWN. R.Fitzgerald extra point is GOOD, Center-J.Jansen, Holder-S.Martin.",
+   "shortText": "Chuba Hubbard 1 Yd Rush (Ryan Fitzgerald Kick)",
+   "awayScore": 0,
+   "homeScore": 14,
+   "period": {
+    "number": 1
+   },
+   "clock": {
+    "value": 474.0,
+    "displayValue": "7:54"
+   },
+   "scoringPlay": true,
+   "scoreValue": 6,
+   "statYardage": 1,
+   "start": {
+    "down": 3,
+    "distance": 1,
+    "yardLine": 99,
+    "yardsToEndzone": 1,
+    "team": {
+     "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2026/teams/29?lang=en&region=us"
+    }
+   },
+   "end": {
+    "down": -1,
+    "distance": 10,
+    "yardLine": 100,
+    "yardsToEndzone": 0,
+    "team": {
+     "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2026/teams/29?lang=en&region=us"
+    }
+   },
+   "team": {
+    "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2026/teams/29?lang=en&region=us"
+   },
+   "participants": [
+    {
+     "athlete": {
+      "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2026/athletes/4241416?lang=en&region=us"
+     },
+     "type": "rusher",
+     "order": 1
+    },
+    {
+     "athlete": {
+      "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2026/athletes/4241416?lang=en&region=us"
+     },
+     "type": "scorer",
+     "order": 2
+    },
+    {
+     "athlete": {
+      "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2026/athletes/4568263?lang=en&region=us"
+     },
+     "type": "kicker",
+     "order": 3
+    },
+    {
+     "athlete": {
+      "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2026/athletes/4568263?lang=en&region=us"
+     },
+     "type": "patScorer",
+     "order": 4
+    }
+   ],
+   "isTurnover": false,
+   "isPenalty": false,
+   "pointAfterAttempt": {
+    "id": 61,
+    "text": "Extra Point Good",
+    "abbreviation": "Extra Point Good",
+    "value": 1
+   },
+   "wallclock": "2026-12-13T18:22:03Z",
+   "modified": "2026-12-16T21:40Z"
+  },
+  {
+   "id": "4018731151007",
+   "sequenceNumber": "100700",
+   "type": {
+    "id": "8",
+    "text": "Penalty"
+   },
+   "text": "(Shotgun) B.Young scrambles left end to NO 8 for 31 yards (J.Blackmon). PENALTY on CAR-J.Brooks, Offensive Holding, 10 yards, enforced at NO 39 - No Play.",
+   "shortText": "Bryce Young 31 Yd Rush Jonathon Brooks 10 Yd Pnlty",
+   "awayScore": 7,
+   "homeScore": 14,
+   "period": {
+    "number": 1
+   },
+   "clock": {
+    "value": 70.0,
+    "displayValue": "1:10"
+   },
+   "scoringPlay": false,
+   "scoreValue": 0,
+   "statYardage": -10,
+   "start": {
+    "down": 3,
+    "distance": 6,
+    "yardLine": 61,
+    "yardsToEndzone": 39,
+    "team": {
+     "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2026/teams/29?lang=en&region=us"
+    }
+   },
+   "end": {
+    "down": 3,
+    "distance": 16,
+    "yardLine": 51,
+    "yardsToEndzone": 49,
+    "team": {
+     "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2026/teams/29?lang=en&region=us"
+    }
+   },
+   "team": {
+    "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2026/teams/29?lang=en&region=us"
+   },
+   "participants": [
+    {
+     "athlete": {
+      "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2026/athletes/4685720?lang=en&region=us"
+     },
+     "type": "rusher",
+     "order": 1
+    },
+    {
+     "athlete": {
+      "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2026/athletes/4035661?lang=en&region=us"
+     },
+     "type": "tackler",
+     "order": 2
+    },
+    {
+     "athlete": {
+      "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2026/athletes/4678008?lang=en&region=us"
+     },
+     "type": "penalized",
+     "order": 3
+    }
+   ],
+   "isTurnover": false,
+   "isPenalty": true,
+   "wallclock": "2026-12-13T18:37:35Z",
+   "modified": "2026-12-16T21:40Z"
+  },
+  {
+   "id": "4018731151545",
+   "sequenceNumber": "154500",
+   "type": {
+    "id": "7",
+    "text": "Sack"
+   },
+   "text": "(Shotgun) S.Rattler sacked at NO 20 for -1 yards (P.Umanmielen).",
+   "shortText": "Spencer Rattler Sacked by Princely Umanmielen For 1 Yd Loss",
+   "awayScore": 14,
+   "homeScore": 21,
+   "period": {
+    "number": 2
+   },
+   "clock": {
+    "value": 609.0,
+    "displayValue": "10:09"
+   },
+   "scoringPlay": false,
+   "scoreValue": 0,
+   "statYardage": -1,
+   "start": {
+    "down": 1,
+    "distance": 10,
+    "yardLine": 79,
+    "yardsToEndzone": 79,
+    "team": {
+     "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2026/teams/18?lang=en&region=us"
+    }
+   },
+   "end": {
+    "down": 2,
+    "distance": 11,
+    "yardLine": 80,
+    "yardsToEndzone": 80,
+    "team": {
+     "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2026/teams/18?lang=en&region=us"
+    }
+   },
+   "team": {
+    "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2026/teams/18?lang=en&region=us"
+   },
+   "participants": [
+    {
+     "athlete": {
+      "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2026/athletes/4426339?lang=en&region=us"
+     },
+     "type": "passer",
+     "order": 1
+    },
+    {
+     "athlete": {
+      "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2026/athletes/4429166?lang=en&region=us"
+     },
+     "type": "sackedBy",
+     "order": 2
+    },
+    {
+     "athlete": {
+      "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2026/athletes/4429166?lang=en&region=us"
+     },
+     "type": "tackler",
+     "order": 3
+    }
+   ],
+   "isTurnover": false,
+   "isPenalty": false,
+   "wallclock": "2026-12-13T19:02:08Z",
+   "modified": "2026-12-16T21:40Z"
+  },
+  {
+   "id": "4018731151706",
+   "sequenceNumber": "170600",
+   "type": {
+    "id": "67",
+    "text": "Passing Touchdown"
+   },
+   "text": "(Shotgun) B.Young pass short right to T.Tremble for 58 yards, TOUCHDOWN [K.Elliss]. R.Fitzgerald extra point is GOOD, Center-J.Jansen, Holder-S.Martin.",
+   "shortText": "Tommy Tremble 58 Yd pass from Bryce Young (Ryan Fitzgerald Kick)",
+   "awayScore": 14,
+   "homeScore": 28,
+   "period": {
+    "number": 2
+   },
+   "clock": {
+    "value": 458.0,
+    "displayValue": "7:38"
+   },
+   "scoringPlay": true,
+   "scoreValue": 6,
+   "statYardage": 58,
+   "start": {
+    "down": 3,
+    "distance": 8,
+    "yardLine": 42,
+    "yardsToEndzone": 58,
+    "team": {
+     "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2026/teams/29?lang=en&region=us"
+    }
+   },
+   "end": {
+    "down": -1,
+    "distance": 10,
+    "yardLine": 100,
+    "yardsToEndzone": 0,
+    "team": {
+     "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2026/teams/29?lang=en&region=us"
+    }
+   },
+   "team": {
+    "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2026/teams/29?lang=en&region=us"
+   },
+   "participants": [
+    {
+     "athlete": {
+      "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2026/athletes/4685720?lang=en&region=us"
+     },
+     "type": "passer",
+     "order": 1
+    },
+    {
+     "athlete": {
+      "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2026/athletes/4372780?lang=en&region=us"
+     },
+     "type": "receiver",
+     "order": 2
+    },
+    {
+     "athlete": {
+      "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2026/athletes/4372780?lang=en&region=us"
+     },
+     "type": "scorer",
+     "order": 3
+    },
+    {
+     "athlete": {
+      "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2026/athletes/4568263?lang=en&region=us"
+     },
+     "type": "kicker",
+     "order": 4
+    },
+    {
+     "athlete": {
+      "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2026/athletes/4568263?lang=en&region=us"
+     },
+     "type": "patScorer",
+     "order": 5
+    },
+    {
+     "athlete": {
+      "$ref": "http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2026/athletes/3124890?lang=en&region=us"
+     },
+     "type": "other",
+     "order": 6
+    }
+   ],
+   "isTurnover": false,
+   "isPenalty": false,
+   "pointAfterAttempt": {
+    "id": 61,
+    "text": "Extra Point Good",
+    "abbreviation": "Extra Point Good",
+    "value": 1
+   },
+   "wallclock": "2026-12-13T19:09:39Z",
+   "modified": "2026-12-16T21:40Z"
+  }
+ ]
+}

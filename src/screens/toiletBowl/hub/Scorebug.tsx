@@ -7,6 +7,7 @@ import type { CSSProperties, MouseEvent } from 'react'
 import type { BowlState, BowlWeek } from '@core/toiletBowl/api'
 import { sameTeam } from '@core/toiletBowl/cup'
 import type { BowlGame } from '@core/toiletBowl/games'
+import { TeamPulseFx } from './live/Pulse'
 import { gameStatus, hrefFor, identity, projectedScores, pts, statusText, transitionName, useBump, useRollingNumber, type HubRoute } from './shared'
 
 const BADGES = [
@@ -88,6 +89,7 @@ export function Scorebug({ state, data, game, go, projected, yours }: { state: B
           const out = game.loser === r || (started && game.leader !== undefined && game.leader !== r)
           return (
             <span key={r} className={`hub-bug-row${out ? ' hub-trail' : ''}${lead ? ' hub-lead' : ''}`}>
+              <TeamPulseFx rosterID={r} />
               <span className="hub-seed">{state.seeds[r] ?? ''}</span>
               <span className="hub-team">{name(r)}<TeamBadges state={state} rosterID={r} /></span>
               {game.kind === 'toilet' && game.loser === r && <span className="hub-tag hub-tag-flushed">Flushed</span>}

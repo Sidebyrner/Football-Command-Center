@@ -93,7 +93,11 @@ export function useWeekProjections(week: number | undefined, open: boolean): Rec
   return pregame && points && points.week === week ? points.points : undefined
 }
 
-/** The bowl's state, refreshed every minute while the page is open. */
+/** How often the page refreshes: every 30 seconds while a week is being played, else every minute. */
+export const LIVE_REFRESH_MS = 30_000
+const REFRESH_MS = 60_000
+
+/** The bowl's state, refreshed while the page is open and visible: faster while games are on. */
 export function useBowlState() {
   const [state, setState] = useState<BowlState>()
   const [error, setError] = useState<string>()
@@ -101,6 +105,7 @@ export function useBowlState() {
   const [notice, setNotice] = useState<string>()
   const [loading, setLoading] = useState(true)
   const alive = useRef(true)
+  const live = useRef(false)
 
   const reload = useCallback(async () => {
     setLoading(true)
@@ -117,6 +122,7 @@ export function useBowlState() {
       }
       if (!alive.current) return
       setState(s)
+      live.current = s.weeks.some((w) => s.weekData[w]?.inProgress)
       setError(undefined)
     } catch (e) {
       if (!alive.current) return
@@ -130,8 +136,20 @@ export function useBowlState() {
     alive.current = true
     adoptClaimFromURL()
     void reload()
-    const id = window.setInterval(() => { if (document.visibilityState === 'visible') void reload() }, 60_000)
-    return () => { alive.current = false; window.clearInterval(id) }
+    let last = Date.now()
+    // A 5-second tick: reload once the right interval for the moment has passed.
+    const id = window.setInterval(() => {
+      if (document.visibilityState !== 'visible') return
+      if (Date.now() - last < (live.current ? LIVE_REFRESH_MS : REFRESH_MS)) return
+      last = Date.now()
+      void reload()
+    }, 5_000)
+    // Back to a hidden tab during games: catch up straight away.
+    const wake = () => {
+      if (document.visibilityState === 'visible' && Date.now() - last >= LIVE_REFRESH_MS) { last = Date.now(); void reload() }
+    }
+    document.addEventListener('visibilitychange', wake)
+    return () => { alive.current = false; window.clearInterval(id); document.removeEventListener('visibilitychange', wake) }
   }, [reload])
 
   return { state, error, notice, loading, reload }
