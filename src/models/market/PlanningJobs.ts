@@ -8,8 +8,12 @@ import { neededPositions as reportNeededPositions } from '@core/ByeCrunch'
 import { nflverseTeam } from '@core/NFLTeams'
 import { hasWeeklyProductionData, type Position } from '@core/Position'
 import type { SeasonProfile } from '@core/SeasonProfile'
-import { playerNflverseTeam, playerPosition } from '@data/playerIndex'
-import { FREE_AGENT, type Availability, type LeagueTeam } from '../league/LeagueContext'
+import { activePlayers, playerNflverseTeam, playerPosition } from '@data/playerIndex'
+import { benchIDs, FREE_AGENT, type Availability, type LeagueTeam } from '../league/LeagueContext'
+import { CommandCenterProjector } from '../player/CommandCenterProjector'
+import { DefenseLookup } from '../player/DefenseLookup'
+import { injurySeverity, InjurySeverity } from './InjuryCenterModel'
+import { findLineupUpgrades } from './LineupUpgrades'
 import type { PlanningModel } from './PlanningModel'
 
 // MARK: - Modes
@@ -330,12 +334,92 @@ export function buildWaiverTrending(model: PlanningModel): PlanningPlayer[] {
   }))
 }
 
+/** A lineup upgrade with the names the card shows — Swift `PlanningUpgrade`. */
+export interface PlanningUpgrade {
+  id: string
+  /** `pointsPerGame` is his rest-of-season projection, the basis of `gain`. */
+  player: PlanningPlayer
+  /** Points per game your best lineup gains, net of the drop. */
+  gain: number
+  /** The starter he'd push out of your lineup. */
+  replacesName?: string
+  /** Who you'd drop; `undefined` when you have an open roster spot. */
+  dropName?: string
+}
+
 /**
- * When nothing is short, the waiver job is simply "who's worth having":
- * the best free agents by season points per game.
+ * When nothing is short, the waiver job is "who would make *my* lineup
+ * better": free agents ranked by what they add to your best legal lineup over
+ * the rest of the season, net of who you'd drop (`findLineupUpgrades`).
+ *
+ * The basis is the Command Center rest-of-season points per game in the
+ * league's scoring, which covers K, DEF and IDP and regresses small samples.
+ * Players on IR, PUP and the other reserve tags count as unable to play, so a
+ * long-term-injured starter's replacement shows up.
  */
-export function buildBestAvailable(model: PlanningModel, limit = 10): PlanningPlayer[] {
-  return productionPlayers(model, isFreeAgent)
-    .sort(by((a, b) => (a.pointsPerGame ?? 0) > (b.pointsPerGame ?? 0)))
-    .slice(0, limit)
+export function buildLineupUpgrades(model: PlanningModel, limit = 10): PlanningUpgrade[] {
+  const context = model.context
+  const mine = context?.userTeam
+  if (!context || !mine) return []
+  const projector = new CommandCenterProjector(context, DefenseLookup.build(context))
+  const template = context.template
+  const startable = new Set(template.starters.flatMap((s) => [...s.eligible]))
+
+  const reserve = (id: string) =>
+    injurySeverity(context.players.players[id]?.injuryStatus, context.practiceReport(id)) === InjurySeverity.reserve
+
+  const reserveIDs = new Set(mine.reserveIDs)
+  const rosterIDs = mine.roster.map((e) => e.id).filter((id) => !reserveIDs.has(id))
+  const candidateIDs = activePlayers(context.players).flatMap((player) => {
+    const position = playerPosition(player)
+    if (!position || !startable.has(position) || !player.team || context.availabilityOf(player.id).kind !== 'freeAgent') return []
+    return [player.id]
+  })
+
+  // Value everyone once; the finder re-reads these many times.
+  const values = new Map<string, number>()
+  for (const id of [...rosterIDs, ...candidateIDs]) {
+    if (reserve(id)) continue
+    const v = projector.project(id)?.restOfSeasonPerGame
+    if (v !== undefined) values.set(id, v)
+  }
+
+  const teamOf = (id: string) => {
+    const p = context.players.players[id]
+    return p ? playerNflverseTeam(p) ?? p.team : undefined
+  }
+  const upgrades = findLineupUpgrades({
+    currentStarterIDs: mine.rawStarters,
+    rosterIDs,
+    dropIDs: benchIDs(mine).filter((id) => !reserve(id)),
+    hasOpenSpot: rosterIDs.length < template.starters.length + template.benchCount,
+    candidateIDs,
+    template,
+    positions: (id) => context.position(id),
+    valueOf: (id) => values.get(id),
+    name: (id) => context.playerName(id) ?? id,
+    tieBreak: (id) => {
+      const p = context.players.players[id]
+      const position = p ? playerPosition(p) : undefined
+      return position ? coversWeeks(model, position, teamOf(id)).length : 0
+    },
+    limit,
+  })
+
+  return upgrades.flatMap((u) => {
+    const player = context.players.players[u.playerID]
+    if (!player) return []
+    const team = teamOf(u.playerID)
+    return [{
+      id: player.id,
+      player: {
+        id: player.id, sleeperID: player.id, name: player.name, position: u.position, team,
+        pointsPerGame: values.get(player.id), signals: [], availability: FREE_AGENT,
+        coversWeeks: coversWeeks(model, u.position, team), popularityOnly: false, trendingAdds: undefined,
+      },
+      gain: u.gain,
+      replacesName: u.replacesID !== undefined ? context.playerName(u.replacesID) : undefined,
+      dropName: u.dropID !== undefined ? context.playerName(u.dropID) : undefined,
+    }]
+  })
 }

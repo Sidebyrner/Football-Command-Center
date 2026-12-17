@@ -426,8 +426,16 @@ struct WaiversSection: View {
             .buttonStyle(.bordered)
             if model.userShortWeeks().isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
-                    SectionHeader(title: "Best available", subtitle: "No short weeks — the best free agents by season points per game.")
-                    ForEach(model.bestAvailable) { PlanningPlayerRow(player: $0, showWeeks: false, showAvailability: false) }
+                    SectionHeader(title: "Upgrades for your lineup", subtitle: "Free agents who'd start for you, and how much they'd add a week.")
+                    if model.lineupUpgrades.isEmpty {
+                        Text("No free agent would start for you right now — your lineup beats the wire.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    ForEach(model.lineupUpgrades) { PlanningUpgradeRow(upgrade: $0) }
+                    Text("Rest-of-season Command Center projection in your league's scoring.")
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
                 }
                 .card()
             } else {
@@ -519,6 +527,54 @@ struct PlanningPlayerRow: View {
             .fixedSize()
         }
         .padding(.vertical, 2)
+    }
+}
+
+/// One lineup upgrade: who, who he'd replace, who you'd drop, and the gain.
+struct PlanningUpgradeRow: View {
+    let upgrade: PlanningUpgrade
+
+    private var detail: String? {
+        let parts = [
+            upgrade.replacesName.map { "Replaces \($0)" },
+            upgrade.dropName.map { "drop \($0)" },
+        ].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 8) {
+            PositionChip(position: upgrade.player.position)
+                .frame(width: 40, alignment: .leading)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 4) {
+                    Text(upgrade.player.name)
+                        .font(.subheadline.weight(.medium))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                    if let team = upgrade.player.team {
+                        Text(team).font(.caption2).foregroundStyle(.secondary)
+                    }
+                }
+                if let detail {
+                    Text(detail)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .trailing, spacing: 1) {
+                Text(String(format: "+%.1f", upgrade.gain))
+                    .font(.subheadline.weight(.semibold).monospacedDigit())
+                    .foregroundStyle(Color.accentColor)
+                Text("pts/gm").font(.caption2).foregroundStyle(.secondary)
+            }
+            .fixedSize()
+        }
+        .padding(.vertical, 2)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(upgrade.player.name), \(upgrade.player.position.rawValue). Adds \(String(format: "%.1f", upgrade.gain)) points a game. \(detail ?? "")")
     }
 }
 

@@ -2,9 +2,13 @@
  * "What's new": one announcement at a time, shown once per browser to people
  * who already use the app, and reopenable from Settings. Web only.
  *
- * Every number here comes from `npm run backtest:validate`
+ * `CURRENT_ANNOUNCEMENT` is the one shown. Older ones stay exported so their
+ * copy (and the tests that keep it honest) isn't lost. Upcoming ones are
+ * drafted in docs/release-notes.md.
+ *
+ * Every number in `PROJECTION_RETUNE` comes from `npm run backtest:validate`
  * (reports/validation-2025.json): settings learned on 2026 weeks 2–7, frozen,
- * scored on the whole 2025 season. Change the copy only with the report.
+ * scored on the whole 2025 season. Change that copy only with the report.
  */
 import type { KeyValueStorage } from '../workspaces/KeyValueStorage'
 
@@ -23,7 +27,7 @@ export interface Announcement {
   footnote: string
 }
 
-export const CURRENT_ANNOUNCEMENT: Announcement = {
+export const PROJECTION_RETUNE: Announcement = {
   id: '2026-11-projection-retune',
   date: 'November 30, 2026',
   title: 'Sharper projections',
@@ -44,6 +48,35 @@ export const CURRENT_ANNOUNCEMENT: Announcement = {
   ],
   footnote: 'Tested on one 8-team league with first-down scoring, over 1,325 rostered player-weeks. Sleeper and ESPN still order players slightly better than our own projection; the correction is where most of the gain is.',
 }
+
+/** Planning's waiver suggestions ranked by fit with your lineup (Swift and web). */
+export const LINEUP_UPGRADES: Announcement = {
+  id: '2026-12-lineup-upgrades',
+  date: 'December 2026',
+  title: 'Waiver picks that fit your team',
+  intro: 'Planning used to suggest free agents by points per game alone — so in a league that scores kickers high, the list was mostly kickers. Now every suggestion is ranked by how much it would add to your own lineup.',
+  items: [
+    {
+      title: 'Ranked by what he adds to your lineup',
+      body: 'Each free agent is tried in your best lineup, in your league’s own scoring and roster spots — FLEX, Superflex, IDP or whatever your league plays. You see how many points a week he’d add, and which starter he’d replace.',
+    },
+    {
+      title: 'The cost is on the card',
+      body: 'With a full roster every add means a drop. Each suggestion names the bench player you’d let go, and the gain already counts him.',
+    },
+    {
+      title: 'Only real upgrades',
+      body: 'A pickup has to beat one of your starters by a real margin, players on IR don’t count, and no single position can fill the list. If nobody on the wire beats your lineup, it says so instead of padding it.',
+    },
+    {
+      title: 'Built on the retuned projections',
+      body: 'Suggestions use the Command Center rest-of-season projection, retuned last week on a full season of games to read the betting lines and the injury report.',
+    },
+  ],
+  footnote: 'Find it in Market › Planning › Waivers when you have no short bye weeks. With a short week, that card still shows who covers it.',
+}
+
+export const CURRENT_ANNOUNCEMENT: Announcement = LINEUP_UPGRADES
 
 const SEEN_KEY = 'fcc.whatsNew.seen'
 

@@ -54,7 +54,7 @@ describe('Planning screen', () => {
       const waivers = text(await renderScreen(PlanningScreen, '/planning'))
       expect(waivers).toContain('Open the Waiver Board')
       expect(waivers).toContain('Trending adds')
-      expect(waivers).toContain(model.userShortWeeks().length === 0 ? 'Best available' : 'Fills your short weeks')
+      expect(waivers).toContain(model.userShortWeeks().length === 0 ? 'Upgrades for your lineup' : 'Fills your short weeks')
     } finally {
       model.mode = 'byes'
     }
