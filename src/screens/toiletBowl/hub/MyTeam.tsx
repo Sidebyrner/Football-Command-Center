@@ -18,6 +18,7 @@ import { bowlAPI, BowlError } from '../bowlClient'
 import { MatchupPanel } from './MatchupPanel'
 import { matchupLine, PlayerRow, rowValue } from './PlayerRow'
 import { RollingScore } from './Scorebug'
+import { SleeperLink } from './TeamCopy'
 import { formatKickoff, formatKickoffTime, useHubNow, type HubRoute } from './shared'
 import '../../players/sheet.css'
 
@@ -43,7 +44,14 @@ export function MyTeam({ state, data, rosterID, projections, onSaved, go }: {
     return (
       <section className="hub-myteam" aria-labelledby="hub-team-title">
         <h3 id="hub-team-title" className="hub-h2">{team}</h3>
-        <p className="t-body hub-empty">You don’t play on the hub in week {data.week}. Pick another week above to set a lineup.</p>
+        <div className="hub-team-reason">
+          <p className="t-body hub-empty">
+            {data.byes.includes(rosterID)
+              ? `You have a bye in week ${data.week}. Pick another week above.`
+              : `You don’t have a game in week ${data.week}. Pick another week above.`}
+          </p>
+          {state.yourCopy && !state.yourCopy.hubRun && <SleeperLink leagueID={state.leagueID} />}
+        </div>
       </section>
     )
   }
@@ -178,7 +186,12 @@ function Editor({ state, data, rosterID, team, game, projections, now, canEdit, 
                 {saving ? 'Saving…' : dirty ? 'Save lineup' : 'Saved'}
               </button>
             </div>
-          ) : reason && <p className="t-body hub-team-reason">{reason}</p>}
+          ) : reason && (
+            <div className="hub-team-reason">
+              <p className="t-body">{reason}</p>
+              {!data.stampedAt && <SleeperLink leagueID={state.leagueID} />}
+            </div>
+          )}
           {!projections && canEdit && <p className="t-meta muted hub-team-fine">Projections aren’t in yet, so Set best lineup waits for them.</p>}
           {total.missing > 0 && projections && <p className="t-meta muted hub-team-fine">{total.missing === 1 ? 'One starter has' : `${total.missing} starters have`} no projection, so the total leaves them out.</p>}
           {best && best.uncovered.length > 0 && (

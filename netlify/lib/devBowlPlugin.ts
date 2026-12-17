@@ -15,13 +15,20 @@ export function devBowlPlugin(root: string): Plugin {
   const read = async (): Promise<Record<string, unknown>> => {
     try { return JSON.parse(await fs.readFile(file, 'utf8')) } catch { return {} }
   }
+  // Every write rewrites the whole file, so writes take turns; otherwise two at
+  // once each start from the same file and the later one drops the other's key.
+  let writes: Promise<void> = Promise.resolve()
   const store = {
-    async get<T>(key: string) { return ((await read())[key] ?? null) as T | null },
-    async set(key: string, value: unknown) {
-      const all = await read()
-      all[key] = value
-      await fs.mkdir(path.dirname(file), { recursive: true })
-      await fs.writeFile(file, JSON.stringify(all, null, 2))
+    async get<T>(key: string) { await writes; return ((await read())[key] ?? null) as T | null },
+    set(key: string, value: unknown) {
+      const next = writes.then(async () => {
+        const all = await read()
+        all[key] = value
+        await fs.mkdir(path.dirname(file), { recursive: true })
+        await fs.writeFile(file, JSON.stringify(all, null, 2))
+      })
+      writes = next.catch(() => {})
+      return next
     },
   }
   return {

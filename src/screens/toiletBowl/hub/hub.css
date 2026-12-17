@@ -350,3 +350,21 @@ tr.hub-pair-theirs td.hub-pair-theirs { color: var(--text); font-weight: 800; }
 @media (prefers-reduced-motion: reduce) {
   .hub-settle { animation: hub-fade 200ms ease-out both; }
 }
+
+/* MARK: The saved team */
+.hub-copy { padding: var(--space-l); display: flex; flex-direction: column; gap: var(--space-m); border-left: 6px solid var(--accent); }
+.hub-copy .hub-h2 { margin: 0; }
+.hub-copy-lede, .hub-copy-fine { margin: 0; }
+.hub-copy-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 0 var(--space-l); }
+.hub-copy-list li { display: grid; grid-template-columns: 2.25rem minmax(0, 1fr) auto; align-items: baseline; gap: var(--space-s); padding: 4px 0; border-top: 0.5px solid var(--stroke); font-size: 0.9375rem; }
+.hub-copy-pos { font: 800 1rem/1 var(--hub-num); color: var(--text-2); }
+.hub-copy-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hub-copy-team { font-size: 0.75rem; color: var(--text-2); }
+.hub-copy-actions { display: flex; flex-wrap: wrap; gap: var(--space-s); }
+.hub-copy-actions .button { min-height: 44px; }
+.hub-copy-line { display: flex; align-items: flex-start; gap: 6px; margin: 0; }
+.hub-copy-line svg { flex: none; margin-top: 2px; color: var(--start); }
+.hub-sleeper-link { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; text-decoration: none; }
+.hub-sleeper-note, .hub-team-reason { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-s) var(--space-m); }
+.hub-team-reason p { margin: 0; flex: 1 1 16rem; }
+.bowl-copy-status { display: block; font-weight: 400; }

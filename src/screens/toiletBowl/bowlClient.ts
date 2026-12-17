@@ -60,6 +60,8 @@ export const bowlAPI = {
   /** The model's pregame projection for every rostered player that week, by Sleeper id. */
   projections: (week: number) => call<{ week: number; computedAt: number; points: Record<string, number> }>(`projections&week=${week}`),
   claim: (email: string) => call<{ ok: boolean; message: string; devLink?: string }>('claim', { method: 'POST', body: JSON.stringify({ email }) }),
+  /** The manager says the roster the hub copied, these ids, is their team. */
+  confirm: (ids: string[]) => call<{ ok: boolean; confirmedAt: number }>('confirm', { method: 'POST', body: JSON.stringify({ ids }) }),
   saveLineup: (week: number, lineup: Lineup) => call<{ ok: boolean }>('lineup', { method: 'PUT', body: JSON.stringify({ week, lineup }) }),
   setup: (password: string) => call<{ ok: boolean }>('setup', { method: 'POST', body: JSON.stringify({ password }) }),
   admin: (action: AdminAction) => call<{ ok: boolean; link?: string }>('admin', { method: 'POST', body: JSON.stringify(action) }),
