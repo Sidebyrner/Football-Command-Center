@@ -254,7 +254,10 @@ a.hub-node:focus-visible { outline: 3px solid var(--c); outline-offset: 2px; }
 .hub-team-cols .hub-matchup { grid-area: panel; }
 @container (max-width: 880px) {
   .hub-team-cols { grid-template-columns: 1fr; grid-template-areas: 'head' 'board' 'panel' 'bench'; }
-  .hub-matchup { position: static; }
+}
+/* Sticky only beside the board: in one column the bench would scroll up under it. */
+@container (min-width: 881px) {
+  .hub-team-cols .hub-matchup { position: sticky; top: var(--space-m); }
 }
 .hub-myteam { display: flex; flex-direction: column; gap: var(--space-m); min-width: 0; }
 .hub-team-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-s) var(--space-l); align-items: end; padding: var(--space-l); }
@@ -309,7 +312,7 @@ a.hub-node:focus-visible { outline: 3px solid var(--c); outline-offset: 2px; }
 @media (min-width: 900px) { .hub-sheet-scrim .hub-sheet { width: min(560px, 100%); } }
 
 /* MARK: The matchup panel */
-.hub-matchup { padding: var(--space-l); position: sticky; top: var(--space-m); }
+.hub-matchup { padding: var(--space-l); }
 .hub-matchup-game { margin: 0; color: var(--text-2); }
 .hub-matchup-game a { color: inherit; font-weight: 600; }
 .hub-matchup-totals { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-m); }
