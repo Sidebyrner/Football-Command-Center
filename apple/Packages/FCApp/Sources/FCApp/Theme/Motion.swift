@@ -1,14 +1,41 @@
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#elseif canImport(AppKit)
+import AppKit
+#endif
 
 /// Every animation in the app goes through here, so Reduce Motion is honoured in
 /// one place rather than remembered at every call site.
+///
+/// The three named animations read the system setting each time they're used:
+/// with Reduce Motion on they finish instantly, so a direct
+/// `withAnimation(Motion.snappy)` or `.animation(Motion.smooth, value:)` — and
+/// any slide or scale transition it drives — moves nothing.
 enum Motion {
     /// Selection changes, toggles, small layout moves.
-    static let snappy: Animation = .snappy(duration: 0.28)
+    static var snappy: Animation { gate(.snappy(duration: 0.28)) }
     /// Content arriving: cards, lists, sheets.
-    static let smooth: Animation = .smooth(duration: 0.4)
+    static var smooth: Animation { gate(.smooth(duration: 0.4)) }
     /// Numbers ticking over.
-    static let number: Animation = .smooth(duration: 0.5)
+    static var number: Animation { gate(.smooth(duration: 0.5)) }
+
+    /// Whether the system asks for reduced motion right now.
+    static var systemReducesMotion: Bool {
+        #if canImport(UIKit)
+        UIAccessibility.isReduceMotionEnabled
+        #elseif canImport(AppKit)
+        NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        #else
+        false
+        #endif
+    }
+
+    /// `animation`, or an instant one under Reduce Motion — for the few
+    /// call sites that need their own timing.
+    static func gate(_ animation: Animation) -> Animation {
+        systemReducesMotion ? .linear(duration: 0) : animation
+    }
 
     /// `nil` under Reduce Motion, which SwiftUI treats as "no animation".
     static func respecting(_ reduceMotion: Bool, _ animation: Animation) -> Animation? {

@@ -334,7 +334,7 @@ struct ByeWeeksPanel: View {
                             if week.yourShortfall > 0 {
                                 Text("\(week.yourShortfall)")
                                     .font(.caption2.weight(.bold))
-                                    .foregroundStyle(.white)
+                                    .foregroundStyle(Palette.onFill)
                             }
                         }
                     Capsule()

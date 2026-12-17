@@ -30,11 +30,7 @@ public struct MatchupView: View {
                         if model.isLoading || model.errorMessage == nil {
                             LoadingPlaceholder(label: "Loading matchup…")
                         } else if let error = model.errorMessage {
-                            VStack(alignment: .leading, spacing: 8) {
-                                Label("Could not load the matchup", systemImage: "exclamationmark.triangle")
-                                    .font(.headline)
-                                Text(error).font(.footnote).foregroundStyle(.secondary)
-                            }
+                            LoadFailureView(title: "Could not load the matchup", message: error) { await model.refresh() }
                         }
                     }
                     .padding()

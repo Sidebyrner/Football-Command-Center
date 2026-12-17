@@ -31,7 +31,12 @@ struct DiscoverView: View {
             if model.context != nil {
                 list
             } else if let error = model.errorMessage, !model.isLoading {
-                InlineErrorBanner(message: error).padding()
+                ScrollView {
+                    LoadFailureView(title: "Could not load players", message: error) {
+                        await services.loadIfConfigured(force: true)
+                    }
+                    .padding()
+                }
             } else {
                 LoadingPlaceholder(label: "Finding players…")
             }

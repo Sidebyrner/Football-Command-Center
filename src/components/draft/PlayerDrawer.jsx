@@ -14,6 +14,7 @@ import { usePlayerWeekly, useWeeklySeasons } from '../../hooks/usePlayerWeekly'
 import WeeklyGameLog from '../weekly/WeeklyGameLog'
 import ConsistencyPanel from '../weekly/ConsistencyPanel'
 import useMockDraftStore from '../../store/useMockDraftStore'
+import { useModal } from '@ui/components/useModal'
 
 // ---------------------------------------------------------------------------
 // Watch factor derivation — purely rule-based, no AI
@@ -423,20 +424,8 @@ export default function PlayerDrawer({ player, watchlist, onToggleWatch, onClose
   const playerItems = selectPlayerItems(items, player?.id, player?.name)
   const note = player ? (notes[player.id]?.text ?? '') : ''
 
-  // Close on Escape
-  useEffect(() => {
-    function onKey(e) {
-      if (e.key === 'Escape') onClose()
-    }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [onClose])
-
-  // Prevent background scroll when drawer is open
-  useEffect(() => {
-    document.body.style.overflow = 'hidden'
-    return () => { document.body.style.overflow = '' }
-  }, [])
+  // Focus, Tab, Escape and background scroll, as every sheet does.
+  useModal(drawerRef, Boolean(player), onClose)
 
   if (!player) return null
 
@@ -464,6 +453,7 @@ export default function PlayerDrawer({ player, watchlist, onToggleWatch, onClose
     <div className="dd-drawer-scrim" onClick={onClose}>
       <aside
         ref={drawerRef}
+        tabIndex={-1}
         className="dd-drawer"
         role="dialog"
         aria-modal="true"

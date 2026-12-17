@@ -9,9 +9,7 @@
  */
 import { useState, type CSSProperties } from 'react'
 import {
-  AlertTriangle, ArrowLeftRight, Camera, CheckCircle2, ChevronDown, Copy, DollarSign, Ellipsis,
-  Flag, History, PlusCircle, RefreshCcw, Repeat, Search, SlidersHorizontal, Snowflake, SquareUser, UserCheck,
-  Users, SquareSlash,
+  ArrowLeftRight, Camera, CheckCircle2, ChevronDown, Copy, DollarSign, Ellipsis, Flag, History, PlusCircle, RefreshCcw, Repeat, Search, SlidersHorizontal, Snowflake, SquareUser, UserCheck, Users, SquareSlash,
 } from 'lucide-react'
 import { HORIZON, PRACTICE_STATUS_LABEL, type StreamHorizon, type StreamProjection, type StreamRiskMode } from '@core/Stream'
 import { availabilityLabel, faabRemaining, startAvailability, startBadge, waiverLabel, type Availability, type LeagueContext } from '@models/league/LeagueContext'
@@ -19,7 +17,7 @@ import type { StreamKindTypes } from '@models/streams/StreamKind'
 import type { StreamScreenModel } from '@models/streams/StreamScreenModel'
 import { useApp, useModel } from '@ui/app/AppContext'
 import { AboutThisData, FilterChip, ScreenHero, ScreenSection } from '@ui/components/Screen'
-import { CoverageNote, FreshnessBanner, InlineErrorBanner, LoadingPlaceholder } from '@ui/components/State'
+import { CoverageNote, ErrorState, FreshnessBanner, InlineErrorBanner, LoadingPlaceholder } from '@ui/components/State'
 import { PlayerAvatar, PositionChip, SlidingPicker, StatPill, positionColor } from '@ui/components/Player'
 import { hueForScreen } from '@ui/hues'
 import { screenIcon } from '@ui/icons'
@@ -30,6 +28,7 @@ import { StreamCompareView } from './StreamCompareView'
 import { StreamPlayerPickerView } from './StreamPlayerPickerView'
 import { StreamSnapshotsView } from './StreamSnapshotsView'
 import './streams.css'
+import { Switch } from '@ui/components/Switch'
 
 const RISKS: readonly StreamRiskMode[] = ['floor', 'neutral', 'ceiling']
 const HORIZONS: readonly StreamHorizon[] = ['week', 'balanced', 'ros']
@@ -70,10 +69,7 @@ export function StreamScreenView<K extends StreamKindTypes>({ model: source, spe
       {!context && (model.isLoading || model.errorMessage === undefined) ? (
         <LoadingPlaceholder label={`Projecting ${noun}s…`} />
       ) : !context ? (
-        <div className="card stream-load-error" role="alert">
-          <div className="t-section stream-label"><AlertTriangle size={17} aria-hidden /> Could not load your league</div>
-          <div className="t-meta muted">{model.errorMessage}</div>
-        </div>
+        <ErrorState title="Could not load your league" message={model.errorMessage ?? ''} onRetry={() => void model.refresh()} />
       ) : !model.leagueStartsKind ? (
         <Unavailable
           icon={SquareSlash}
@@ -297,11 +293,7 @@ function Controls<K extends StreamKindTypes>({ model, spec }: { model: StreamScr
             </>
           )}
         </div>
-        <label className="stream-switch t-meta">
-          <input type="checkbox" role="switch" checked={model.onlyAvailable} onChange={(e) => { model.onlyAvailable = e.target.checked }} />
-          <span className="stream-switch-track" aria-hidden />
-          Free agents only
-        </label>
+        <Switch checked={model.onlyAvailable} onChange={(on) => { model.onlyAvailable = on }} label="Free agents only" />
       </div>
     </div>
   )

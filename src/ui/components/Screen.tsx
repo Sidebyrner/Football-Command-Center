@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react'
 import type { LucideIcon } from 'lucide-react'
 import { CheckCircle2, Info, OctagonX, TriangleAlert } from 'lucide-react'
+import { rovingKeyDown } from './roving'
 
 export type StatusTone = 'start' | 'caution' | 'sit'
 
@@ -136,13 +137,14 @@ export function SegmentBar<T extends string>(props: {
 }) {
   const { options, value, label, onChange, ariaLabel } = props
   return (
-    <div className="segments" role="tablist" aria-label={ariaLabel}>
+    <div className="segments" role="tablist" aria-label={ariaLabel} onKeyDown={rovingKeyDown(options, value, onChange)}>
       {options.map((option) => (
         <button
           key={option}
           type="button"
           role="tab"
           aria-selected={option === value}
+          tabIndex={option === value ? 0 : -1}
           className={`segment t-body${option === value ? ' segment-on' : ''}`}
           onClick={() => onChange(option)}
         >

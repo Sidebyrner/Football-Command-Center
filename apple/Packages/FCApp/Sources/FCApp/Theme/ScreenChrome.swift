@@ -81,7 +81,8 @@ struct ScreenHeroBackground: View {
         shape
             .fill(Surface.card)
             .overlay(shape.fill(LinearGradient(
-                colors: [tint.opacity(colorScheme == .dark ? 0.32 : 0.20), tint.opacity(0.04)],
+                // 16% in dark keeps the overline, in the hue, at 4.5:1 or better.
+                colors: [tint.opacity(colorScheme == .dark ? 0.16 : 0.20), tint.opacity(0.04)],
                 startPoint: .topLeading, endPoint: .bottomTrailing
             )))
             .overlay(shape.strokeBorder(tint.opacity(0.25), lineWidth: 1))

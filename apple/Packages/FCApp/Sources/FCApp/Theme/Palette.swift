@@ -20,35 +20,43 @@ extension Color {
 /// a colour decision is made once.
 public enum Palette {
     // Status colours are verdicts only — never decoration — and always come
-    // with an icon (`StatusTone`). Light mode uses deeper shades so text in
-    // them reads on a white card (WCAG 3:1 or better); dark mode the bright
-    // ones the web app uses.
+    // with an icon (`StatusTone`). Every colour here that can be text reads at
+    // 4.5:1 or better (WCAG AA) on a card, the page and its own 16% tint, in
+    // both modes. The values are the web app's `src/ui/tokens.css`, and
+    // `ThemeTests` checks them.
 
     /// Good: a start, a gain, a clean lineup.
-    public static let start = Color.dynamic(light: 0x047857, dark: 0x10B981)
+    public static let start = Color.dynamic(light: 0x046E50, dark: 0x10B981)
     /// Needs attention but isn't a guaranteed loss: an injury tag, a thin week.
-    public static let caution = Color.dynamic(light: 0xB45309, dark: 0xF59E0B)
+    public static let caution = Color.dynamic(light: 0x9D4808, dark: 0xF59E0B)
     /// A guaranteed or likely loss: a bye starter, a negative delta.
-    public static let sit = Color.dynamic(light: 0xBE123C, dark: 0xFB7185)
+    public static let sit = Color.dynamic(light: 0xB8113A, dark: 0xFB7185)
+
+    /// Text and icons on a filled accent, status or hue: white on the deeper
+    /// light-mode shades, black on the brighter dark-mode ones.
+    public static let onFill = Color.dynamic(light: 0xFFFFFF, dark: 0x000000)
+
+    /// A neutral fill that `onFill` reads on — a tie, a "nothing either way".
+    public static let neutralFill = Color.dynamic(light: 0x5F5F66, dark: 0x98989F)
 
     /// Card fill, tuned to sit on the system background in light and dark.
     public static let surface = Color.secondary.opacity(0.08)
     public static let surfaceRaised = Color.secondary.opacity(0.14)
 
-    /// Position colours, matching the web board in dark mode and a shade
-    /// deeper in light mode so chip text reads on white.
+    /// Position colours, matching the web board in dark mode and deeper in
+    /// light mode so chip text reads on white and on its own tint.
     public static func position(_ position: Position?) -> Color {
         switch position {
-        case .qb: return .dynamic(light: 0x2563EB, dark: 0x60A5FA)
-        case .rb: return .dynamic(light: 0x059669, dark: 0x34D399)
-        case .wr: return .dynamic(light: 0x7C3AED, dark: 0xA78BFA)
-        case .te: return .dynamic(light: 0xEA580C, dark: 0xFB923C)
-        case .k: return .dynamic(light: 0xDB2777, dark: 0xF472B6)
-        case .def: return .dynamic(light: 0x64748B, dark: 0x94A3B8)
-        case .lb: return .dynamic(light: 0x0284C7, dark: 0x38BDF8)
-        case .dl: return .dynamic(light: 0xDC2626, dark: 0xF87171)
-        case .db: return .dynamic(light: 0xA16207, dark: 0xFACC15)
-        case nil: return .dynamic(light: 0x64748B, dark: 0x94A3B8)
+        case .qb: return .dynamic(light: 0x2158D1, dark: 0x60A5FA)
+        case .rb: return .dynamic(light: 0x046F4E, dark: 0x34D399)
+        case .wr: return .dynamic(light: 0x7537DF, dark: 0xA78BFA)
+        case .te: return .dynamic(light: 0xA63E09, dark: 0xFB923C)
+        case .k: return .dynamic(light: 0xB12060, dark: 0xF472B6)
+        case .def: return .dynamic(light: 0x566478, dark: 0x94A3B8)
+        case .lb: return .dynamic(light: 0x026699, dark: 0x38BDF8)
+        case .dl: return .dynamic(light: 0xB72020, dark: 0xF87171)
+        case .db: return .dynamic(light: 0x8C5506, dark: 0xFACC15)
+        case nil: return .dynamic(light: 0x566478, dark: 0x94A3B8)
         }
     }
 

@@ -115,7 +115,7 @@ export function WorkspaceSidebarSection({ currentID }: { currentID?: string }) {
                 onDragEnd={() => { dragging.current = undefined; setDropAt(undefined) }}
                 onKeyDown={(e) => onRowKey(e, index, workspace.id)}
                 onClick={() => openWorkspace(workspace.id)}>
-                <Icon size={17} color={on ? '#fff' : 'var(--accent)'} aria-hidden />
+                <Icon size={17} color={on ? 'var(--on-fill)' : 'var(--accent)'} aria-hidden />
                 <span className="ws-sidebar-name">{workspace.name}</span>
               </button>
               <Menu title={`${workspace.name} options`} className="ws-icon-button ws-row-more" label={<Ellipsis size={15} aria-hidden />}>

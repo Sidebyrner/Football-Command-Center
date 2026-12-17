@@ -54,6 +54,53 @@ struct LoadingPlaceholder: View {
     }
 }
 
+/// Nothing loaded and the load failed: what failed, why, and a way to try
+/// again. Every screen uses this, so a failure looks and behaves the same
+/// everywhere — the web app's `ErrorState`.
+struct LoadFailureView: View {
+    let title: String
+    let message: String
+    let retry: () async -> Void
+
+    @State private var retrying = false
+
+    var body: some View {
+        VStack(spacing: Space.s) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.title2)
+                .foregroundStyle(Palette.sit)
+                .accessibilityHidden(true)
+            Text(title)
+                .font(.headline)
+                .multilineTextAlignment(.center)
+            Text(message)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+            Button {
+                Task {
+                    retrying = true
+                    await retry()
+                    retrying = false
+                }
+            } label: {
+                if retrying {
+                    ProgressView().controlSize(.small)
+                } else {
+                    Text("Try Again")
+                }
+            }
+            .buttonStyle(.bordered)
+            .disabled(retrying)
+            .padding(.top, Space.xs)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, Space.s)
+        .card()
+        .accessibilityElement(children: .contain)
+    }
+}
+
 /// A refresh that failed while older content is still on screen: say so above
 /// the content instead of replacing it.
 struct InlineErrorBanner: View {

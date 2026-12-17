@@ -6,6 +6,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties
 import { createPortal } from 'react-dom'
 import { Check } from 'lucide-react'
 import './workspaces.css'
+import { useModal } from '@ui/components/useModal'
 
 // Layout effects warn during server rendering (the render specs); menus are closed there anyway.
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect
@@ -142,19 +143,10 @@ export function Dialog({ title, onClose, children, footer, wide }: {
   const ref = useRef<HTMLDivElement>(null)
   const titleID = useId()
   useEffect(() => {
-    const previous = document.activeElement as HTMLElement | null
-    const first = ref.current?.querySelector<HTMLElement>('input, [data-autofocus]')
-    ;(first ?? ref.current)?.focus()
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); onClose() }
-    }
-    window.addEventListener('keydown', onKey, true)
-    return () => {
-      window.removeEventListener('keydown', onKey, true)
-      previous?.focus?.()
-    }
-    // Once per open.
+    // A text field (or a marked control) takes focus first, so a rename can be typed at once.
+    ref.current?.querySelector<HTMLElement>('input, [data-autofocus]')?.focus()
   }, [])
+  useModal(ref, true, onClose)
   return (
     <div className="ws-dialog-backdrop" onClick={onClose}>
       <div ref={ref} className={`ws-dialog card${wide ? ' ws-dialog-wide' : ''}`} role="dialog" aria-modal="true"

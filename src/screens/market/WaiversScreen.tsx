@@ -5,8 +5,8 @@
  * opens the add/drop dialog (the phone's sheet); the "…" button is the
  * phone's player context menu.
  */
-import { useEffect, useState, type CSSProperties } from 'react'
-import { ArrowUpDown, ExternalLink, Inbox, RefreshCcw, TriangleAlert, Upload } from 'lucide-react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { ArrowUpDown, ExternalLink, Inbox, RefreshCcw, Upload } from 'lucide-react'
 import { formatNumber } from '@core/numeric'
 import { teamLink } from '@models/league/GameDayWindow'
 import { providerLabel } from '@data/LeagueDataSource'
@@ -18,9 +18,10 @@ import {
 import { useApp, useModel } from '@ui/app/AppContext'
 import { PlayerAvatar, PositionChip, StatPill } from '@ui/components/Player'
 import { AboutThisData, FilterChip, ScreenHero, ScreenSection } from '@ui/components/Screen'
-import { CoverageNote, FreshnessBanner, InlineErrorBanner, LoadingPlaceholder } from '@ui/components/State'
+import { CoverageNote, ErrorState, FreshnessBanner, InlineErrorBanner, LoadingPlaceholder } from '@ui/components/State'
 import { PlayerMenu, SearchField, SelectMenu, shortName, Switch, waiverValueText, WeekChips } from './shared'
 import './market.css'
+import { useModal } from '@ui/components/useModal'
 
 const HUE = 'var(--hue-market)'
 
@@ -42,10 +43,7 @@ export function WaiversScreen() {
       {!context && (model.isLoading || model.errorMessage === undefined) ? (
         <LoadingPlaceholder label="Ranking the waiver wire…" />
       ) : !context ? (
-        <div className="card mk-stack-tight" role="alert">
-          <div className="t-section mk-inline"><TriangleAlert size={18} aria-hidden /> Could not load your league</div>
-          <div className="t-meta muted">{model.errorMessage}</div>
-        </div>
+        <ErrorState title="Could not load your league" message={model.errorMessage ?? ''} onRetry={() => void refresh()} />
       ) : (
         <>
           <WaiverHero model={model} />
@@ -259,18 +257,15 @@ function DropSection({ model }: { model: WaiverBoardModel }) {
 
 /** The phone's `AddDropSheet`: what each drop does to this week's best lineup. */
 export function AddDropDialog({ model, add, onClose }: { model: WaiverBoardModel; add: WaiverRow; onClose: () => void }) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
+  const ref = useRef<HTMLDivElement>(null)
+  useModal(ref, true, onClose, { initialFocus: 'first' })
   const context = model.context
   return (
     <div className="mk-scrim" onClick={onClose}>
-      <div className="mk-dialog" role="dialog" aria-modal="true" aria-label="Add / drop" onClick={(e) => e.stopPropagation()}>
+      <div ref={ref} tabIndex={-1} className="mk-dialog" role="dialog" aria-modal="true" aria-label="Add / drop" onClick={(e) => e.stopPropagation()}>
         <header className="mk-dialog-header">
           <h2 className="t-section">Add / drop</h2>
-          <button type="button" className="button mk-small" onClick={onClose} autoFocus>Done</button>
+          <button type="button" className="button mk-small" onClick={onClose}>Done</button>
         </header>
         <div className="mk-stack">
           <div className="mk-stack-tight">

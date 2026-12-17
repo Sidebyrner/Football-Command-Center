@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Cell } from 'recharts'
 import { BarChart as BarIcon } from 'lucide-react'
 import { ScreenSection } from '@ui/components/Screen'
-import { AXIS_TICK, CURSOR_FILL, GRID_STROKE, HIGHLIGHT, NEUTRAL, ChartTooltipBox } from '../shared/chartTheme'
+import { AXIS_TICK, CURSOR_FILL, GRID_STROKE, HIGHLIGHT, NEUTRAL, ChartTooltipBox, ANIMATE } from '../shared/chartTheme'
 
 function ImpliedTooltip({ active, payload }) {
   if (!active || !payload?.length) return null
@@ -48,7 +48,7 @@ export default function ImpliedTotalsChart({ games, myTeamAbbrs }) {
           <XAxis type="number" tick={AXIS_TICK} />
           <YAxis type="category" dataKey="team" width={48} tick={AXIS_TICK} />
           <Tooltip content={<ImpliedTooltip />} cursor={CURSOR_FILL} />
-          <Bar dataKey="implied" radius={[0, 3, 3, 0]}>
+          <Bar dataKey="implied" isAnimationActive={ANIMATE} radius={[0, 3, 3, 0]}>
             {rows.map((r) => <Cell key={r.team} fill={r.mine ? HIGHLIGHT : NEUTRAL} />)}
           </Bar>
         </BarChart>

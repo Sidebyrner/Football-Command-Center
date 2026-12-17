@@ -543,7 +543,7 @@ function GradeSection({ model }: { model: PlayerCardModel }) {
               Your own composite of the grade and the situation, under weights you set. Optional, and labelled as yours.
             </span>
           </span>
-          <input type="checkbox" role="switch" className="pc-switch" checked={model.showWeighted}
+          <input type="checkbox" role="switch" className="switch" checked={model.showWeighted}
             onChange={(e) => { model.showWeighted = e.target.checked }} />
         </label>
         {model.showWeighted && weighted && (

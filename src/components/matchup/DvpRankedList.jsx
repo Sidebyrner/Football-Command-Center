@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Cell, ReferenceLine } from 'recharts'
-import { AXIS_TICK, CURSOR_FILL, GRID_STROKE, HIGHLIGHT, ChartTooltipBox, heatBarFill } from '../shared/chartTheme'
+import { AXIS_TICK, CURSOR_FILL, GRID_STROKE, HIGHLIGHT, ChartTooltipBox, heatBarFill, ANIMATE } from '../shared/chartTheme'
 
 function DvpTooltip({ active, payload, position }) {
   if (!active || !payload?.length) return null
@@ -50,7 +50,7 @@ export default function DvpRankedList({ dvp, position, myTeamAbbrs }) {
           <YAxis type="category" dataKey="def" width={44} tick={AXIS_TICK} />
           <Tooltip content={<DvpTooltip position={position} />} cursor={CURSOR_FILL} />
           {avg != null && <ReferenceLine x={avg} stroke={HIGHLIGHT} strokeDasharray="4 4" />}
-          <Bar dataKey="perGame" radius={[0, 3, 3, 0]}>
+          <Bar dataKey="perGame" isAnimationActive={ANIMATE} radius={[0, 3, 3, 0]}>
             {rows.map((r) => (
               <Cell
                 key={r.def}

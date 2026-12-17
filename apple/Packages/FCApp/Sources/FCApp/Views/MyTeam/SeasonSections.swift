@@ -17,7 +17,7 @@ struct ResultsStrip: View {
                                 .foregroundStyle(.secondary)
                             Text(result.outcome.rawValue)
                                 .font(.headline.weight(.bold))
-                                .foregroundStyle(.white)
+                                .foregroundStyle(Palette.onFill)
                                 .frame(width: 34, height: 34)
                                 .background(
                                     RoundedRectangle(cornerRadius: 9, style: .continuous)
@@ -40,7 +40,7 @@ struct ResultsStrip: View {
         switch outcome {
         case .win: return Palette.start
         case .loss: return Palette.sit
-        case .tie: return .secondary
+        case .tie: return Palette.neutralFill
         }
     }
 }
@@ -111,7 +111,7 @@ struct ByeStripCard: View {
                                         if week.yourShortfall > 0 {
                                             Text("\(week.yourShortfall)")
                                                 .font(.caption2.weight(.bold))
-                                                .foregroundStyle(.white)
+                                                .foregroundStyle(Palette.onFill)
                                         }
                                     }
                                 // League share short that week, as a thin bar.

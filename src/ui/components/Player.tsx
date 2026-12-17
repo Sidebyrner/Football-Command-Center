@@ -8,6 +8,7 @@ import type { Position } from '@core/Position'
 import type { LeagueContext } from '@models/league/LeagueContext'
 import { useApp } from '@ui/app/AppContext'
 import { StatValue } from './Screen'
+import { rovingKeyDown } from './roving'
 
 const POSITION_VAR: Record<Position, string> = {
   QB: '--pos-qb', RB: '--pos-rb', WR: '--pos-wr', TE: '--pos-te', K: '--pos-k', DEF: '--pos-def', LB: '--pos-lb', DL: '--pos-dl', DB: '--pos-db',
@@ -74,9 +75,9 @@ export function SlidingPicker<T extends string>({ options, value, onChange, labe
   ariaLabel: string
 }) {
   return (
-    <div className="sliding-picker" role="radiogroup" aria-label={ariaLabel}>
+    <div className="sliding-picker" role="radiogroup" aria-label={ariaLabel} onKeyDown={rovingKeyDown(options, value, onChange)}>
       {options.map((o) => (
-        <button key={o} type="button" role="radio" aria-checked={o === value} className={o === value ? 'on' : ''} onClick={() => onChange(o)}>
+        <button key={o} type="button" role="radio" aria-checked={o === value} tabIndex={o === value ? 0 : -1} className={o === value ? 'on' : ''} onClick={() => onChange(o)}>
           {label(o)}
         </button>
       ))}

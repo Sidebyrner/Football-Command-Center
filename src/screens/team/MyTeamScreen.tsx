@@ -23,7 +23,7 @@ import { MY_TEAM_ZOOMS, myTeamZoomLabel } from '@models/team/MyTeamModel'
 import { useApp, useModel } from '@ui/app/AppContext'
 import { PositionChip, SlidingPicker } from '@ui/components/Player'
 import { AboutThisData, Callout, StatusLabel } from '@ui/components/Screen'
-import { FreshnessBanner, InlineErrorBanner, LoadingPlaceholder } from '@ui/components/State'
+import { ErrorState, FreshnessBanner, InlineErrorBanner, LoadingPlaceholder } from '@ui/components/State'
 import { deltaColor, one, useTick } from '../board/format'
 import { ReadinessCard } from './ReadinessCard'
 import { ByeStripCard, ResultsStrip, StartTradeCard, UpcomingOpponentsCard } from './SeasonSections'
@@ -68,10 +68,7 @@ export function MyTeamScreen() {
       {!context && (model.isLoading || model.errorMessage === undefined) ? (
         <LoadingPlaceholder label="Loading your league…" />
       ) : !context && model.errorMessage !== undefined ? (
-        <div className="bt-stack-8" role="alert">
-          <span className="t-section bt-row-6"><AlertTriangle size={18} aria-hidden /> Could not load your league</span>
-          <span className="t-meta muted">{model.errorMessage}</span>
-        </div>
+        <ErrorState title="Could not load your league" message={model.errorMessage} onRetry={() => void model.refresh()} />
       ) : context ? (
         <>
           <TeamHeroHeader model={model} context={context} />

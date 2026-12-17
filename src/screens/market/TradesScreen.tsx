@@ -18,7 +18,7 @@ import {
 import { useApp, useModel } from '@ui/app/AppContext'
 import { PlayerAvatar, PositionChip, positionColor } from '@ui/components/Player'
 import { Callout, FilterChip, StatusLabel } from '@ui/components/Screen'
-import { CoverageNote, LoadingPlaceholder } from '@ui/components/State'
+import { CoverageNote, ErrorState, LoadingPlaceholder } from '@ui/components/State'
 import { deltaColor, GradeChip, InjuryBadge, PlayerMenu, SearchField, SectionHeader, SelectMenu } from './shared'
 import './market.css'
 
@@ -54,11 +54,7 @@ export function TradesScreen() {
       {desk ? (
         <TradeDeskView key={deskKey(desk)} model={desk} />
       ) : screen.errorMessage !== undefined ? (
-        <div className="card mk-empty" role="alert">
-          <TriangleAlert size={24} color="var(--sit)" aria-hidden />
-          <div className="t-section">Could not load your league</div>
-          <div className="t-meta muted">{screen.errorMessage}</div>
-        </div>
+        <ErrorState title="Could not load your league" message={screen.errorMessage} onRetry={() => void screen.refresh()} />
       ) : (
         <LoadingPlaceholder label="Reading every roster…" />
       )}

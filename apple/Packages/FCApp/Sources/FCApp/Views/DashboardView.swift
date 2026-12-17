@@ -48,11 +48,7 @@ public struct DashboardView: View {
                 if model.context == nil, model.isLoading || model.errorMessage == nil {
                     LoadingPlaceholder(label: "Loading your league…")
                 } else if model.context == nil, let error = model.errorMessage {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Label("Could not load your league", systemImage: "exclamationmark.triangle")
-                            .font(.headline)
-                        Text(error).font(.footnote).foregroundStyle(.secondary)
-                    }
+                    LoadFailureView(title: "Could not load your league", message: error) { await model.refresh() }
                 } else if let context = model.context {
                     TeamHeroHeader(model: model, context: context)
                         .appear()
@@ -333,6 +329,10 @@ public struct DashboardView: View {
                     .padding(.horizontal, 6)
                     .background(row.isUser ? Color.accentColor.opacity(0.12) : .clear)
                     .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    // One sentence per team, rather than four loose numbers.
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("\(index + 1). \(row.isUser ? "\(row.manager), you" : row.manager)")
+                    .accessibilityValue("\(row.record), \(String(format: "%.1f", row.pointsFor)) points for")
                 }
                 if model.standings.count > 5 {
                     Button(showAllStandings ? "Show top 5" : "Show all \(model.standings.count)") {

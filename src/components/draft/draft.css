@@ -160,7 +160,7 @@ select.dd-field {
 .dd-status-dot { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8125rem; }
 .dd-research-badge {
   display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 999px;
-  background: var(--accent); color: #fff; font-size: 0.625rem; font-weight: 700; font-variant-numeric: tabular-nums;
+  background: var(--accent); color: var(--on-fill); font-size: 0.625rem; font-weight: 700; font-variant-numeric: tabular-nums;
 }
 .dd-table-empty { padding: 48px 16px; text-align: center; color: var(--text-3); cursor: default; }
 .dd-table tbody tr.dd-skel-row { cursor: default; }
@@ -170,7 +170,7 @@ select.dd-field {
 
 /* Player drawer: a bottom sheet on phones, a side panel on wide screens */
 .dd-drawer-scrim {
-  position: fixed; inset: 0; z-index: 50; background: rgba(0, 0, 0, 0.35);
+  position: fixed; inset: 0; z-index: 50; background: var(--scrim);
   display: flex; align-items: flex-end; justify-content: center;
 }
 .dd-drawer {

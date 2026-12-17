@@ -30,12 +30,11 @@
 .stream-tool:focus-visible, .stream-small-button:focus-visible, .stream-outline-button:focus-visible,
 .stream-compare-toggle:focus-visible, .stream-pill-button:focus-visible, .stream-mini-button:focus-visible,
 .stream-bar-button:focus-visible, .stream-remove:focus-visible, .stream-row-summary:focus-visible,
-.stream-picker-row:focus-visible, .stream-form-row:focus-visible, .stream-switch input:focus-visible + .stream-switch-track,
+.stream-picker-row:focus-visible, .stream-form-row:focus-visible,
 .stepper-buttons button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .spinning { animation: stream-spin 1s linear infinite; }
 @keyframes stream-spin { to { transform: rotate(360deg); } }
 
-.stream-load-error { display: grid; gap: 8px; }
 
 /* Starter */
 .stream-starter { display: flex; flex-direction: column; gap: var(--space-s); }
@@ -71,17 +70,6 @@
 .stream-controls { display: flex; flex-direction: column; gap: var(--space-s); }
 .stream-filter-row { display: flex; align-items: center; gap: var(--space-s); }
 .stream-chips { flex: 1; min-width: 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
-.stream-switch { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; white-space: nowrap; position: relative; }
-.stream-switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-.stream-switch-track {
-  width: 36px; height: 22px; border-radius: 999px; background: var(--stroke); position: relative; transition: background 0.2s; flex: none;
-}
-.stream-switch-track::after {
-  content: ''; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%;
-  background: white; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25); transition: transform 0.2s;
-}
-.stream-switch input:checked + .stream-switch-track { background: var(--start); }
-.stream-switch input:checked + .stream-switch-track::after { transform: translateX(14px); }
 
 /* List and rows */
 .stream-list { display: flex; flex-direction: column; gap: 10px; }
@@ -111,7 +99,7 @@
   font-size: 0.875rem; font-weight: 600; padding: 7px 12px; white-space: nowrap;
   color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent);
 }
-.stream-compare-toggle.on { color: white; background: var(--accent); }
+.stream-compare-toggle.on { color: var(--on-fill); background: var(--accent); }
 .stream-compare-toggle:disabled { opacity: 0.45; cursor: default; }
 .stream-row-details { display: flex; flex-direction: column; gap: 14px; margin-top: 14px; animation: stream-appear 0.2s ease-out; }
 .stream-tile-pair { display: flex; gap: 10px; }
@@ -166,12 +154,12 @@
   font: inherit; font-size: 0.875rem; font-weight: 600; padding: 10px 16px; white-space: nowrap;
 }
 .stream-pill-button.destructive { background: var(--inset); color: var(--sit); font-weight: 500; }
-.stream-pill-button.primary { flex: 1; background: var(--accent); color: white; }
+.stream-pill-button.primary { flex: 1; background: var(--accent); color: var(--on-fill); }
 .stream-pill-button:disabled { opacity: 0.5; cursor: default; }
 
 /* Sheets */
 .stream-sheet-scrim {
-  position: fixed; inset: 0; z-index: 50; background: rgba(0, 0, 0, 0.35);
+  position: fixed; inset: 0; z-index: 50; background: var(--scrim);
   display: flex; align-items: flex-end; justify-content: center;
 }
 .stream-sheet {
@@ -306,5 +294,4 @@
 
 @media (prefers-reduced-motion: reduce) {
   .stream-row, .stream-row-details, .stream-tray, .stream-sheet, .spinning, .stream-spinner { animation: none; }
-  .stream-switch-track, .stream-switch-track::after { transition: none; }
 }

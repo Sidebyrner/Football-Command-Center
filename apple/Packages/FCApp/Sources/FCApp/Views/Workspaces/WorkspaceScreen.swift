@@ -183,6 +183,7 @@ struct WorkspaceScreen: View {
                 Label("Add a panel", systemImage: "plus.rectangle.on.rectangle")
             }
             .buttonStyle(.borderedProminent)
+            .foregroundStyle(Palette.onFill)
             Menu("Start from a preset") {
                 ForEach(WorkspacePresets.all) { preset in
                     Button {

@@ -6,7 +6,7 @@
  */
 import { useState, type CSSProperties } from 'react'
 import {
-  ArrowLeftRight, CalendarX, ChevronDown, ChevronRight, Inbox, RefreshCcw, TriangleAlert, Wand2, type LucideIcon,
+  ArrowLeftRight, CalendarX, ChevronDown, ChevronRight, Inbox, RefreshCcw, Wand2, type LucideIcon,
 } from 'lucide-react'
 import { formatFixed } from '@core/numeric'
 import type { LeagueContext } from '@models/league/LeagueContext'
@@ -18,7 +18,7 @@ import type { CrunchCell, PlanningModel } from '@models/market/PlanningModel'
 import { useApp, useModel } from '@ui/app/AppContext'
 import { PositionChip, SlidingPicker } from '@ui/components/Player'
 import { AboutThisData, ScreenHero, StatusLabel } from '@ui/components/Screen'
-import { CoverageNote, FreshnessBanner, InlineErrorBanner, LoadingPlaceholder } from '@ui/components/State'
+import { CoverageNote, ErrorState, FreshnessBanner, InlineErrorBanner, LoadingPlaceholder } from '@ui/components/State'
 import { compact, SectionHeader, WeekChips } from './shared'
 import './market.css'
 
@@ -46,10 +46,7 @@ export function PlanningScreen() {
       {!context && (model.isLoading || model.errorMessage === undefined) ? (
         <LoadingPlaceholder label="Loading your season…" />
       ) : !context ? (
-        <div className="card mk-stack-tight" role="alert">
-          <div className="t-section mk-inline"><TriangleAlert size={18} aria-hidden /> Could not load your league</div>
-          <div className="t-meta muted">{model.errorMessage}</div>
-        </div>
+        <ErrorState title="Could not load your league" message={model.errorMessage ?? ''} onRetry={() => void refresh()} />
       ) : (
         <>
           <PlanningHero model={model} context={context} />
@@ -227,7 +224,7 @@ function LeagueGrid({ model, context }: { model: PlanningModel; context: LeagueC
                       aria-label={cell ? (short ? `Week ${w}: ${cell.shortfall} short` : `Week ${w}: full`) : `Week ${w}: no data`}
                       style={{
                         background: !short ? 'var(--inset)' : cell!.shortfall >= 2 ? 'color-mix(in srgb, var(--sit) 90%, transparent)' : 'color-mix(in srgb, var(--caution) 90%, transparent)',
-                        color: short ? '#fff' : 'var(--text-2)',
+                        color: short ? 'var(--on-fill)' : 'var(--text-2)',
                         fontWeight: short ? 700 : 400,
                       }}
                     >

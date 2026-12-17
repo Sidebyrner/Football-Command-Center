@@ -12,8 +12,9 @@
   gap: var(--space-m);
 }
 .fcc[data-theme='dark'] .hero {
+  /* 16% keeps the overline, in the hue, at 4.5:1 or better. */
   background:
-    linear-gradient(135deg, color-mix(in srgb, var(--hue) 32%, transparent), color-mix(in srgb, var(--hue) 4%, transparent)),
+    linear-gradient(135deg, color-mix(in srgb, var(--hue) 16%, transparent), color-mix(in srgb, var(--hue) 4%, transparent)),
     var(--card);
 }
 .hero-overline { display: flex; align-items: center; gap: 6px; color: var(--hue); }
@@ -52,7 +53,24 @@
 }
 .segment-on { background: var(--card); color: var(--text); font-weight: 600; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12); }
 
-button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button:focus-visible, a:focus-visible, summary:focus-visible,
+input:focus-visible, select:focus-visible, textarea:focus-visible,
+[tabindex]:not([tabindex='-1']):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* The one switch: an input styled as a track and thumb. */
+.switch {
+  appearance: none; -webkit-appearance: none; flex: none; position: relative; margin: 0; cursor: pointer;
+  width: 44px; height: 26px; border-radius: 999px; background: var(--stroke); transition: background 0.2s;
+}
+.switch::after {
+  content: ''; position: absolute; top: 2px; left: 2px; width: 22px; height: 22px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25); transition: transform 0.2s;
+}
+.switch:checked { background: var(--start); }
+.switch:checked::after { transform: translateX(18px); }
+.switch:disabled { cursor: default; }
+.switch-label { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; white-space: nowrap; user-select: none; }
+.switch-label.disabled { opacity: 0.45; cursor: default; }
 
 /* Loading, error and state */
 .loading-stack { display: grid; gap: var(--space-m); }
@@ -76,7 +94,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px soli
   appearance: none; border: 1px solid var(--stroke); background: var(--card); color: var(--text);
   border-radius: 10px; padding: 8px 14px; font: inherit; font-weight: 600; cursor: pointer;
 }
-.button.primary { background: var(--accent); border-color: var(--accent); color: white; }
+.button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-fill); }
 .button:disabled { opacity: 0.5; cursor: default; }
 .button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
@@ -91,3 +109,22 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px soli
 .sliding-picker { display: flex; background: var(--inset); border-radius: 10px; padding: 2px; gap: 2px; }
 .sliding-picker button { flex: 1; appearance: none; border: 0; background: none; font: inherit; font-size: 0.8125rem; color: var(--text-2); padding: 7px 8px; border-radius: 8px; cursor: pointer; white-space: nowrap; }
 .sliding-picker button.on { background: var(--card); color: var(--text); font-weight: 600; box-shadow: var(--shadow); }
+
+/*
+ * Touch: every small control answers a 44px tap, as Apple's and WCAG's
+ * target guidance asks. The control keeps its drawn size — the hit area
+ * reaches past it — so dense rows stay dense with a mouse and a finger.
+ */
+@media (pointer: coarse) {
+  .icon-button { width: 44px; height: 44px; }
+  .chip, .segment, .lineup-refresh, .decide-button, .dd-icon-button, .bt-icon-mini, .mk-icon-button,
+  .rt-icon-button, .dp-icon-button, .chart-icon-button, .pc-small-button, .stream-mini-button,
+  .ws-icon-button, .ws-tool, .ws-tick, .bt-pillar, .mk-small, .dd-small, .bt-small { position: relative; }
+  .chip::before, .segment::before, .lineup-refresh::before, .decide-button::before, .dd-icon-button::before,
+  .bt-icon-mini::before, .mk-icon-button::before, .rt-icon-button::before, .dp-icon-button::before,
+  .chart-icon-button::before, .pc-small-button::before, .stream-mini-button::before, .ws-icon-button::before,
+  .ws-tool::before, .ws-tick::before, .bt-pillar::before, .mk-small::before, .dd-small::before, .bt-small::before {
+    content: ''; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    width: max(100%, 44px); height: max(100%, 44px);
+  }
+}

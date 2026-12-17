@@ -3,11 +3,11 @@
  * from Settings any time. Closes with Escape, the close button, "Got it" or a
  * tap outside; any of those marks it seen.
  */
-import { useEffect, useRef, useSyncExternalStore } from 'react'
-import { Sparkles, X } from 'lucide-react'
+import { useEffect, useSyncExternalStore } from 'react'
+import { Sparkles } from 'lucide-react'
+import { Sheet } from '@ui/components/Sheet'
 import { LocalKeyValueStorage } from '@models/workspaces/KeyValueStorage'
 import { WhatsNewStore, type Announcement } from '@models/whatsNew/WhatsNew'
-import '../players/sheet.css'
 import './whatsNew.css'
 
 /** One store per page, over this browser's storage. */
@@ -15,25 +15,14 @@ export const whatsNew = new WhatsNewStore(new LocalKeyValueStorage())
 
 export function WhatsNewSheet({ store = whatsNew, existingUser }: { store?: WhatsNewStore; existingUser: boolean }) {
   const open = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot)
-  const dialog = useRef<HTMLDivElement>(null)
   useEffect(() => { store.arrive(existingUser) }, [store, existingUser])
-  useEffect(() => {
-    if (!open) return
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') store.dismiss() }
-    window.addEventListener('keydown', onKey)
-    // Focus the dialog, not a button inside it, so it opens at the top.
-    dialog.current?.focus({ preventScroll: true })
-    return () => window.removeEventListener('keydown', onKey)
-  }, [open, store])
   if (!open) return null
+  // The sheet focuses itself, not a button inside it, so it opens at the top.
   return (
-    <div className="sheet-scrim" onClick={() => store.dismiss()}>
-      <div ref={dialog} tabIndex={-1} className="sheet whats-new" role="dialog" aria-modal="true" aria-labelledby="whats-new-title" onClick={(e) => e.stopPropagation()}>
-        <button type="button" className="icon-button sheet-close" onClick={() => store.dismiss()} aria-label="Close"><X size={18} /></button>
-        <WhatsNewContent announcement={store.announcement} />
-        <button type="button" className="button primary whats-new-done" onClick={() => store.dismiss()}>Got it</button>
-      </div>
-    </div>
+    <Sheet onClose={() => store.dismiss()} labelledBy="whats-new-title" className="whats-new">
+      <WhatsNewContent announcement={store.announcement} />
+      <button type="button" className="button primary whats-new-done" onClick={() => store.dismiss()}>Got it</button>
+    </Sheet>
   )
 }
 

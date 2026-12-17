@@ -128,6 +128,14 @@ function UpdatedAgo({ updated, now }: { updated: number; now: () => number }) {
   return <span className="bt-t-micro-num faint">updated {ago(updated, now())}</span>
 }
 
+/** "You lead" / "You trail" / "Tied" — the one change worth announcing while scores tick. */
+function leadText(mine: { livePoints?: number }, theirs: { livePoints?: number }): string {
+  if (mine.livePoints === undefined || theirs.livePoints === undefined) return ''
+  if (mine.livePoints > theirs.livePoints) return 'You lead'
+  if (mine.livePoints < theirs.livePoints) return 'You trail'
+  return 'Tied'
+}
+
 function LiveMatchupTile() {
   const { services } = useApp()
   const matchup = useModel(services.matchup)
@@ -140,7 +148,9 @@ function LiveMatchupTile() {
     <BoardTileCard tile="liveMatchup" accessory={live ? <LiveBadge /> : undefined}>
       {mine ? (
         <>
-          <div className="bt-matchup-scores" aria-live="polite">
+          {/* Announce only who's ahead — it changes rarely; the scores change every poll. */}
+          <span className="bt-sr-only" aria-live="polite">{theirs ? leadText(mine, theirs) : ''}</span>
+          <div className="bt-matchup-scores">
             <MatchupSideView name={mine.manager} points={mine.livePoints} leading isAhead={ahead(mine, theirs)} />
             <span className="t-meta faint">vs</span>
             {theirs ? (

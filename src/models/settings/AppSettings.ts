@@ -36,15 +36,20 @@ export function accentThemeLabel(theme: AccentTheme): string {
   return theme.charAt(0).toUpperCase() + theme.slice(1)
 }
 
-/** The Swift `Color(hex:)` values, as CSS hex. */
-export const ACCENT_THEME_HEX: Readonly<Record<AccentTheme, string>> = {
-  indigo: '#6366F1',
-  amber: '#F59E0B',
-  blue: '#3B82F6',
-  green: '#10B981',
-  purple: '#8B5CF6',
-  red: '#F43F5E',
-  teal: '#14B8A6',
+/**
+ * The accent as the app draws it: shaded per appearance so it reads at 4.5:1
+ * or better as text on a card, and so `--on-fill` (white in light mode, black
+ * in dark) reads on it as a fill.
+ * The same values are `AccentTheme.color` in the native app.
+ */
+export const ACCENT_THEME_COLORS: Readonly<Record<AccentTheme, { light: string; dark: string }>> = {
+  indigo: { light: '#5154C6', dark: '#8C8EF5' },
+  amber: { light: '#875706', dark: '#F59E0B' },
+  blue: { light: '#2B5FB4', dark: '#619AF8' },
+  green: { light: '#0A6F4D', dark: '#10B981' },
+  purple: { light: '#6E49C2', dark: '#AA87F8' },
+  red: { light: '#B02D44', dark: '#F66B83' },
+  teal: { light: '#0C6D62', dark: '#14B8A6' },
 }
 
 /**

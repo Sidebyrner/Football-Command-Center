@@ -59,8 +59,9 @@ public struct TradeDeskScreen: View {
                 TradeDeskView(model: desk)
                     .id(ObjectIdentifier(desk))
             } else if let error = screen.errorMessage {
-                ContentUnavailableView("Could not load your league", systemImage: "exclamationmark.triangle",
-                                       description: Text(error))
+                LoadFailureView(title: "Could not load your league", message: error) { await screen.refresh() }
+                    .padding()
+                    .frame(maxHeight: .infinity, alignment: .top)
             } else {
                 LoadingPlaceholder(label: "Reading every roster…")
             }
@@ -600,6 +601,7 @@ struct DealStep: View {
                     .padding(.vertical, 6)
             }
             .buttonStyle(.borderedProminent)
+            .foregroundStyle(Palette.onFill)
             .disabled(!model.canApproach)
             .accessibilityIdentifier("trade-continue")
             if !model.window.isClosed, !model.canApproach {
@@ -1013,6 +1015,7 @@ struct ApproachStep: View {
                         .padding(.vertical, 6)
                 }
                 .buttonStyle(.borderedProminent)
+                .foregroundStyle(Palette.onFill)
             }
             Text("Sleeper doesn't let other apps send offers. Propose the trade there, then paste this message into the trade.")
                 .font(.caption2)

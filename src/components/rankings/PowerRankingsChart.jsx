@@ -3,7 +3,7 @@ import {
   ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Cell,
   ScatterChart, Scatter, ReferenceLine, ZAxis, LabelList,
 } from 'recharts'
-import { AXIS_TICK, CURSOR_FILL, GRID_STROKE, ChartTooltipBox, gradeColor } from '../shared/chartTheme'
+import { AXIS_TICK, CURSOR_FILL, GRID_STROKE, ChartTooltipBox, gradeColor, ANIMATE } from '../shared/chartTheme'
 
 function shorten(name, max = 14) {
   return name.length > max ? `${name.slice(0, max - 1)}…` : name
@@ -64,7 +64,7 @@ export default function PowerRankingsChart({ teams }) {
             <XAxis type="number" domain={[0, 100]} tick={AXIS_TICK} />
             <YAxis type="category" dataKey="shortName" width={96} tick={AXIS_TICK} />
             <Tooltip content={<RankBarTooltip />} cursor={CURSOR_FILL} />
-            <Bar dataKey="score" radius={[0, 3, 3, 0]}>
+            <Bar dataKey="score" isAnimationActive={ANIMATE} radius={[0, 3, 3, 0]}>
               {ranked.map((t) => <Cell key={t.id} fill={gradeColor(t.grade)} />)}
               {/* The grade printed at the bar's end, so colour isn't the only signal. */}
               <LabelList dataKey="grade" position="right" fill="var(--text-2)" fontSize={11} fontWeight={700} />
@@ -90,7 +90,7 @@ export default function PowerRankingsChart({ teams }) {
             <ReferenceLine x={50} stroke={GRID_STROKE} />
             <ReferenceLine y={50} stroke={GRID_STROKE} />
             <Tooltip content={<QuadrantTooltip />} cursor={{ strokeDasharray: '3 3', stroke: GRID_STROKE }} />
-            <Scatter data={ranked}>
+            <Scatter data={ranked} isAnimationActive={ANIMATE}>
               {ranked.map((t) => <Cell key={t.id} fill={gradeColor(t.grade)} stroke="var(--card)" strokeWidth={1} />)}
               <LabelList dataKey="grade" position="top" fill="var(--text-2)" fontSize={10} fontWeight={700} />
             </Scatter>
