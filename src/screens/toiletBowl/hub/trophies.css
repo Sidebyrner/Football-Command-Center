@@ -1,0 +1,167 @@
+/*
+ * The trophy room. The stage and the shelf are a dark display case in both
+ * themes; the info card next to it follows the app's surfaces. Each trophy
+ * borrows its bowl's material colour (--c, --c-ink, --c-hi from hub.css).
+ */
+.tr-room {
+  --case-ink: #f4f5f7;
+  --case-ink-2: rgba(235, 237, 245, 0.74);
+  --case-bg: radial-gradient(120% 90% at 50% 42%, #262b34 0%, #13161c 48%, #07090c 100%);
+  display: grid;
+  gap: var(--space-l);
+  container: trophy-room / inline-size;
+}
+
+/* MARK: Shelf */
+.tr-shelf {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(104px, 1fr);
+  gap: var(--space-s);
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  padding: 2px 2px 6px;
+  margin: 0 -2px;
+  scrollbar-width: thin;
+}
+.tr-tile {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  justify-items: center;
+  align-items: center;
+  gap: 2px;
+  padding: var(--space-s) var(--space-s) var(--space-m);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: var(--radius-card);
+  background: var(--case-bg);
+  color: var(--case-ink);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+  scroll-snap-align: start;
+  transition: transform 160ms ease-out, border-color 160ms ease-out;
+}
+.tr-tile img { width: 100%; max-width: 132px; aspect-ratio: 1; height: auto; object-fit: contain; }
+.tr-tile.is-open img { filter: saturate(0.45) brightness(0.72); }
+.tr-tile-name { font: 800 1.0625rem/1.1 var(--hub-num); letter-spacing: 0.01em; }
+.tr-tile-state { font-size: 0.75rem; color: var(--case-ink-2); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tr-tile::after {
+  content: ''; position: absolute; left: 22%; right: 22%; bottom: 5px; height: 3px; border-radius: 3px;
+  background: var(--c-hi); opacity: 0; transform: scaleX(0.4); transition: opacity 160ms ease-out, transform 200ms ease-out;
+}
+.tr-tile:hover { transform: translateY(-1px); border-color: rgba(255, 255, 255, 0.2); }
+.tr-tile.is-on { border-color: var(--c-hi); }
+.tr-tile.is-on::after { opacity: 1; transform: none; }
+.tr-tile:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+/* MARK: Stage */
+.tr-panel { display: grid; gap: var(--space-l); align-items: start; }
+@container trophy-room (min-width: 680px) {
+  .tr-panel { grid-template-columns: minmax(0, 1.4fr) minmax(280px, 1fr); }
+}
+.tr-case {
+  position: relative;
+  isolation: isolate;
+  aspect-ratio: 4 / 5;
+  max-height: 78vh;
+  width: 100%;
+  overflow: hidden;
+  border-radius: var(--radius-hero);
+  background: var(--case-bg);
+  color: var(--case-ink);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 12px 32px rgba(0, 0, 0, 0.22);
+}
+.tr-stage {
+  position: absolute;
+  inset: 0;
+  touch-action: pan-y;
+  cursor: grab;
+  border-radius: inherit;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+.tr-stage:active { cursor: grabbing; }
+.tr-stage[role='img'] { cursor: default; }
+.tr-stage:focus-visible { box-shadow: inset 0 0 0 3px var(--c-hi); }
+.tr-canvas { display: block; width: 100%; height: 100%; opacity: 0; transition: opacity 320ms ease-out; }
+.tr-stage.is-live .tr-canvas { opacity: 1; }
+.tr-still {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain;
+  pointer-events: none; transition: opacity 320ms ease-out;
+}
+.tr-still.is-hidden { opacity: 0; }
+/* No WebGL: frosted glass drawn over the still for a trophy nobody has won. */
+.tr-frost {
+  position: absolute; inset: 9% 13% 7%; pointer-events: none; border-radius: 6px;
+  border: 1px solid rgba(207, 224, 238, 0.32);
+  background: rgba(214, 228, 240, 0.08);
+  backdrop-filter: blur(3px) brightness(0.72);
+  -webkit-backdrop-filter: blur(3px) brightness(0.72);
+}
+
+.tr-case-label {
+  position: absolute; top: var(--space-l); left: var(--space-l); right: 72px;
+  display: grid; gap: 2px; pointer-events: none;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.6);
+}
+.tr-case-name { font: 800 clamp(1.375rem, 4vw, 1.75rem)/1 var(--hub-num); letter-spacing: 0.01em; }
+.tr-case-state { font-size: 0.8125rem; color: var(--case-ink-2); }
+.tr-hint {
+  position: absolute; left: 0; right: 0; bottom: var(--space-m); margin: 0;
+  text-align: center; font-size: 0.8125rem; color: var(--case-ink-2); pointer-events: none;
+}
+.tr-hint-keys { display: none; }
+.tr-case:has(.tr-stage:focus-visible) .tr-hint-pointer { display: none; }
+.tr-case:has(.tr-stage:focus-visible) .tr-hint-keys { display: inline; }
+.tr-full-button {
+  position: absolute; top: var(--space-m); right: var(--space-m);
+  display: grid; place-items: center; width: 44px; height: 44px; padding: 0;
+  border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(20, 23, 29, 0.55); color: var(--case-ink);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  cursor: pointer; transition: background 160ms ease-out;
+}
+.tr-full-button:hover { background: rgba(60, 66, 78, 0.7); }
+.tr-full-button:focus-visible { outline: 3px solid var(--c-hi); outline-offset: 2px; }
+
+/* Full screen: the same case, filling the window (and the screen, where the browser allows). */
+.tr-case.is-full {
+  position: fixed; inset: 0; z-index: 1000;
+  aspect-ratio: auto; max-height: none; width: auto; border-radius: 0;
+}
+.tr-case.is-full .tr-case-label { top: max(var(--space-xl), env(safe-area-inset-top)); left: max(var(--space-xl), env(safe-area-inset-left)); }
+.tr-case.is-full .tr-full-button { top: max(var(--space-l), env(safe-area-inset-top)); right: max(var(--space-l), env(safe-area-inset-right)); }
+.tr-case.is-full .tr-hint { bottom: max(var(--space-xl), env(safe-area-inset-bottom)); }
+.tr-case:fullscreen { width: 100vw; height: 100vh; }
+
+/* MARK: Info */
+.tr-info { display: flex; flex-direction: column; gap: var(--space-m); padding: var(--space-l); }
+.tr-info-head { display: grid; gap: var(--space-xs); }
+.tr-info-name { margin: 0; font: 800 clamp(1.75rem, 5vw, 2.25rem)/1 var(--hub-num); color: var(--c-ink); letter-spacing: 0.005em; }
+.hub-slate.tr-info .tr-info-name { color: var(--text); }
+.tr-info-for { margin: 0; color: var(--text-2); }
+.tr-facts { margin: 0; display: grid; gap: var(--space-m); padding: var(--space-m) 0; border-block: 0.5px solid var(--stroke); }
+.tr-facts > div { display: grid; gap: 2px; }
+.tr-facts dt { font-size: 0.75rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-2); }
+.tr-facts dd { margin: 0; }
+.tr-game-link {
+  align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; min-height: 44px;
+  font-weight: 600; text-decoration: none;
+  /* The accent, pulled toward the text colour: 4.5:1 on the card in both themes. */
+  color: color-mix(in srgb, var(--accent) 72%, var(--text));
+}
+.tr-game-link:hover { text-decoration: underline; }
+.tr-game-link:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+.tr-sub { margin: var(--space-xs) 0 0; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-2); }
+.tr-desc { margin: 0; line-height: 1.5; }
+.tr-contenders { margin: 0; padding-left: 1.1em; display: grid; gap: 2px; }
+.tr-past { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-xs); }
+.tr-past li { display: grid; grid-template-columns: 3.25rem 1fr; gap: var(--space-s); align-items: baseline; }
+.tr-past-season { font: 600 1.0625rem var(--hub-num); color: var(--text-2); font-variant-numeric: tabular-nums; }
+
+@media (prefers-reduced-motion: reduce) {
+  .tr-tile, .tr-tile::after, .tr-canvas, .tr-still, .tr-full-button { transition: none; }
+  .tr-tile:hover { transform: none; }
+}

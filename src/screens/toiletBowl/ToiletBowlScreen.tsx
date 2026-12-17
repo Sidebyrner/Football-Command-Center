@@ -22,6 +22,7 @@ import { Scorebug, TeamBadges } from './hub/Scorebug'
 import { formatKickoff, hrefFor, useHubFonts, useHubRoute, type HubRoute } from './hub/shared'
 import { Standings } from './hub/Standings'
 import { SleeperLink, TeamCopyCard } from './hub/TeamCopy'
+import { TrophyRoom } from './hub/TrophyRoom'
 import './toiletBowl.css'
 import './hub/hub.css'
 
@@ -103,11 +104,12 @@ export function ToiletBowlScreen() {
     )
   }
 
-  const view: 'games' | 'standings' | 'team' = route.view === 'standings' ? 'standings' : route.view === 'team' ? 'team' : 'games'
-  const views = state.you !== undefined ? (['team', 'games', 'standings'] as const) : (['games', 'standings'] as const)
-  const viewLabel = (v: typeof view) => (v === 'team' ? 'My team' : v === 'games' ? 'Games' : 'Cup standings')
-  const title = view === 'standings' ? 'Cup standings' : view === 'team' ? 'My team' : week === lastWeek ? 'Bowl Week' : `Week ${week}`
+  const view: 'games' | 'standings' | 'team' | 'trophies' = route.view === 'standings' || route.view === 'team' || route.view === 'trophies' ? route.view : 'games'
+  const views = state.you !== undefined ? (['team', 'games', 'standings', 'trophies'] as const) : (['games', 'standings', 'trophies'] as const)
+  const viewLabel = (v: typeof view) => (v === 'team' ? 'My team' : v === 'games' ? 'Games' : v === 'trophies' ? 'Trophy room' : 'Cup standings')
+  const title = view === 'standings' ? 'Cup standings' : view === 'team' ? 'My team' : view === 'trophies' ? 'Trophy room' : week === lastWeek ? 'Bowl Week' : `Week ${week}`
   const sub = view === 'standings' ? `${state.leagueName} playoffs, weeks ${state.weeks[0]}–${lastWeek}.`
+    : view === 'trophies' ? `Every trophy the hub plays for, in 3D. Ones nobody has won yet wait behind frosted glass.`
     : view === 'team' ? `${week === lastWeek ? 'Bowl Week' : `Week ${week}`}. ${weekLine(state, data)}`
     : weekLine(state, data)
   return (
@@ -123,7 +125,7 @@ export function ToiletBowlScreen() {
             onChange={(v) => go({ view: v })}
             ariaLabel="View"
           />
-          {view !== 'standings' && (
+          {view !== 'standings' && view !== 'trophies' && (
             <SegmentBar
               options={state.weeks.map(String)}
               value={String(week)}
@@ -152,7 +154,7 @@ export function ToiletBowlScreen() {
             </>
           )
           : <p className="t-body hub-empty">Sign in below to manage your team. Your sign-in link comes from the commissioner’s list.</p>
-      ) : view === 'standings' ? <Standings state={state} go={go} /> : (
+      ) : view === 'standings' ? <Standings state={state} go={go} /> : view === 'trophies' ? <TrophyRoom state={state} go={go} /> : (
         <>
           <section className="hub-bugs" aria-label={`Week ${week} games`}>
             {data.games.length === 0 && <p className="t-body hub-empty">No games are set for week {week} yet. They appear once Sleeper’s bracket settles.</p>}
@@ -166,7 +168,8 @@ export function ToiletBowlScreen() {
           {week > state.weeks[0]! && week !== lastWeek && <SewerLine state={state} data={data} name={name} projected={projected} />}
         </>
       )}
-      {state.hall.length > 0 && <HallOfFlush state={state} />}
+      {/* The trophy room lists each trophy's past winners itself. */}
+      {state.hall.length > 0 && view !== 'trophies' && <HallOfFlush state={state} />}
 
       <SignIn state={state} name={name} onChange={reload} />
       <AdminPanel state={state} name={name} onChange={reload} />

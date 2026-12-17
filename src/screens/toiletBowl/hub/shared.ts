@@ -10,17 +10,26 @@ import type { BowlGame, GameKind } from '@core/toiletBowl/games'
 
 // MARK: - Route
 
-export type HubRoute = { view: 'games' } | { view: 'standings' } | { view: 'team' } | { view: 'game'; id: string }
+export type HubRoute = { view: 'games' } | { view: 'standings' } | { view: 'team' } | { view: 'trophies' } | { view: 'game'; id: string }
 
 function parseHash(hash: string): HubRoute {
   const h = hash.replace(/^#/, '')
   if (h === 'standings') return { view: 'standings' }
   if (h === 'team') return { view: 'team' }
+  if (h === 'trophies') return { view: 'trophies' }
   const m = /^game=(.+)$/.exec(h)
   return m ? { view: 'game', id: decodeURIComponent(m[1]!) } : { view: 'games' }
 }
 
-const hashFor = (r: HubRoute) => (r.view === 'game' ? `#game=${encodeURIComponent(r.id)}` : r.view === 'standings' ? '#standings' : r.view === 'team' ? '#team' : '')
+const hashFor = (r: HubRoute) => {
+  switch (r.view) {
+    case 'game': return `#game=${encodeURIComponent(r.id)}`
+    case 'standings': return '#standings'
+    case 'team': return '#team'
+    case 'trophies': return '#trophies'
+    default: return ''
+  }
+}
 
 /** The hub's view, kept in the URL hash so Back and shared links work. */
 export function useHubRoute(): [HubRoute, (next: HubRoute) => void] {
