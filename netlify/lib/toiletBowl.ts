@@ -761,10 +761,12 @@ async function buildState(deps: BowlDeps, now: number, viewer: { you?: number; a
   await Promise.all(league.weeks.map(async (week) => {
     const d = weekData[week]!
     if (!((d.firstKickoff ?? Infinity) <= now)) return
-    d.moments = await weekMoments(deps, league, d, now).catch((e) => {
+    const live = await weekMoments(deps, league, d, now).catch((e) => {
       console.warn(`Toilet Bowl: moments for week ${week} failed (${e instanceof Error ? e.message : String(e)}).`)
       return undefined
     })
+    d.moments = live?.moments.length ? live.moments : undefined
+    d.momentum = live && Object.keys(live.series).length ? live.series : undefined
   }))
 
   // ESPN ids for every rostered player, so the page can match ESPN's plays.
@@ -836,9 +838,9 @@ function weekInProgress(kickoffs: Record<string, number>, now: number): boolean 
  * with the last snapshot and anything new is added; the record is written only
  * when it changed. After that the kept moments are only read.
  */
-async function weekMoments(deps: BowlDeps, league: League, d: BowlWeek, now: number): Promise<Moment[] | undefined> {
+async function weekMoments(deps: BowlDeps, league: League, d: BowlWeek, now: number): Promise<{ moments: Moment[]; series: Record<string, number[][]> }> {
   const stored = await deps.store.get<LiveRecord>(keys.live(d.week))
-  if (!d.inProgress) return stored?.moments.length ? stored.moments : undefined
+  if (!d.inProgress) return { moments: stored?.moments ?? [], series: stored?.series ?? {} }
   const projections = await deps.store.get<WeekProjections>(keys.projections(d.week)).catch(() => null)
   const snapshot = snapshotWeek({
     week: d.week, now, games: d.games, points: d.points, kickoffs: d.kickoffs, rosters: d.rosters,
@@ -861,7 +863,7 @@ async function weekMoments(deps: BowlDeps, league: League, d: BowlWeek, now: num
   // Written only when a score, a starter's points or a game's state changed.
   const same = stored && JSON.stringify({ ...stored.snapshot, at: 0 }) === JSON.stringify({ ...snapshot, at: 0 })
   if (!same) await deps.store.set(keys.live(d.week), { snapshot, moments, series } satisfies LiveRecord)
-  return moments.length ? moments : undefined
+  return { moments, series: same ? stored.series : series }
 }
 
 /**
