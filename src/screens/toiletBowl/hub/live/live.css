@@ -1,0 +1,140 @@
+/*
+ * The live layer: what a play does to the page. Sizes: small glows, medium
+ * flashes, big rings and gets the banner. Every flash is one pulse (never
+ * more than one in a third of a second), and with reduced motion each effect
+ * is a fade.
+ */
+
+/* MARK: Sparks */
+.hub-sparks { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 60; }
+
+/* MARK: Broadcast banner */
+/* Above the app's floating tab bar on phones (10px off the bottom, 66px tall); low on wide screens. */
+.hub-banner-stage {
+  position: fixed; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom) + 88px); z-index: 59;
+  display: flex; flex-direction: column; align-items: center; gap: 0; padding: 0 12px; pointer-events: none;
+}
+@media (min-width: 900px) { .hub-banner-stage { bottom: 28px; } }
+.hub-banner {
+  position: relative; display: grid; grid-template-columns: auto 1fr; grid-template-areas: 'kicker title' 'kicker detail';
+  align-items: center; column-gap: 14px; max-width: min(640px, 100%); min-width: min(360px, 100%);
+  padding: 10px 18px 10px 0; overflow: hidden;
+  background: var(--c-deep); color: var(--c-on); border-radius: 14px;
+  box-shadow: 0 18px 40px -12px rgb(0 0 0 / 0.55), inset 0 0 0 1px color-mix(in srgb, var(--c-hi) 35%, transparent);
+  animation: hub-banner-in 520ms var(--hub-spring) both, hub-banner-out 360ms ease-in 3840ms forwards;
+}
+.hub-banner::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--c-hi) 30%, transparent) 50%, transparent 70%);
+  transform: translateX(-100%); animation: hub-sheen 900ms ease-out 380ms;
+}
+.hub-banner-kicker {
+  grid-area: kicker; align-self: stretch; display: flex; align-items: center; padding: 0 14px;
+  background: var(--c); color: #fff; font: 800 0.9375rem/1 var(--hub-word); text-transform: uppercase; letter-spacing: 0.06em;
+  writing-mode: horizontal-tb; max-width: 9.5em; text-align: center;
+  animation: hub-kicker-in 420ms var(--hub-spring) both;
+}
+/* Kicker text at 4.5:1 or better on each bowl's colour: dark on the light gold and on every dark-mode colour. */
+.hub-gold .hub-banner-kicker, .fcc[data-theme='dark'] .hub-banner-kicker { color: #111; }
+.hub-banner-title { grid-area: title; font: 800 clamp(1.375rem, 4.6vw, 1.875rem)/1.05 var(--hub-num); color: #fff; padding-top: 2px; }
+.hub-banner-word { display: inline-block; white-space: pre; }
+.hub-banner-word > span { display: inline-block; animation: hub-letter 460ms var(--hub-spring) both; animation-delay: calc(140ms + var(--i) * 14ms); }
+.hub-banner-detail { grid-area: detail; font-size: 0.875rem; color: var(--c-on); opacity: 0.9; animation: hub-fade 400ms ease-out 420ms both; }
+.hub-banner-big { border-radius: 16px; }
+
+@keyframes hub-banner-in { from { transform: translateY(140%) scale(0.96); opacity: 0; } }
+@keyframes hub-banner-out { to { transform: translateY(40%); opacity: 0; } }
+@keyframes hub-kicker-in { from { transform: translateX(-100%); } }
+@keyframes hub-letter { from { transform: translateY(0.6em) rotate(6deg); opacity: 0; } }
+
+/* MARK: A player's row */
+.hub-fo-cell { position: relative; }
+.hub-pulse-fx { position: absolute; inset: 0 -4px; border-radius: 10px; pointer-events: none; opacity: 0; }
+.hub-pulse-small { background: color-mix(in srgb, var(--accent) 16%, transparent); animation: hub-glow 1600ms ease-out; }
+.hub-pulse-medium { background: color-mix(in srgb, var(--c, var(--accent)) 30%, transparent); animation: hub-flash 1400ms ease-out; }
+.hub-pulse-big {
+  background: color-mix(in srgb, var(--c, var(--accent)) 36%, transparent);
+  box-shadow: 0 0 0 2px var(--c, var(--accent));
+  animation: hub-ring 1800ms ease-out;
+}
+.hub-pulse-down { background: color-mix(in srgb, var(--sit) 20%, transparent); box-shadow: none; }
+@keyframes hub-glow { 0% { opacity: 0; } 25% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes hub-flash { 0% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes hub-ring { 0% { opacity: 1; transform: scale(0.97); } 30% { opacity: 1; transform: scale(1.01); } 100% { opacity: 0; transform: scale(1.03); } }
+
+/* The points it was worth, floating up off the number. */
+.hub-chip-float {
+  position: absolute; top: 50%; z-index: 2; pointer-events: none; white-space: nowrap;
+  padding: 1px 7px; border-radius: 999px; font: 800 0.9375rem/1.2 var(--hub-num); font-variant-numeric: tabular-nums;
+  background: var(--c, var(--accent)); color: #fff;
+  animation: hub-chip-up 1700ms cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
+}
+.hub-fo-cell-a .hub-chip-float { right: 4px; }
+.hub-fo-cell-b .hub-chip-float { left: 4px; }
+.hub-chip-float.hub-chip-small { background: var(--inset); color: var(--text); box-shadow: inset 0 0 0 1px var(--stroke); }
+.hub-chip-float.hub-chip-down { background: var(--sit); color: #fff; }
+.hub-chip-float.hub-chip-big { font-size: 1.125rem; padding: 2px 9px; }
+@keyframes hub-chip-up {
+  0% { opacity: 0; transform: translateY(-50%) scale(0.7); }
+  15% { opacity: 1; transform: translateY(-80%) scale(1.06); }
+  70% { opacity: 1; transform: translateY(-160%) scale(1); }
+  100% { opacity: 0; transform: translateY(-210%) scale(0.96); }
+}
+
+/* The slot bar moving to the other side. */
+.hub-fo-a, .hub-fo-b { transition: box-shadow 500ms var(--hub-spring); }
+.hub-fo-flip .hub-fo-mid .hub-fo-slot { animation: hub-flip 900ms var(--hub-spring); }
+@keyframes hub-flip { 0% { transform: scale(1); } 30% { transform: scale(1.25); background: var(--accent); color: #fff; } 100% { transform: scale(1); } }
+
+/* MARK: A team's score */
+.hub-team-fx-clip { position: absolute; inset: 0; overflow: hidden; pointer-events: none; border-radius: inherit; }
+.hub-team-fx { position: absolute; inset: 0; pointer-events: none; opacity: 0; }
+.hub-team-fx-score { background: color-mix(in srgb, var(--c, var(--accent)) 24%, transparent); animation: hub-glow 1400ms ease-out; }
+.hub-team-fx-lead {
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--c-hi, var(--accent)) 55%, transparent) 50%, transparent);
+  animation: hub-wipe 1100ms cubic-bezier(0.3, 0.6, 0.2, 1);
+}
+@keyframes hub-wipe { 0% { opacity: 1; transform: translateX(-100%); } 100% { opacity: 1; transform: translateX(100%); } }
+.hub-bug-row, .hub-side { position: relative; }
+.hub-side { border-radius: 12px; }
+
+/* MARK: The Toilet Bowl's swirl, building as the trailing team closes in */
+.hub-faceoff { position: relative; isolation: isolate; overflow: hidden; }
+.hub-faceoff[data-swirl]::before {
+  content: ''; position: absolute; z-index: -1; left: 50%; top: 50%; width: 160%; aspect-ratio: 1; pointer-events: none;
+  translate: -50% -50%;
+  background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--c-hi) 22%, transparent) 0 12deg, transparent 12deg 36deg);
+  mask: radial-gradient(circle, #000 0 18%, transparent 62%);
+  opacity: var(--swirl-o, 0.18); animation: hub-spin var(--swirl-t, 40s) linear infinite;
+}
+.hub-faceoff[data-swirl='1'] { --swirl-o: 0.16; --swirl-t: 36s; }
+.hub-faceoff[data-swirl='2'] { --swirl-o: 0.3; --swirl-t: 18s; }
+.hub-faceoff[data-swirl='3'] { --swirl-o: 0.45; --swirl-t: 8s; }
+.hub-faceoff[data-swirl='flush'] { --swirl-o: 0.65; --swirl-t: 3s; }
+.hub-faceoff[data-swirl='drain']::before { animation: hub-spin 2s linear reverse, hub-drain 2.2s ease-in forwards; }
+@keyframes hub-spin { to { rotate: 360deg; } }
+@keyframes hub-drain { to { opacity: 0; scale: 0.2; } }
+
+/* MARK: Moments list */
+.hub-moments li.hub-moment-new { animation: hub-settle 520ms var(--hub-spring) both; }
+.hub-moment-size { flex: none; align-self: flex-start; margin-top: 3px; width: 8px; height: 8px; border-radius: 50%; background: var(--text-3); }
+.hub-moment-size.hub-size-medium { background: var(--c, var(--accent)); }
+.hub-moment-size.hub-size-big { background: var(--c, var(--accent)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c, var(--accent)) 30%, transparent); }
+.hub-moment-row { display: flex; gap: 10px; }
+.hub-moment-row > div { display: flex; flex-direction: column; min-width: 0; }
+.hub-moment-source { font-size: 0.75rem; color: var(--text-2); }
+
+/* MARK: Reduced motion: fades only, nothing turns or moves */
+@media (prefers-reduced-motion: reduce) {
+  .hub-banner { animation: hub-fade 300ms ease-out both, hub-banner-fade-out 300ms ease-in 3900ms forwards; }
+  .hub-banner::after, .hub-banner-kicker, .hub-banner-word > span, .hub-banner-detail { animation: none; }
+  .hub-pulse-fx { animation-name: hub-glow; animation-duration: 1600ms; transform: none; }
+  .hub-chip-float { animation: hub-chip-fade 1800ms ease-out forwards; }
+  .hub-team-fx-lead { animation: hub-glow 1400ms ease-out; transform: none; }
+  .hub-fo-flip .hub-fo-mid .hub-fo-slot { animation: none; }
+  .hub-fo-a, .hub-fo-b { transition: none; }
+  .hub-faceoff[data-swirl]::before { animation: none; }
+  .hub-moments li.hub-moment-new { animation: hub-fade 300ms ease-out both; }
+}
+@keyframes hub-banner-fade-out { to { opacity: 0; } }
+@keyframes hub-chip-fade { 0% { opacity: 0; transform: translateY(-120%); } 15%, 75% { opacity: 1; transform: translateY(-120%); } 100% { opacity: 0; transform: translateY(-120%); } }

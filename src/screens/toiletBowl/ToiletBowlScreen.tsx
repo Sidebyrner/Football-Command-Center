@@ -16,6 +16,7 @@ import { AboutThisData, Callout, ScreenSection, SegmentBar } from '@ui/component
 import { ErrorState, InlineErrorBanner, LoadingPlaceholder } from '@ui/components/State'
 import { adminToken, bowlAPI, BowlError, setAdminToken, setTeamToken, useBowlState, useWeekProjections } from './bowlClient'
 import { GamePage } from './hub/GamePage'
+import { LiveLayer } from './hub/live/LiveLayer'
 import { MyTeam } from './hub/MyTeam'
 import { PlayerRow } from './hub/PlayerRow'
 import { Scorebug, TeamBadges } from './hub/Scorebug'
@@ -90,16 +91,25 @@ export function ToiletBowlScreen() {
     </>
   )
 
+  // ESPN's plays are read for the game open, or else your own game this week.
+  const liveWeek = state.weeks.find((w) => state.weekData[w]?.inProgress)
+  const yourGame = state.you !== undefined && liveWeek !== undefined
+    ? state.weekData[liveWeek]!.games.find((g) => g.teams.includes(state.you!))
+    : undefined
+  const focus = opened ? opened.teams : yourGame?.teams ?? []
+
   if (opened) {
     const mine = state.you !== undefined && opened.teams.includes(state.you)
     return (
-      <div className="bowl">
-        {banners}
-        <GamePage state={state} data={data} game={opened} go={go} projected={projected}>
-          {mine && editor}
-          {mine && sleeperNote}
-        </GamePage>
-      </div>
+      <LiveLayer state={state} focus={focus}>
+        <div className="bowl">
+          {banners}
+          <GamePage state={state} data={data} game={opened} go={go} projected={projected}>
+            {mine && editor}
+            {mine && sleeperNote}
+          </GamePage>
+        </div>
+      </LiveLayer>
     )
   }
 
@@ -111,6 +121,7 @@ export function ToiletBowlScreen() {
     : view === 'team' ? `${week === lastWeek ? 'Bowl Week' : `Week ${week}`}. ${weekLine(state, data)}`
     : weekLine(state, data)
   return (
+    <LiveLayer state={state} focus={focus}>
     <div className="bowl">
       <header className="hub-header">
         <h2 className="hub-title">{title}</h2>
@@ -175,11 +186,13 @@ export function ToiletBowlScreen() {
         <p>Every playoff game, in one place. Sleeper’s bracket games (the wild cards, semifinals, the final and the 3rd- and 5th-place games) are mirrored from Sleeper, lineups and all. The hub runs two games itself: the Toilet Bowl and, in Bowl Week, the Plunger Bowl.</p>
         <p>The Toilet Bowl is the commissioner’s rule: the starters of the two teams in Sleeper’s first-round losers’ game are added up over weeks {state.weeks.join(', ')}, and the lowest total is flushed. Each week is a leg with its own result; the total decides it. If lineups can’t be set after week {state.weeks[0]}, the multi-week offer is void and week {state.weeks[0]} decides it.</p>
         <p>Week {state.weeks[0]} lineups are set in Sleeper. After that, hub games are set here, from the roster each team had at the first kickoff it played on the hub. There are no pickups. A player locks when his game kicks off.</p>
-        <p>Points are scored with the league’s exact settings, the same numbers Sleeper shows, refreshed about once a minute during games. The bar under each score is each side’s share of the points so far, not a prediction. On Tuesday, once stats are final, the commissioner stamps the week; that stamp, or his correction, is what counts.</p>
+        <p>Points are scored with the league’s exact settings, the same numbers Sleeper shows, refreshed every 30 seconds during games. The bar under each score is each side’s share of the points so far, not a prediction. On Tuesday, once stats are final, the commissioner stamps the week; that stamp, or his correction, is what counts.</p>
         <p>Week {lastWeek} is Bowl Week: every team plays a named game. The {state.leagueName} Bowl crowns the champion (🏆), the Bronze Bowl settles 3rd place (🥉), the Plunger Bowl is the round-one losers’ rematch for the Plunger Cup (🪠), and the Toilet Bowl decides who gets flushed. Badges stay next to the winners’ names until they’re won again. The Hall of Flush keeps every season’s titles.</p>
         <p>Weekly awards cover every team on the hub; in Bowl Week that’s the whole league, with a Bowl Week MVP and a Sewer Rat for the lowest team score, champions included. Bench Blunder compares the lineup started with the best one the roster allowed. Achievements (Upset, Photo Finish, Blowout, Kicker Hero) show on each game while it’s played and stick once it’s final.</p>
+        <p>While games are on, the hub refreshes every 30 seconds. Plays for the game you have open (or your own game) come from ESPN’s public play-by-play, read by your browser; the points shown next to a play are the hub’s estimate under the league’s scoring, marked ≈. Sleeper’s numbers stay the official ones. When ESPN isn’t available, the hub reacts to Sleeper’s point changes instead.</p>
       </AboutThisData>
     </div>
+    </LiveLayer>
   )
 }
 

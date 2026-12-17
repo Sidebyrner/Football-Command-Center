@@ -20,6 +20,7 @@ import { BOWL_LEAGUE_ID, CLAIM_PARAM, type AdminAction, type BowlState, type Bow
 import { scoreSleeperStats } from '../../src/core/SleeperStatScoring'
 import { InjuryReportFile } from '../../src/core/InSeasonFiles'
 import { blocksStart, evaluateStart, startBadge } from '../../src/core/StartAvailability'
+import { detectMoments, mergeMoments, snapshotWeek, GAME_LENGTH_MS, type LiveSnapshot, type Moment } from '../../src/core/toiletBowl/moments'
 
 // MARK: - Dependencies
 
@@ -109,7 +110,9 @@ interface WeekFinal {
   stampedAt?: number
 }
 
-type PlayerMeta = Record<string, { name: string; positions: BowlPlayer['positions']; team?: string }>
+type PlayerMeta = Record<string, { name: string; positions: BowlPlayer['positions']; team?: string; espn?: string }>
+/** Bumped when PlayerMeta gains a field, so the stored list is rebuilt once. */
+const PLAYER_META_VERSION = 2
 
 /** The server's own secrets, created on first use so the site needs no setup in Netlify. */
 interface BowlAuth {
@@ -130,7 +133,22 @@ const keys = {
   hall: 'hall',
   final: (week: number) => `final-${week}`,
   projections: (week: number) => `projections-${week}`,
+  live: (week: number) => `live-${week}`,
 }
+
+/** A live week's last snapshot and the moments found so far. */
+interface LiveRecord {
+  snapshot: LiveSnapshot
+  moments: Moment[]
+  /** Each game's score after every change, `[at, ...score in team order]`, for the momentum chart. */
+  series: Record<string, number[][]>
+}
+
+/** Points kept per game in the momentum series. */
+const SERIES_KEPT = 300
+
+/** How long Sleeper's live numbers are cached while a week is being played. */
+const LIVE_TTL = 20_000
 
 /** How long a week's projections stand before they're rebuilt; once the week kicks off they're kept as they were. */
 const PROJECTION_TTL = 3 * 3600_000
@@ -181,6 +199,7 @@ interface RawPlayer {
   full_name?: string; first_name?: string; last_name?: string; position?: string; fantasy_positions?: string[] | null; team?: string | null
   injury_status?: string | null
   gsis_id?: string | null
+  espn_id?: string | number | null
 }
 
 // MARK: - Errors and responses
@@ -345,8 +364,8 @@ async function loadLeague(deps: BowlDeps): Promise<League> {
 
 /** Names, positions and teams for every rostered player; Sleeper's full list is fetched only for new faces. */
 async function playerMeta(deps: BowlDeps, ids: string[]): Promise<PlayerMeta> {
-  const stored = (await deps.store.get<{ at: number; players: PlayerMeta }>(keys.players)) ?? { at: 0, players: {} }
-  const stale = deps.now() - stored.at > 24 * 3600_000
+  const stored = (await deps.store.get<{ at: number; v?: number; players: PlayerMeta }>(keys.players)) ?? { at: 0, players: {} }
+  const stale = deps.now() - stored.at > 24 * 3600_000 || stored.v !== PLAYER_META_VERSION
   if (!stale && ids.every((id) => stored.players[id])) return stored.players
   let all: Record<string, RawPlayer>
   try {
@@ -360,9 +379,10 @@ async function playerMeta(deps: BowlDeps, ids: string[]): Promise<PlayerMeta> {
     const p = all[id]
     if (!p) continue
     const name = p.full_name || [p.first_name, p.last_name].filter(Boolean).join(' ') || id
-    players[id] = { name, positions: positionsFromSleeper([...(p.fantasy_positions ?? []), p.position]), team: p.team ?? undefined }
+    const espn = p.espn_id === null || p.espn_id === undefined ? undefined : String(p.espn_id)
+    players[id] = { name, positions: positionsFromSleeper([...(p.fantasy_positions ?? []), p.position]), team: p.team ?? undefined, ...(espn ? { espn } : {}) }
   }
-  await deps.store.set(keys.players, { at: deps.now(), players })
+  await deps.store.set(keys.players, { at: deps.now(), v: PLAYER_META_VERSION, players })
   return players
 }
 
@@ -563,9 +583,11 @@ async function buildState(deps: BowlDeps, now: number, viewer: { you?: number; a
   for (const week of league.weeks) {
     const kickoffs = kickoffsByWeek[week] ?? {}
     const started = (firstKickoff(kickoffs) ?? Infinity) <= now
+    const inProgress = weekInProgress(kickoffs, now)
+    const ttl = inProgress ? LIVE_TTL : undefined
     const hubOpen = week > league.firstWeek
     let matchupsFailed = false
-    const matchups = await getJSON<RawMatchup[]>(deps, `${SLEEPER}/league/${league.leagueID}/matchups/${week}`).catch(() => { matchupsFailed = true; return [] as RawMatchup[] })
+    const matchups = await getJSON<RawMatchup[]>(deps, `${SLEEPER}/league/${league.leagueID}/matchups/${week}`, ttl).catch(() => { matchupsFailed = true; return [] as RawMatchup[] })
     const byRoster = new Map(matchups.map((m) => [m.roster_id, m]))
     const sewer = sewerLineMembers(league.bracket, week, league.firstWeek).filter((r) => !league.bowl.includes(r))
     // Every team with a game this week: the bowl, everyone in a Sleeper
@@ -626,7 +648,7 @@ async function buildState(deps: BowlDeps, now: number, viewer: { you?: number; a
     const points: Record<string, number> = hubOpen ? {} : { ...sleeperPoints }
     const toScore = everyone.filter((id) => points[id] === undefined)
     if (started && toScore.length) {
-      const stats = await getJSON<Record<string, Record<string, number>>>(deps, `${SLEEPER}/stats/nfl/regular/${league.season}/${week}`).catch(() => ({}) as Record<string, Record<string, number>>)
+      const stats = await getJSON<Record<string, Record<string, number>>>(deps, `${SLEEPER}/stats/nfl/regular/${league.season}/${week}`, ttl).catch(() => ({}) as Record<string, Record<string, number>>)
       for (const id of toScore) points[id] = stats[id] ? scoreSleeperStats(stats[id]!, league.scoring).points : (sleeperPoints[id] ?? 0)
     }
 
@@ -665,6 +687,7 @@ async function buildState(deps: BowlDeps, now: number, viewer: { you?: number; a
 
     weekData[week] = {
       week, kickoffs, firstKickoff: firstKickoff(kickoffs), hubOpen, points, lineups, rosters: weekRosters, live, sewer,
+      inProgress: inProgress && !final?.stampedAt ? true : undefined,
       opponents: Object.keys(opponents).length ? opponents : undefined,
       injuries: injuries && Object.keys(injuries).length ? injuries : undefined,
       final: finalTotals,
@@ -734,6 +757,22 @@ async function buildState(deps: BowlDeps, now: number, viewer: { you?: number; a
     d.byes = byes(d.games, allTeams)
   }
 
+  // The week's moments: found while it's being played, kept after.
+  await Promise.all(league.weeks.map(async (week) => {
+    const d = weekData[week]!
+    if (!((d.firstKickoff ?? Infinity) <= now)) return
+    d.moments = await weekMoments(deps, league, d, now).catch((e) => {
+      console.warn(`Toilet Bowl: moments for week ${week} failed (${e instanceof Error ? e.message : String(e)}).`)
+      return undefined
+    })
+  }))
+
+  // ESPN ids for every rostered player, so the page can match ESPN's plays.
+  const everyID = [...new Set(Object.values(weekData).flatMap((d) => Object.values(d.rosters).flat().map((p) => p.id)))]
+  const meta = await playerMeta(deps, everyID).catch(() => ({}) as PlayerMeta)
+  const espnIDs: Record<string, string> = {}
+  for (const id of everyID) if (meta[id]?.espn) espnIDs[id] = meta[id]!.espn!
+
   // This season's line in the Hall of Flush follows the results; past
   // seasons stay as they were written. Saved only when it changes.
   const team = (r: number | undefined) => (r === undefined ? undefined : { name: name(r), ...(league.teams[r]?.owner ? { owner: league.teams[r]!.owner } : {}) })
@@ -773,6 +812,8 @@ async function buildState(deps: BowlDeps, now: number, viewer: { you?: number; a
     seeds: league.seeds,
     hall,
     badges: titleHolders(hall),
+    scoring: league.scoring,
+    espnIDs,
     you: viewer.you,
     yourCopy: viewer.you !== undefined ? yourCopy(league, copies, weekData, viewer.you, freezeAt) : undefined,
     sleeperDown: league.staleSince ? { since: league.staleSince } : undefined,
@@ -782,6 +823,45 @@ async function buildState(deps: BowlDeps, now: number, viewer: { you?: number; a
     needsAdminSetup: viewer.needsAdminSetup || undefined,
   }
   return { state, league, config, copies }
+}
+
+/** From the week's first kickoff until its last game should be over. */
+function weekInProgress(kickoffs: Record<string, number>, now: number): boolean {
+  const all = Object.values(kickoffs)
+  return all.length > 0 && now >= Math.min(...all) && now < Math.max(...all) + GAME_LENGTH_MS
+}
+
+/**
+ * The week's moments. While the week is being played, the games are compared
+ * with the last snapshot and anything new is added; the record is written only
+ * when it changed. After that the kept moments are only read.
+ */
+async function weekMoments(deps: BowlDeps, league: League, d: BowlWeek, now: number): Promise<Moment[] | undefined> {
+  const stored = await deps.store.get<LiveRecord>(keys.live(d.week))
+  if (!d.inProgress) return stored?.moments.length ? stored.moments : undefined
+  const projections = await deps.store.get<WeekProjections>(keys.projections(d.week)).catch(() => null)
+  const snapshot = snapshotWeek({
+    week: d.week, now, games: d.games, points: d.points, kickoffs: d.kickoffs, rosters: d.rosters,
+    lineups: Object.fromEntries(Object.entries(d.lineups).map(([r, l]) => [Number(r), l.lineup])),
+    projections: projections?.points,
+  })
+  const playerNames = new Map(Object.values(d.rosters).flat().map((p) => [p.id, p.name]))
+  const found = detectMoments(stored?.snapshot, snapshot, {
+    team: (r) => league.teams[r]?.name ?? `Team ${r}`,
+    player: (id) => playerNames.get(id) ?? id,
+  })
+  const moments = mergeMoments(stored?.moments ?? [], found)
+  const series = { ...(stored?.series ?? {}) }
+  for (const g of snapshot.games) {
+    const point = [now, ...g.teams.map((r) => g.score[r] ?? 0)]
+    const line = series[g.id] ?? []
+    const last = line[line.length - 1]
+    if (!last || last.slice(1).some((v, i) => v !== point[i + 1])) series[g.id] = [...line, point].slice(-SERIES_KEPT)
+  }
+  // Written only when a score, a starter's points or a game's state changed.
+  const same = stored && JSON.stringify({ ...stored.snapshot, at: 0 }) === JSON.stringify({ ...snapshot, at: 0 })
+  if (!same) await deps.store.set(keys.live(d.week), { snapshot, moments, series } satisfies LiveRecord)
+  return moments.length ? moments : undefined
 }
 
 /**

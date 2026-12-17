@@ -4,11 +4,13 @@
  * his points and lock state. When it's final, the result gets its moment:
  * the title for the winner, or the flush for the Toilet Bowl.
  */
-import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import type { BowlState, BowlWeek } from '@core/toiletBowl/api'
 import type { BowlGame } from '@core/toiletBowl/games'
 import { FaceoffBoard } from './FaceoffBoard'
+import { useLive, type FeedItem } from './live/LiveLayer'
+import { TeamPulseFx } from './live/Pulse'
 import { RollingScore, ShareBar, TeamBadges } from './Scorebug'
 import {
   formatKickoff, gameStatus, projectedScores, hrefFor, identity, playedFor, pts, seedLabel, statusText, transitionName, useOnce, useReducedMotion,
@@ -45,6 +47,7 @@ export function GamePage({ state, data, game, go, projected, children }: {
     : game.kind === 'toilet'
       ? status === 'final' ? `${name(game.loser)} is flushed by ${pts(margin)}` : `${name(lead)} leads the series by ${pts(margin)}`
       : status === 'final' ? `${name(lead)} wins by ${pts(margin)}` : `${name(lead)} leads by ${pts(margin)}`
+  const swirl = useSwirl(game, status === 'live')
 
   return (
     <article className={`hub-game hub-${identity(game.kind)}`} aria-labelledby="hub-game-title">
@@ -52,13 +55,14 @@ export function GamePage({ state, data, game, go, projected, children }: {
         <ArrowLeft size={16} aria-hidden /> All games
       </a>
 
-      <header className="hub-faceoff" style={{ viewTransitionName: transitionName(game.id) } as CSSProperties}>
+      <header className="hub-faceoff" data-swirl={swirl} style={{ viewTransitionName: transitionName(game.id) } as CSSProperties}>
         <h2 id="hub-game-title" className="hub-faceoff-name" ref={title} tabIndex={-1}>{game.name}</h2>
         {playedFor(game) && <p className="hub-faceoff-for">{playedFor(game)}</p>}
         {game.stakes && <p className="hub-faceoff-stakes">{game.stakes}</p>}
         <div className="hub-sides">
           {game.teams.map((r, i) => (
             <div key={r} className={`hub-side hub-side-${i === 0 ? 'a' : 'b'}${started && lead !== undefined && lead !== r ? ' hub-trail' : ''}`}>
+              <TeamPulseFx rosterID={r} />
               <span className="hub-side-seed">{seedLabel(state, r)}</span>
               <span className="hub-side-name">{name(r)}<TeamBadges state={state} rosterID={r} /></span>
               <RollingScore value={started ? game.score[r] : proj?.[r]} digits={started ? 2 : 1} from={0} className={`hub-side-score${proj ? ' hub-proj' : ''}`} />
@@ -121,8 +125,42 @@ export function GamePage({ state, data, game, go, projected, children }: {
   )
 }
 
+/**
+ * The Toilet Bowl's swirl behind the header while a leg is live: faint and
+ * slow with the trailing team far off, faster as it closes in, full once the
+ * flush is locked in. An escape drains it away.
+ */
+function useSwirl(game: BowlGame, live: boolean): string | undefined {
+  const trailing = game.escape?.rosterID
+  const last = useRef(trailing)
+  const [drain, setDrain] = useState(false)
+  useEffect(() => {
+    const before = last.current
+    last.current = trailing
+    if (!live || before === undefined || trailing === undefined || before === trailing) return
+    setDrain(true)
+    const t = window.setTimeout(() => setDrain(false), 2300)
+    return () => window.clearTimeout(t)
+  }, [trailing, live])
+  const week = useLive()
+  if (game.kind !== 'toilet' || !live) return undefined
+  if (drain) return 'drain'
+  const e = game.escape
+  if (!e) return undefined
+  const flushed = week.feed(game).some((m) => m.id.includes(':flush:'))
+  if (flushed) return 'flush'
+  return e.behindBy <= 5 ? '3' : e.behindBy <= 10 ? '2' : e.behindBy <= 20 ? '1' : undefined
+}
+
+const SOURCE: Record<FeedItem['source'], string> = { espn: 'From ESPN’s play-by-play', hub: '', sleeper: 'From Sleeper’s points' }
+
 function Moments({ state, data, game, started }: { state: BowlState; data: BowlWeek; game: BowlGame; started: boolean }) {
   const name = (r: number | undefined) => (r === undefined ? '' : state.teams[r]?.name ?? `Team ${r}`)
+  const live = useLive().feed(game)
+  // Items that arrive while the page is open slide in; the rest were already here.
+  const shown = useRef<Set<string>>()
+  if (!shown.current) shown.current = new Set(live.map((m) => m.id))
+  useEffect(() => { for (const m of live) shown.current!.add(m.id) })
   const items: { key: string; title: string; detail?: string }[] = []
   if (game.escape && started) {
     items.push({ key: 'escape', title: `${name(game.escape.rosterID)} needs ${pts(game.escape.behindBy)} to escape`, detail: escapeWindow(game.escape.legsLeft) })
@@ -141,7 +179,26 @@ function Moments({ state, data, game, started }: { state: BowlState; data: BowlW
   }
   return (
     <>
-      {items.length === 0
+      {live.length > 0 && (
+        <ul className="hub-moments hub-moments-live" aria-label="Plays and swings">
+          {live.map((m) => (
+            <li key={m.id} className={shown.current!.has(m.id) ? undefined : 'hub-moment-new'}>
+              <span className="hub-moment-row">
+                <i className={`hub-moment-size hub-size-${m.size}`} aria-hidden />
+                <div>
+                  <b>{m.title}</b>
+                  {m.detail && <span>{m.detail}</span>}
+                  <span className="hub-moment-source">
+                    <span className="sr-only">{m.size === 'big' ? 'Big. ' : m.size === 'medium' ? 'Medium. ' : ''}</span>
+                    {timeOf(m.at)}{SOURCE[m.source] ? ` · ${SOURCE[m.source]}` : ''}
+                  </span>
+                </div>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {items.length === 0 && live.length > 0 ? null : items.length === 0
         ? <p className="t-body muted hub-empty">{started ? 'Nothing yet. Achievements and big plays show here as they happen.' : `Kicks off ${data.firstKickoff ? formatKickoff(data.firstKickoff) : 'soon'}. Achievements and big plays show here as they happen.`}</p>
         : (
           <ul className="hub-moments">
@@ -150,6 +207,11 @@ function Moments({ state, data, game, started }: { state: BowlState; data: BowlW
         )}
     </>
   )
+}
+
+/** "3:42 PM", for when a moment happened. */
+function timeOf(ms: number): string {
+  return ms ? new Date(ms).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : ''
 }
 
 /** How long the trailing team has, counting the leg being played now. */

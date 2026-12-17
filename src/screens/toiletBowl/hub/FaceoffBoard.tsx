@@ -8,7 +8,7 @@
  * On My team, your side's starters are buttons that open the slot picker.
  * With only one team known (the other is still "Winner of …"), it's one list.
  */
-import type { ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Lock } from 'lucide-react'
 import type { BowlWeek } from '@core/toiletBowl/api'
 import { nflverseTeam } from '@core/NFLTeams'
@@ -18,6 +18,7 @@ import { PlayerAvatar } from '@ui/components/Player'
 import { InjuryBadge } from '../../lineup/shared'
 import { matchupLine, rowValue, shown, spokenRow } from './PlayerRow'
 import { pts } from './shared'
+import { RowPulseFx } from './live/Pulse'
 
 export interface FaceoffSide {
   rosterID: number
@@ -78,10 +79,9 @@ export function FaceoffBoard({ sides, slots, data, now, projections, caption }: 
     slots, roster: s.roster, draft: s.lineup, projections, injuries: data.injuries, points: data.points, kickoffs: data.kickoffs, now,
   })
   const [a, b] = sides
-  if (!a) return null
   const byID = (s: FaceoffSide) => new Map(s.roster.map((p) => [p.id, p]))
   const ids = sides.map(byID)
-  const pairs = b ? pairSlots({ lineup: a.lineup, x: inputs(a) }, { lineup: b.lineup, x: inputs(b) }) : undefined
+  const pairs = a && b ? pairSlots({ lineup: a.lineup, x: inputs(a) }, { lineup: b.lineup, x: inputs(b) }) : undefined
 
   /**
    * Which side a slot leans to. Only like for like: a player whose game has
@@ -96,11 +96,28 @@ export function FaceoffBoard({ sides, slots, data, now, projections, caption }: 
       const why = unavailable(m.get(id), inputs(s))
       return why === 'bye' || why === 'out' ? 'zero' : why === 'locked' ? 'live' : 'projected'
     }
-    const ka = state(a, pair.mine, ids[0]!)
+    const ka = state(a!, pair.mine, ids[0]!)
     const kb = state(b!, pair.theirs, ids[1]!)
     if (ka !== kb && ka !== 'zero' && kb !== 'zero') return undefined
     return pair.edge === 'mine' ? 'a' : 'b'
   }
+
+  // A slot changing hands: its row flashes as the bar moves across.
+  const edges = a ? slots.map((_, i) => edge(i)) : []
+  const edgeKey = edges.map((e) => e ?? '-').join('')
+  const lastEdges = useRef<string>()
+  const [flipped, setFlipped] = useState<Set<number>>(new Set())
+  useEffect(() => {
+    const before = lastEdges.current
+    lastEdges.current = edgeKey
+    if (!before || before.length !== edgeKey.length) return
+    const changed = new Set([...edgeKey].flatMap((e, i) => (e !== '-' && before[i] !== '-' && before[i] !== e ? [i] : [])))
+    if (!changed.size) return
+    setFlipped(changed)
+    const t = window.setTimeout(() => setFlipped(new Set()), 1000)
+    return () => window.clearTimeout(t)
+  }, [edgeKey])
+  if (!a) return null
 
   // Each bench by position, the likeliest scorer first within it.
   const value = (p: BowlPlayer) => rowValue(p.id, p, data, now, projections).value ?? -1
@@ -133,10 +150,10 @@ export function FaceoffBoard({ sides, slots, data, now, projections, caption }: 
         </thead>
         <tbody>
           {slots.map((slot, i) => {
-            const e = edge(i)
+            const e = edges[i]
             const left = <Starter side={a} which="a" i={i} slot={slot} m={ids[0]!} data={data} now={now} projections={projections} ahead={e === 'a'} />
             return (
-              <tr key={i} className={`hub-fo-row${e ? ` hub-fo-edge-${e}` : ''}`}>
+              <tr key={i} className={`hub-fo-row${e ? ` hub-fo-edge-${e}` : ''}${flipped.has(i) ? ' hub-fo-flip' : ''}`}>
                 {two ? (
                   <>
                     {left}
@@ -220,7 +237,8 @@ function Cell({ which, id, player, data, now, projections, ahead, bench, settle 
   const m = player ? matchupLine(player, data, now) : undefined
   const v = rowValue(id, player, data, now, projections)
   return (
-    <span className={`hub-fo-cell hub-fo-cell-${which}${bench ? ' hub-fo-benched' : ''}`}>
+    <span className={`hub-fo-cell hub-fo-cell-${which}${bench ? ' hub-fo-benched' : ''}`} data-player={!bench && id ? id : undefined}>
+      {!bench && <RowPulseFx id={id} />}
       <span className="hub-fo-face" aria-hidden>
         {id ? <PlayerAvatar sleeperID={id} name={player?.name} position={player?.positions[0]} size={30} /> : <span className="hub-row-empty-face hub-fo-empty-face" />}
       </span>
