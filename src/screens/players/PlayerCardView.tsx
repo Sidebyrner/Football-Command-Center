@@ -426,7 +426,8 @@ function ProjectionsSection({ model }: { model: PlayerCardModel }) {
                 <div className="pc-factor" key={factor.name}>
                   <dt className="t-meta pc-strong">{factor.name}</dt>
                   <dd className="t-meta pc-mono pc-factor-value">
-                    {factor.name === 'Pace' ? fmt(factor.value, 1) : '×' + fmt(factor.value, 2)}
+                    {factor.name === 'Pace' || factor.name === 'Expected points' ? fmt(factor.value, 1)
+                      : factor.name === 'Role' ? '+' + fmt(factor.value, 1) : '×' + fmt(factor.value, 2)}
                   </dd>
                   <dd className="pc-caption2 muted pc-factor-detail">{factor.detail}</dd>
                 </div>

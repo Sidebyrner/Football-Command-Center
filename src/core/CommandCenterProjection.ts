@@ -5,21 +5,24 @@
  *
  *     pace     = w × robust + (1 − w) × prior,  w = games / (games + 8)
  *     robust   = mean(clamp(week, median ± max(|median|, 10)))   (3+ games; else the plain mean)
- *     prior    = last season's pts/gm (before this season is the stats season), else
- *                xFP/gm × leagueScale(pos)   (priorSource 'xfp', 3+ weeks of xFP), else
- *                0.2 × the replacement line (kickers, or no usage file: the whole line), else
- *                the position's league average (team defenses)
- *     pace     = 0.75 × pace + 0.25 × xFP/gm × leagueScale(pos)   (when he has xFP)
- *     usage    = clamp(recent xFP / season xFP, 0.8 … 1.2)
- *     schedule = clamp(1 + 0.5 × (allowed − average) / average, 0.75 … 1.25)
- *     game     = clamp(1 + (team implied − average) / average, 0.75 … 1.25)        (QB RB WR TE …)
- *              = clamp(1 + (average − opponent implied) / average, 0.75 … 1.25)   (team defenses)
+ *     prior    = QB RB WR TE: 0.5 × last season's pts/gm + 0.5 × xFP/gm × leagueScale(pos)
+ *                  when he has both (3+ weeks of xFP), else whichever he has;
+ *                otherwise 0.2 × the replacement line (kickers, or no usage file: the whole line),
+ *                else the position's league average (team defenses)
+ *     pace     = 0.5 × pace + 0.5 × xFP/gm × leagueScale(pos)   (when he has xFP)
+ *     role     = 0.25 × the xFP/gm × leagueScale of teammates at his position
+ *                listed Out or Doubtful this week   (QB and RB only; else 0)
+ *     schedule = clamp(1 + 0.25 × (allowed − average) / average, 0.75 … 1.25)   (K and DEF: 0.5)
+ *     game     = clamp(1 + 0.6 × (team implied − average) / average, 0.75 … 1.25)   (QB RB WR TE)
+ *              = clamp(1 + (average − opponent implied) / average, 0.75 … 1.25)     (team defenses)
  *     status   = 0 when Out, 0.9 when Questionable on the injury report, else 1
- *     weekly   = pace × usage × schedule(this opponent) × game × status
- *     ROS/gm   = pace × usage × mean(schedule(each remaining opponent))
+ *     weekly   = (pace + role) × schedule(this opponent) × game × status
+ *     ROS/gm   = pace × mean(schedule(each remaining opponent))
  *
  * The settings were tuned on 2026 weeks 2–7 and validated on 2025 weeks 2–17
- * (`npm run backtest:validate`); `LEGACY_TUNING` is the formula before them.
+ * (`npm run backtest:validate`), then retuned by the December 2026
+ * autoresearch run (autoresearch/REPORT.md). `PRE_AUTORESEARCH_TUNING` is the
+ * formula before that run; `LEGACY_TUNING` is the one before 2026's tuning.
  */
 import type { InjuryDesignation } from './InSeasonFiles'
 import type { Position } from './Position'
@@ -69,6 +72,11 @@ export interface CommandCenterInputs {
   opponentAllowedPerGame?: number
   leagueAverageAllowed?: number
   remainingOpponents?: { allowed: number; average: number }[]
+  /**
+   * Full-PPR expected points per game of his same-position teammates listed
+   * Out or Doubtful this week, summed. Read only with `ProjectionTuning.roleBump`.
+   */
+  teammatesOutExpectedPoints?: number
 }
 
 export interface ProjectionFactor {
@@ -137,6 +145,20 @@ export interface ProjectionTuning {
   qbRegressionGames?: number
   /** Apply the recent-vs-season usage multiplier. */
   usageFactor: boolean
+  /**
+   * QB, RB, WR and TE only: keep last season as a prior all year, and when he
+   * also has an xFP prior, use this share of last season and the rest of his
+   * expected points. `undefined` = last season alone, and only before this
+   * season is the stats season.
+   */
+  lastSeasonPriorWeight?: number
+  /** QB, RB, WR and TE: weight on (opponent allowed − average) ÷ average; `undefined` = `SCHEDULE_WEIGHT`. */
+  matchupWeight?: number
+  /**
+   * This week only: the share of an Out/Doubtful same-position teammate's
+   * expected points (league scoring) added to his. Missing position = none.
+   */
+  roleBump?: Readonly<Partial<Record<Position, number>>>
 }
 
 /** The formula before the 2026 tuning — the backtest's "shipping" baseline, so its reports reproduce. */
@@ -164,21 +186,43 @@ export const LEGACY_TUNING: ProjectionTuning = {
  * Kickers keep the full replacement line: the smaller prior was tuned on QB,
  * RB, WR and TE only, and on 2026's training weeks it left kickers 15 points
  * a week low (average miss 14.8 → 18.7).
+ *
+ * December 2026 autoresearch (autoresearch/REPORT.md), QB/RB/WR/TE only:
+ * - round 1: half the way to expected points (was 25%), last season blended
+ *   50/50 with expected points all year, no usage multiplier, 0.6 on the
+ *   implied team total. Dev 2025 MAE 4.9724 → 4.8203; holdout 2026 weeks
+ *   1–13 5.0326 → 4.8810.
+ * - round 2: matchup weight 0.25 (was 0.5) and the QB/RB role bump. Dev
+ *   4.8203 → 4.7942. Not yet checked on held-out weeks.
  */
 export const DEFAULT_TUNING: ProjectionTuning = {
   replacementPriorScale: 0.2,
   specialistReplacementPriorScale: 1,
   xfpPriorMinWeeks: XFP_PRIOR_MIN_WEEKS,
   regressionGames: 8,
-  xfpBlend: 0.25,
+  xfpBlend: 0.5,
   availability: { Out: 0, Doubtful: 1, Questionable: 0.9 },
   defenseMatchup: false,
   positionMeanPrior: true,
-  teamTotalWeight: 1,
+  teamTotalWeight: 0.6,
   defenseVegasWeight: 1,
   inSeasonLastSeasonPrior: false,
   qbRegressionGames: undefined,
+  usageFactor: false,
+  lastSeasonPriorWeight: 0.5,
+  matchupWeight: 0.25,
+  roleBump: { QB: 0.25, RB: 0.25 },
+}
+
+/** `DEFAULT_TUNING` before the December 2026 autoresearch run, kept so old reports reproduce. */
+export const PRE_AUTORESEARCH_TUNING: ProjectionTuning = {
+  ...DEFAULT_TUNING,
+  xfpBlend: 0.25,
+  teamTotalWeight: 1,
   usageFactor: true,
+  lastSeasonPriorWeight: undefined,
+  matchupWeight: undefined,
+  roleBump: undefined,
 }
 
 export const isValued = (p: CommandCenterProjection) => p.weekly !== undefined
@@ -187,9 +231,9 @@ const clamp = (v: number, [lo, hi]: [number, number]) => Math.min(Math.max(v, lo
 const f1 = (v: number) => v.toFixed(1)
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
-export function scheduleFactor(allowed: number, average: number): number {
+export function scheduleFactor(allowed: number, average: number, weight: number = SCHEDULE_WEIGHT): number {
   if (!(average > 0)) return 1
-  return clamp(1 + (SCHEDULE_WEIGHT * (allowed - average)) / average, SCHEDULE_BOUNDS)
+  return clamp(1 + (weight * (allowed - average)) / average, SCHEDULE_BOUNDS)
 }
 
 export function projectCommandCenter(
@@ -203,9 +247,11 @@ export function projectCommandCenter(
   if (note) notes.push(note)
 
   const { expectedPointsSeason: xfpSeason, leagueScale: scale } = inputs
+  const skill = inputs.position === 'QB' || inputs.position === 'RB' || inputs.position === 'WR' || inputs.position === 'TE'
+  const blendWeight = skill ? tuning.lastSeasonPriorWeight : undefined
   const lastSeason = inputs.lastSeasonPointsPerGame
-    ?? (tuning.inSeasonLastSeasonPrior ? inputs.priorSeasonPointsPerGame : undefined)
-  const xfpPrior = priorSource === 'xfp' && lastSeason === undefined
+    ?? (tuning.inSeasonLastSeasonPrior || blendWeight !== undefined ? inputs.priorSeasonPointsPerGame : undefined)
+  const xfpPrior = priorSource === 'xfp' && (lastSeason === undefined || blendWeight !== undefined)
     && (inputs.expectedPointsWeeks ?? 0) >= tuning.xfpPriorMinWeeks
     && xfpSeason !== undefined && scale !== undefined && scale > 0
     ? { prior: xfpSeason * scale, xfp: xfpSeason, scale } : undefined
@@ -216,8 +262,12 @@ export function projectCommandCenter(
   const replacementName = replacementScale === 1
     ? 'the replacement line' : `${(replacementScale * 100).toFixed(0)}% of the replacement line`
   const meanPrior = tuning.positionMeanPrior ? inputs.positionAverage : undefined
-  const prior = lastSeason ?? xfpPrior?.prior ?? replacementPrior ?? meanPrior
-  const priorName = lastSeason !== undefined ? 'last season'
+  const blended = blendWeight !== undefined && lastSeason !== undefined && xfpPrior
+    ? blendWeight * lastSeason + (1 - blendWeight) * xfpPrior.prior : undefined
+  const prior = blended ?? lastSeason ?? xfpPrior?.prior ?? replacementPrior ?? meanPrior
+  const priorName = blended !== undefined && lastSeason !== undefined && xfpPrior
+    ? `${(blendWeight! * 100).toFixed(0)}% last season's ${f1(lastSeason)}, ${((1 - blendWeight!) * 100).toFixed(0)}% his expected points ${f1(xfpPrior.prior)}`
+    : lastSeason !== undefined ? 'last season'
     : xfpPrior ? `his expected points, ${f1(xfpPrior.xfp)} × league scale ${xfpPrior.scale.toFixed(2)}`
     : replacementPrior !== undefined ? replacementName
     : 'the position average'
@@ -252,7 +302,8 @@ export function projectCommandCenter(
     pace = prior
     factors.push({
       name: 'Pace', value: prior,
-      detail: lastSeason !== undefined
+      detail: blended !== undefined ? `no games yet this season — ${f1(prior)} (${priorName})`
+        : lastSeason !== undefined
         ? `no games yet this season — last season's ${f1(prior)}`
         : xfpPrior ? `no games yet this season — ${f1(prior)} (${priorName})`
         : replacementPrior !== undefined ? `no line either season — ${replacementName}, ${f1(prior)}`
@@ -274,22 +325,35 @@ export function projectCommandCenter(
   if (tuning.usageFactor && recent !== undefined && season !== undefined && season > 0) {
     usage = clamp(recent / season, USAGE_BOUNDS)
     factors.push({ name: 'Usage', value: usage, detail: `expected points last 4 (${f1(recent)}) against the season (${f1(season)})` })
-  } else {
+  } else if (tuning.usageFactor) {
     factors.push({ name: 'Usage', value: 1, detail: 'no expected-points data — no adjustment' })
   }
 
+  // This week only: a share of the expected points a sidelined same-position teammate leaves behind.
+  let roleBump = 0
+  const bumpShare = inputs.position ? tuning.roleBump?.[inputs.position] ?? 0 : 0
+  const freed = inputs.teammatesOutExpectedPoints
+  if (bumpShare > 0 && freed !== undefined && freed > 0 && scale !== undefined && scale > 0) {
+    roleBump = bumpShare * freed * scale
+    factors.push({
+      name: 'Role', value: roleBump,
+      detail: `this week, ${(bumpShare * 100).toFixed(0)}% of the ${f1(freed * scale)} expected points a game of teammates at his position listed Out or Doubtful`,
+    })
+  }
+
+  const matchupWeight = skill ? tuning.matchupWeight ?? SCHEDULE_WEIGHT : SCHEDULE_WEIGHT
   let thisWeek = 1
   const defenseCell = tuning.defenseMatchup ? inputs.defenseMatchup : undefined
   const { opponentAllowedPerGame: allowed, leagueAverageAllowed: average } = defenseCell
     ? { opponentAllowedPerGame: defenseCell.allowed, leagueAverageAllowed: defenseCell.average } : inputs
   if (allowed !== undefined && average !== undefined) {
-    thisWeek = scheduleFactor(allowed, average)
+    thisWeek = scheduleFactor(allowed, average, matchupWeight)
     factors.push({ name: 'Matchup', value: thisWeek, detail: `opponent allows ${f1(allowed)} pts/gm to his position against a ${f1(average)} average` })
   } else {
     factors.push({ name: 'Matchup', value: 1, detail: 'no defense-vs-position for this opponent — no adjustment' })
   }
 
-  const remaining = (inputs.remainingOpponents ?? []).map((o) => scheduleFactor(o.allowed, o.average))
+  const remaining = (inputs.remainingOpponents ?? []).map((o) => scheduleFactor(o.allowed, o.average, matchupWeight))
   const rosSchedule = remaining.length ? remaining.reduce((s, v) => s + v, 0) / remaining.length : 1
   if (remaining.length) {
     factors.push({ name: 'Remaining schedule', value: rosSchedule, detail: `mean matchup factor over ${plural(remaining.length, 'remaining game')}` })
@@ -312,7 +376,7 @@ export function projectCommandCenter(
     factors.push({ name: 'Availability', value: availability, detail: `listed ${inputs.designation} on the injury report` })
   }
   return {
-    weekly: roundHalfUp(pace * usage * thisWeek * environment * availability, 1),
+    weekly: roundHalfUp((pace + roleBump) * usage * thisWeek * environment * availability, 1),
     restOfSeasonPerGame: roundHalfUp(pace * usage * rosSchedule, 1),
     pace: roundHalfUp(pace, 2),
     factors,

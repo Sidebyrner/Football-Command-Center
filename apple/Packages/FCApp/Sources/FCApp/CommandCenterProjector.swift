@@ -16,6 +16,14 @@ public struct CommandCenterProjector: Sendable {
     private let gsisBySleeper: [String: String]
     private let thisWeekLines: [String: TeamGameLine]
     private let averageImplied: Double?
+    /// Players listed Out or Doubtful this week, by team and position, with
+    /// their expected points a game, in id order.
+    private let sidelined: [SidelinedKey: [(id: String, expectedPoints: Double)]]
+
+    private struct SidelinedKey: Hashable {
+        let team: String
+        let position: Position?
+    }
 
     /// `leagueScale` defaults to one built from the context, once per projector.
     public init(context: LeagueContext, defense: DefenseLookup, leagueScale: LeagueScale? = nil) {
@@ -30,6 +38,21 @@ public struct CommandCenterProjector: Sendable {
         thisWeekLines = GameLines.week(context.schedule, week: context.currentWeek)
         let implied = thisWeekLines.values.compactMap(\.impliedTotal)
         averageImplied = implied.isEmpty ? nil : implied.reduce(0, +) / Double(implied.count)
+        var sidelined: [SidelinedKey: [(id: String, expectedPoints: Double)]] = [:]
+        for (gsis, report) in context.inSeason.practiceReports where report.designation == .out || report.designation == .doubtful {
+            guard let id = context.sleeperIDsByGSIS[gsis], let player = context.players[id],
+                  let team = context.nflTeam(of: id),
+                  let expectedPoints = Self.seasonExpectedPoints(context, gsis: gsis) else { continue }
+            sidelined[SidelinedKey(team: team, position: player.position), default: []].append((id, expectedPoints))
+        }
+        self.sidelined = sidelined.mapValues { $0.sorted { $0.id < $1.id } }
+    }
+
+    /// His mean full-PPR expected points a game this season, from the usage file.
+    private static func seasonExpectedPoints(_ context: LeagueContext, gsis: String) -> Double? {
+        guard let usage = context.inSeason.usage else { return nil }
+        let all = usage.weeks(for: gsis).compactMap(\.expectedPoints)
+        return all.isEmpty ? nil : all.reduce(0, +) / Double(all.count)
     }
 
     /// The inputs, or `nil` when the player is unknown to the pool.
@@ -69,6 +92,8 @@ public struct CommandCenterProjector: Sendable {
             }
         }
 
+        let teammatesOut = team.map { (sidelined[SidelinedKey(team: $0, position: position)] ?? []).filter { $0.id != id } } ?? []
+
         let opponent = team.flatMap { thisWeekLines[$0]?.opponent }
         let cell = defense.cell(defense: opponent, position: position)
         let average = defense.leagueAverage(position: position)
@@ -98,13 +123,15 @@ public struct CommandCenterProjector: Sendable {
             opponentAllowedPerGame: cell?.perGame,
             leagueAverageAllowed: cell?.perGame != nil ? average : nil,
             remainingOpponents: remaining,
+            priorSeasonPointsPerGame: context.priorSeasonPointsPerGame[id],
             designation: context.practiceReport(sleeperID: id)?.designation,
             teamImpliedPoints: team.flatMap { thisWeekLines[$0]?.impliedTotal },
             opponentImpliedPoints: opponent.flatMap { thisWeekLines[$0]?.impliedTotal },
             averageImpliedPoints: averageImplied,
             defenseMatchup: position == .def ? defense.defenseAgainst(offense: opponent) : nil,
             positionAverage: position == .def ? defense.defenseByOffense.leagueAverage[.def] : nil,
-            usageLoaded: context.inSeason.usage != nil
+            usageLoaded: context.inSeason.usage != nil,
+            teammatesOutExpectedPoints: teammatesOut.isEmpty ? nil : teammatesOut.reduce(0) { $0 + $1.expectedPoints }
         )
     }
 

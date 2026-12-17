@@ -80,7 +80,7 @@ export function SitStartScreen() {
               <CoverageNote text="Projections are unavailable right now, so this basis values nobody." />
             )}
             {model.basis === 'commandCenter' && (
-              <CoverageNote text="Command Center: this season regressed toward last season or his expected points (8 games to even), times a usage trend from expected points, the matchup from defense-vs-position, the team total from the betting lines and the injury report. Its own number, never blended with Rotowire's." />
+              <CoverageNote text="Command Center: this season regressed toward a blend of last season and his expected points (8 games to even), pulled halfway to his expected points, plus a share of a sidelined teammate's (QB and RB), the matchup from defense-vs-position, the team total from the betting lines and the injury report. Its own number, never blended with Rotowire's." />
             )}
             <CoverageNote text={SitStartModel.modelBasisNote} />
           </AboutThisData>

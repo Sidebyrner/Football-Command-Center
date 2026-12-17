@@ -59,6 +59,9 @@ public struct CommandCenterInputs: Hashable, Sendable {
     /// one, no xFP is no evidence he's a backup, so the replacement line is
     /// used whole.
     public let usageLoaded: Bool
+    /// Full-PPR expected points a game of his same-position teammates listed
+    /// Out or Doubtful this week, summed. Read only with `ProjectionTuning.roleBump`.
+    public let teammatesOutExpectedPoints: Double?
 
     public init(
         position: Position?,
@@ -82,7 +85,8 @@ public struct CommandCenterInputs: Hashable, Sendable {
         averageImpliedPoints: Double? = nil,
         defenseMatchup: (allowed: Double, average: Double)? = nil,
         positionAverage: Double? = nil,
-        usageLoaded: Bool = true
+        usageLoaded: Bool = true,
+        teammatesOutExpectedPoints: Double? = nil
     ) {
         self.position = position
         self.thisSeasonPointsPerGame = thisSeasonPointsPerGame
@@ -106,6 +110,7 @@ public struct CommandCenterInputs: Hashable, Sendable {
         self.defenseMatchup = defenseMatchup
         self.positionAverage = positionAverage
         self.usageLoaded = usageLoaded
+        self.teammatesOutExpectedPoints = teammatesOutExpectedPoints
     }
 
     public static func == (lhs: CommandCenterInputs, rhs: CommandCenterInputs) -> Bool {
@@ -133,6 +138,7 @@ public struct CommandCenterInputs: Hashable, Sendable {
             && lhs.defenseMatchup?.average == rhs.defenseMatchup?.average
             && lhs.positionAverage == rhs.positionAverage
             && lhs.usageLoaded == rhs.usageLoaded
+            && lhs.teammatesOutExpectedPoints == rhs.teammatesOutExpectedPoints
     }
 
     public func hash(into hasher: inout Hasher) {
@@ -174,12 +180,24 @@ public struct ProjectionTuning: Hashable, Sendable {
     public var qbRegressionGames: Double?
     /// Apply the recent-vs-season usage multiplier.
     public var usageFactor: Bool
+    /// QB, RB, WR and TE only: keep last season as a prior all year, and when he
+    /// also has an xFP prior, use this share of last season and the rest of his
+    /// expected points. `nil` = last season alone, and only before this season
+    /// is the stats season.
+    public var lastSeasonPriorWeight: Double?
+    /// QB, RB, WR and TE: weight on (opponent allowed − average) ÷ average;
+    /// `nil` = `CommandCenterProjection.scheduleWeight`.
+    public var matchupWeight: Double?
+    /// This week only: the share of an Out/Doubtful same-position teammate's
+    /// expected points (league scoring) added to his. Missing position = none.
+    public var roleBump: [Position: Double]
 
     public init(
         replacementPriorScale: Double, specialistReplacementPriorScale: Double? = nil, xfpPriorMinWeeks: Int,
         regressionGames: Double, xfpBlend: Double, availability: [InjuryDesignation: Double],
         defenseMatchup: Bool, positionMeanPrior: Bool, teamTotalWeight: Double, defenseVegasWeight: Double,
-        inSeasonLastSeasonPrior: Bool, qbRegressionGames: Double? = nil, usageFactor: Bool
+        inSeasonLastSeasonPrior: Bool, qbRegressionGames: Double? = nil, usageFactor: Bool,
+        lastSeasonPriorWeight: Double? = nil, matchupWeight: Double? = nil, roleBump: [Position: Double] = [:]
     ) {
         self.replacementPriorScale = replacementPriorScale
         self.specialistReplacementPriorScale = specialistReplacementPriorScale
@@ -194,6 +212,9 @@ public struct ProjectionTuning: Hashable, Sendable {
         self.inSeasonLastSeasonPrior = inSeasonLastSeasonPrior
         self.qbRegressionGames = qbRegressionGames
         self.usageFactor = usageFactor
+        self.lastSeasonPriorWeight = lastSeasonPriorWeight
+        self.matchupWeight = matchupWeight
+        self.roleBump = roleBump
     }
 
     /// The formula before the 2026 tuning.
@@ -210,7 +231,25 @@ public struct ProjectionTuning: Hashable, Sendable {
     /// `.legacy`, at about the same average miss. Kickers keep the whole
     /// replacement line: the smaller prior was tuned on QB, RB, WR and TE, and
     /// left kickers 15 points a week low on 2026's training weeks.
+    ///
+    /// December 2026 autoresearch (autoresearch/REPORT.md): QB/RB/WR/TE half
+    /// the way to expected points (was 25%), last season kept as a prior all
+    /// year and blended 50/50 with expected points, no usage multiplier, and
+    /// 0.6 on the implied team total (was 1). Dev 2025 MAE 4.9724 → 4.8203;
+    /// holdout 2026 weeks 1–13 5.0326 → 4.8810. Round 2: matchup weight 0.25
+    /// (was 0.5) and the QB/RB role bump; dev 4.8203 → 4.7942, not yet checked
+    /// on held-out weeks. Kickers and defenses unchanged.
     public static let shipping = ProjectionTuning(
+        replacementPriorScale: 0.2, specialistReplacementPriorScale: 1, xfpPriorMinWeeks: 3,
+        regressionGames: 8, xfpBlend: 0.5,
+        availability: [.out: 0, .doubtful: 1, .questionable: 0.9],
+        defenseMatchup: false, positionMeanPrior: true, teamTotalWeight: 0.6, defenseVegasWeight: 1,
+        inSeasonLastSeasonPrior: false, usageFactor: false, lastSeasonPriorWeight: 0.5,
+        matchupWeight: 0.25, roleBump: [.qb: 0.25, .rb: 0.25]
+    )
+
+    /// `.shipping` before the December 2026 autoresearch run.
+    public static let preAutoresearch = ProjectionTuning(
         replacementPriorScale: 0.2, specialistReplacementPriorScale: 1, xfpPriorMinWeeks: 3,
         regressionGames: 8, xfpBlend: 0.25,
         availability: [.out: 0, .doubtful: 1, .questionable: 0.9],
@@ -236,21 +275,23 @@ public struct ProjectionFactor: Hashable, Sendable, Identifiable {
 ///
 ///     pace     = w × robust + (1 − w) × prior,  w = games / (games + 8)
 ///     robust   = mean(clamp(week, median ± max(|median|, 10)))   (3+ games; else the plain mean)
-///     prior    = last season's pts/gm (before this season is the stats season), else
-///                xFP/gm × leagueScale(pos)   (priorSource .xfp, 3+ weeks of xFP), else
-///                0.2 × the replacement line (kickers, or no usage file: the whole line), else
-///                the position's league average (team defenses)
-///     pace     = 0.75 × pace + 0.25 × xFP/gm × leagueScale(pos)   (when he has xFP)
+///     prior    = QB RB WR TE: 0.5 × last season's pts/gm + 0.5 × xFP/gm × leagueScale(pos)
+///                  when he has both (3+ weeks of xFP), else whichever he has;
+///                otherwise 0.2 × the replacement line (kickers, or no usage file: the whole line),
+///                else the position's league average (team defenses)
+///     pace     = 0.5 × pace + 0.5 × xFP/gm × leagueScale(pos)   (when he has xFP)
 ///     leagueScale(pos) = Σ league pts ÷ Σ xFP, every player-week at the position this season
-///     usage    = clamp(recent xFP / season xFP, 0.8 … 1.2)
-///     schedule = clamp(1 + 0.5 × (allowed − average) / average, 0.75 … 1.25)
-///     game     = clamp(1 + (team implied − average) / average, 0.75 … 1.25)        (QB RB WR TE …)
-///              = clamp(1 + (average − opponent implied) / average, 0.75 … 1.25)   (team defenses)
+///     role     = 0.25 × the xFP/gm × leagueScale of teammates at his position
+///                listed Out or Doubtful this week   (QB and RB only; else 0)
+///     schedule = clamp(1 + 0.25 × (allowed − average) / average, 0.75 … 1.25)   (K and DEF: 0.5)
+///     game     = clamp(1 + 0.6 × (team implied − average) / average, 0.75 … 1.25)   (QB RB WR TE)
+///              = clamp(1 + (average − opponent implied) / average, 0.75 … 1.25)     (team defenses)
 ///     status   = 0 when Out, 0.9 when Questionable on the injury report, else 1
-///     weekly   = pace × usage × schedule(this opponent) × game × status
-///     ROS/gm   = pace × usage × mean(schedule(each remaining opponent))
+///     weekly   = (pace + role) × schedule(this opponent) × game × status
+///     ROS/gm   = pace × mean(schedule(each remaining opponent))
 ///
-/// These are `ProjectionTuning.shipping`; `.legacy` is the formula before them.
+/// These are `ProjectionTuning.shipping`; `.preAutoresearch` is the formula
+/// before the December 2026 autoresearch run, `.legacy` the one before 2026's tuning.
 ///
 /// xFP is nflverse/ffopportunity `total_fantasy_points_exp`, full-PPR units,
 /// so it is only ever used as a level after the league scale converts it.
@@ -300,10 +341,12 @@ public struct CommandCenterProjection: Hashable, Sendable {
 
         // Prior: last season, else his expected points in league scoring, else
         // (a share of) the replacement line, else the position average.
+        let skill = inputs.position == .qb || inputs.position == .rb || inputs.position == .wr || inputs.position == .te
+        let blendWeight = skill ? tuning.lastSeasonPriorWeight : nil
         let lastSeason = inputs.lastSeasonPointsPerGame
-            ?? (tuning.inSeasonLastSeasonPrior ? inputs.priorSeasonPointsPerGame : nil)
+            ?? (tuning.inSeasonLastSeasonPrior || blendWeight != nil ? inputs.priorSeasonPointsPerGame : nil)
         let xfpPrior: (prior: Double, xfp: Double, scale: Double)? = {
-            guard priorSource == .xfp, lastSeason == nil,
+            guard priorSource == .xfp, lastSeason == nil || blendWeight != nil,
                   inputs.expectedPointsWeeks >= tuning.xfpPriorMinWeeks,
                   let xfp = inputs.expectedPointsSeason, let scale = inputs.leagueScale, scale > 0
             else { return nil }
@@ -317,8 +360,15 @@ public struct CommandCenterProjection: Hashable, Sendable {
         let replacementName = replacementScale == 1
             ? "the replacement line" : String(format: "%.0f%% of the replacement line", replacementScale * 100)
         let meanPrior = tuning.positionMeanPrior ? inputs.positionAverage : nil
-        let prior = lastSeason ?? xfpPrior?.prior ?? replacementPrior ?? meanPrior
+        let blended: Double? = {
+            guard let w = blendWeight, let last = lastSeason, let x = xfpPrior else { return nil }
+            return w * last + (1 - w) * x.prior
+        }()
+        let prior = blended ?? lastSeason ?? xfpPrior?.prior ?? replacementPrior ?? meanPrior
         let priorLabel: String = {
+            if blended != nil, let w = blendWeight, let last = lastSeason, let x = xfpPrior {
+                return String(format: "%.0f%% last season's %.1f, %.0f%% his expected points %.1f", w * 100, last, (1 - w) * 100, x.prior)
+            }
             if lastSeason != nil { return "last season" }
             if let x = xfpPrior { return String(format: "his expected points, %.1f × league scale %.2f", x.xfp, x.scale) }
             if replacementPrior != nil { return replacementName }
@@ -364,7 +414,9 @@ public struct CommandCenterProjection: Hashable, Sendable {
         case let (nil, prior?):
             pace = prior
             let detail: String
-            if lastSeason != nil {
+            if blended != nil {
+                detail = String(format: "no games yet this season — %.1f (%@)", prior, priorLabel)
+            } else if lastSeason != nil {
                 detail = String(format: "no games yet this season — last season's %.1f", prior)
             } else if xfpPrior != nil {
                 detail = String(format: "no games yet this season — %.1f (%@)", prior, priorLabel)
@@ -401,16 +453,29 @@ public struct CommandCenterProjection: Hashable, Sendable {
                 name: "Usage", value: usage,
                 detail: String(format: "expected points last 4 (%.1f) against the season (%.1f)", recent, season)
             ))
-        } else {
+        } else if tuning.usageFactor {
             factors.append(ProjectionFactor(name: "Usage", value: 1, detail: "no expected-points data — no adjustment"))
         }
 
+        // This week only: a share of the expected points a sidelined same-position teammate leaves behind.
+        var roleBump = 0.0
+        let bumpShare = inputs.position.flatMap { tuning.roleBump[$0] } ?? 0
+        if bumpShare > 0, let freed = inputs.teammatesOutExpectedPoints, freed > 0,
+           let scale = inputs.leagueScale, scale > 0 {
+            roleBump = bumpShare * freed * scale
+            factors.append(ProjectionFactor(
+                name: "Role", value: roleBump,
+                detail: String(format: "this week, %.0f%% of the %.1f expected points a game of teammates at his position listed Out or Doubtful", bumpShare * 100, freed * scale)
+            ))
+        }
+
+        let matchupWeight = skill ? tuning.matchupWeight ?? scheduleWeight : scheduleWeight
         func clamped(_ value: Double) -> Double {
             min(max(value, scheduleBounds.lowerBound), scheduleBounds.upperBound)
         }
         func schedule(allowed: Double, average: Double) -> Double {
             guard average > 0 else { return 1 }
-            return clamped(1 + scheduleWeight * (allowed - average) / average)
+            return clamped(1 + matchupWeight * (allowed - average) / average)
         }
 
         var thisWeek = 1.0
@@ -465,7 +530,7 @@ public struct CommandCenterProjection: Hashable, Sendable {
         }
 
         return CommandCenterProjection(
-            weekly: roundHalfUp(pace * usage * thisWeek * environment * availability, places: 1),
+            weekly: roundHalfUp((pace + roleBump) * usage * thisWeek * environment * availability, places: 1),
             restOfSeasonPerGame: roundHalfUp(pace * usage * restOfSeasonSchedule, places: 1),
             pace: roundHalfUp(pace, places: 2),
             factors: factors,
