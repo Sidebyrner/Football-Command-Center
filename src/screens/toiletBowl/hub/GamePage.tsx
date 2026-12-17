@@ -11,6 +11,9 @@ import type { BowlGame } from '@core/toiletBowl/games'
 import { FaceoffBoard } from './FaceoffBoard'
 import { useLive, type FeedItem } from './live/LiveLayer'
 import { TeamPulseFx } from './live/Pulse'
+import { LiveField } from './live/Field'
+import { Momentum } from './live/Momentum'
+import { Walkout } from './live/Walkout'
 import { RollingScore, ShareBar, TeamBadges } from './Scorebug'
 import {
   formatKickoff, gameStatus, projectedScores, hrefFor, identity, playedFor, pts, seedLabel, statusText, transitionName, useOnce, useReducedMotion,
@@ -84,7 +87,10 @@ export function GamePage({ state, data, game, go, projected, children }: {
         )}
       </header>
 
+      {status === 'upcoming' && game.teams.length === 2 && <Walkout state={state} data={data} game={game} />}
       {status === 'final' && <FinalWhistle state={state} game={game} margin={margin} />}
+      {status === 'live' && <LiveField state={state} data={data} game={game} />}
+      {started && game.teams.length === 2 && <Momentum state={state} data={data} game={game} />}
 
       {game.legs && game.legs.length > 0 && (
         <section className="card hub-panel" aria-labelledby="hub-series-title">

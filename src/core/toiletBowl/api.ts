@@ -66,6 +66,11 @@ export interface BowlWeek {
   inProgress?: boolean
   /** The week's big moments so far, newest first (lead changes, the Toilet Bowl's escape and flush, milestones). */
   moments?: Moment[]
+  /**
+   * Each game's score through the week, for the momentum chart:
+   * `[time, score of game.teams[0], score of game.teams[1]]`, a point whenever a score changed.
+   */
+  momentum?: Record<string, number[][]>
   /** Every game this week: Sleeper's bracket games, the Toilet Bowl and, in Bowl Week, the Plunger Bowl. */
   games: BowlGame[]
   /** Teams with no game this week. */

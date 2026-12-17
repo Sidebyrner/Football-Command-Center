@@ -1,0 +1,133 @@
+/* MARK: The live field */
+.hub-field-panel { display: flex; flex-direction: column; gap: var(--space-s); }
+.hub-field-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-s); }
+.hub-field-legend { display: flex; flex-wrap: wrap; gap: var(--space-m); list-style: none; margin: 0; padding: 0; font-size: 0.8125rem; color: var(--text-2); }
+.hub-field-legend li { display: inline-flex; align-items: center; gap: 6px; }
+.hub-field-legend i { width: 12px; height: 12px; border-radius: 50%; box-shadow: 0 0 0 1px var(--stroke); }
+
+.hub-field-games { display: flex; gap: var(--space-xs); overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; scroll-snap-type: x proximity; }
+.hub-field-games::-webkit-scrollbar { display: none; }
+.hub-field-game {
+  flex: none; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-height: 44px; padding: 6px 12px;
+  border: 0.5px solid var(--stroke); border-radius: 12px; background: var(--card); color: var(--text); font: inherit; cursor: pointer; scroll-snap-align: start;
+}
+.hub-field-game b { font: 800 1rem/1.1 var(--hub-num); font-variant-numeric: tabular-nums; }
+.hub-field-game span { font-size: 0.75rem; color: var(--text-2); }
+.hub-field-game[aria-pressed='true'] { background: var(--c-deep); border-color: transparent; color: var(--c-on); }
+.hub-field-game[aria-pressed='true'] span { color: var(--c-on); opacity: 0.85; }
+.hub-field-game:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+.hub-field-stage {
+  position: relative; aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden;
+  background: radial-gradient(120% 90% at 50% 30%, #1d3a26, #0b1210);
+}
+@media (max-width: 600px) { .hub-field-stage { aspect-ratio: 4 / 3; } }
+.hub-field-svg, .hub-field-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.hub-field-canvas { opacity: 0; transition: opacity 400ms ease-out; }
+.hub-field-stage[data-ready] .hub-field-canvas { opacity: 1; }
+.hub-field-stage[data-ready] .hub-field-svg { visibility: hidden; transition: visibility 0s 400ms; }
+
+.hub-fsvg-grass { fill: #2c6637; }
+.hub-fsvg-line { stroke: rgba(255, 255, 255, 0.85); stroke-width: 0.25; }
+.hub-fsvg-zone { fill: rgba(255, 255, 255, 0.9); font: 800 6px system-ui, sans-serif; text-anchor: middle; dominant-baseline: middle; }
+.hub-fsvg-red { fill: rgba(255, 59, 59, 0.22); }
+.hub-fsvg-los { stroke: #3b82f6; stroke-width: 0.6; }
+.hub-fsvg-gain { stroke: #facc15; stroke-width: 0.6; }
+.hub-fsvg-ball { fill: #7a3e1d; stroke: #fff; stroke-width: 0.3; }
+.hub-fsvg-arrow { fill: none; stroke-width: 1; stroke-linecap: round; }
+
+/* The scene's lower third. Text on a dark plate, whatever the field shows behind. */
+.hub-field-caption {
+  position: absolute; left: 10px; right: 10px; bottom: 10px; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: 'name pts skip' 'line pts skip';
+  align-items: center; column-gap: 12px; padding: 8px 8px 8px 14px; border-radius: 12px;
+  background: rgba(8, 12, 10, 0.82); color: #fff; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  animation: hub-field-caption-in 360ms var(--hub-spring) both;
+}
+.hub-field-caption-name { grid-area: name; font: 800 1.125rem/1.1 var(--hub-num); }
+.hub-field-caption-line { grid-area: line; font-size: 0.875rem; color: #e5e7eb; }
+.hub-field-caption-pts { grid-area: pts; align-self: center; font: 800 1.75rem/1 var(--hub-num); color: #fff; }
+@media (max-width: 600px) {
+  .hub-field-caption { left: 6px; right: 6px; bottom: 6px; padding: 4px 4px 4px 10px; column-gap: 8px; }
+  .hub-field-caption-name { font-size: 1rem; }
+  .hub-field-caption-line { font-size: 0.8125rem; }
+  .hub-field-caption-pts { font-size: 1.375rem; }
+}
+.hub-field-caption-pts.hub-down { color: #fecaca; }
+.hub-field-caption-name, .hub-field-caption-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hub-field-tag {
+  position: absolute; top: 8px; left: 8px; padding: 3px 8px; border-radius: 999px; background: rgba(8, 12, 10, 0.78); color: #e5e7eb;
+  font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.02em; animation: hub-fade 300ms ease-out both;
+}
+.hub-field-skip {
+  grid-area: skip; justify-self: end; min-height: 44px; min-width: 44px; padding: 4px 12px; border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.5); background: transparent; color: #fff; font: inherit; font-size: 0.8125rem; font-weight: 600; cursor: pointer;
+}
+.hub-field-skip:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+@keyframes hub-field-caption-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+
+.hub-field-status { display: flex; flex-wrap: wrap; gap: 4px var(--space-m); margin: 0; font-size: 0.875rem; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.hub-field-status span:first-child { color: var(--text); font-weight: 600; }
+.hub-field-red { color: var(--text); font-weight: 600; }
+.hub-field-red::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: #e11d48; vertical-align: 1px; }
+
+.hub-fly-chip { position: fixed; z-index: 58; margin: 0; padding: 2px 8px; border-radius: 999px; background: rgba(8, 12, 10, 0.88); pointer-events: none; }
+
+/* MARK: Momentum */
+.hub-momentum { position: relative; }
+.hub-mo-chart { display: block; width: 100%; height: 150px; overflow: visible; }
+.hub-mo-zero { stroke: var(--text-3); stroke-width: 1; stroke-dasharray: 3 3; }
+.hub-mo-line { fill: none; stroke: var(--text); stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.hub-mo-a { fill: color-mix(in srgb, var(--c) 55%, transparent); }
+.hub-mo-b { fill: color-mix(in srgb, var(--text-2) 35%, transparent); }
+.hub-mo-label { font-size: 0.75rem; color: var(--text-2); display: flex; justify-content: space-between; gap: var(--space-s); }
+.hub-mo-marks { position: absolute; inset: 0; pointer-events: none; }
+.hub-mo-mark {
+  position: absolute; width: 28px; height: 28px; margin: -14px 0 0 -14px; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; pointer-events: auto;
+}
+.hub-mo-mark::after { content: ''; position: absolute; inset: 8px; border-radius: 50%; background: var(--c, var(--accent)); box-shadow: 0 0 0 2px var(--card); }
+.hub-mo-mark[aria-pressed='true']::after { inset: 5px; }
+.hub-mo-mark:focus-visible { outline: 3px solid var(--accent); outline-offset: 0; }
+.hub-mo-note { margin: var(--space-xs) 0 0; font-size: 0.875rem; min-height: 1.3em; }
+.hub-mo-summary { margin: var(--space-xs) 0 0; font-size: 0.8125rem; color: var(--text-2); }
+
+/* MARK: Pregame walkout */
+.hub-walkout {
+  position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-l);
+  padding: var(--space-xl) var(--space-l); background: var(--c-deep); color: var(--c-on); overflow: hidden;
+  animation: hub-wo-in 300ms ease-out both, hub-wo-out 420ms ease-in 6100ms forwards;
+}
+.hub-walkout::before {
+  content: ''; position: absolute; inset: -20%; background: repeating-linear-gradient(115deg, transparent 0 40px, color-mix(in srgb, var(--c) 18%, transparent) 40px 42px);
+  animation: hub-wo-drift 7s linear both;
+}
+.hub-wo-title { position: relative; margin: 0; font: 800 clamp(2rem, 8vw, 4rem)/0.95 var(--hub-num); color: var(--c-hi); text-align: center; animation: hub-wo-stamp 520ms var(--hub-spring) 150ms both; }
+.hub-wo-stakes { position: relative; margin: 0; max-width: 40ch; text-align: center; font-weight: 600; animation: hub-fade 400ms ease-out 650ms both; }
+.hub-wo-teams { position: relative; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: var(--space-m); width: min(720px, 100%); }
+.hub-wo-team { display: flex; flex-direction: column; min-width: 0; }
+.hub-wo-team:first-child { animation: hub-wo-left 600ms var(--hub-spring) 800ms both; }
+.hub-wo-team:last-child { align-items: flex-end; text-align: right; animation: hub-wo-right 600ms var(--hub-spring) 800ms both; }
+.hub-wo-seed { font: 600 1rem var(--hub-num); opacity: 0.85; }
+.hub-wo-name { font: 800 clamp(1.25rem, 5vw, 2.25rem)/1 var(--hub-num); color: #fff; overflow-wrap: anywhere; }
+.hub-wo-v { font: 800 1.25rem var(--hub-num); opacity: 0.8; animation: hub-fade 300ms ease-out 1300ms both; }
+.hub-wo-cards { position: relative; display: grid; grid-template-columns: 1fr auto 1fr; gap: 4px var(--space-s); width: min(720px, 100%); max-height: 40vh; overflow: hidden; list-style: none; margin: 0; padding: 0; perspective: 800px; }
+.hub-wo-card { display: contents; }
+.hub-wo-card > span { padding: 4px 8px; border-radius: 8px; background: color-mix(in srgb, #fff 9%, transparent); font-size: 0.875rem; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; backface-visibility: hidden; animation: hub-wo-flip 460ms var(--hub-spring) both; animation-delay: calc(1500ms + var(--i) * 200ms); }
+.hub-wo-card > span:nth-child(2) { background: none; font: 800 0.875rem var(--hub-num); color: var(--c-hi); text-align: center; }
+.hub-wo-card > span:last-child { text-align: right; }
+.hub-wo-skip {
+  position: absolute; top: max(16px, env(safe-area-inset-top)); right: 16px; min-height: 44px; min-width: 44px; padding: 0 16px; border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--c-on) 60%, transparent); background: transparent; color: var(--c-on); font: inherit; font-weight: 600; cursor: pointer;
+}
+.hub-wo-skip:focus-visible { outline: 3px solid var(--c-on); outline-offset: 2px; }
+@keyframes hub-wo-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes hub-wo-out { to { opacity: 0; visibility: hidden; } }
+@keyframes hub-wo-drift { from { transform: translateX(-60px); } to { transform: translateX(60px); } }
+@keyframes hub-wo-stamp { from { opacity: 0; transform: scale(1.6); letter-spacing: 0.08em; } to { opacity: 1; transform: none; } }
+@keyframes hub-wo-left { from { opacity: 0; transform: translateX(-40px); } to { opacity: 1; transform: none; } }
+@keyframes hub-wo-right { from { opacity: 0; transform: translateX(40px); } to { opacity: 1; transform: none; } }
+@keyframes hub-wo-flip { from { opacity: 0; transform: rotateX(-90deg); } to { opacity: 1; transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .hub-field-caption { animation: hub-fade 200ms ease-out both; }
+  .hub-walkout, .hub-walkout::before, .hub-wo-title, .hub-wo-team, .hub-wo-card > span { animation: none !important; }
+}

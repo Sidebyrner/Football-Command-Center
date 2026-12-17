@@ -88,6 +88,10 @@ describe('live moments', () => {
     const moments = second.weekData[17]!.moments!
     expect(moments.find((m) => m.kind === 'lead')).toMatchObject({ gameID: '17-championship-6', rosterID: 3, title: 'Team 3 take the lead', detail: '95.0 – 80.0 over Team 8' })
     expect(moments.find((m) => m.kind === 'milestone' && m.playerID === qb(3))).toMatchObject({ title: 'QB 3 reaches 40' })
+    // The momentum line gains a point for the new score, in the game's team order.
+    const game = second.weekData[17]!.games.find((g) => g.id === '17-championship-6')!
+    const line = second.weekData[17]!.momentum!['17-championship-6']!
+    expect(line.at(-1)).toEqual([LIVE + 60_000, ...game.teams.map((r) => game.score[r])])
 
     // Nothing changed: no new moments, and nothing written.
     clearBowlCache()
@@ -101,6 +105,7 @@ describe('live moments', () => {
     const later = await state(store, Date.parse('2027-01-02T12:00:00Z'))
     expect(later.weekData[17]!.inProgress).toBeUndefined()
     expect(later.weekData[17]!.moments).toEqual(moments)
+    expect(later.weekData[17]!.momentum!['17-championship-6']).toEqual(line)
   })
 
   it('sends the league’s scoring and each player’s ESPN id', async () => {

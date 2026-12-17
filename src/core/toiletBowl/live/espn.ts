@@ -53,6 +53,8 @@ export interface NflGame {
   /** ESPN team id → Sleeper code, for reading plays. */
   teamIDs: Record<string, string>
   score: Record<string, number>
+  /** Each team's colour, "#0080c6", when ESPN gives one. */
+  colors?: Record<string, string>
   state: NflGameState
   period?: number
   /** "8:41 - 3rd", "Final", "Sun 1:00 PM". */
@@ -100,6 +102,7 @@ export function parseScoreboard(raw: unknown): NflGame[] | undefined {
     if (!event || !comp || !eventID || !Array.isArray(comp.competitors)) return undefined
     const teamIDs: Record<string, string> = {}
     const score: Record<string, number> = {}
+    const colors: Record<string, string> = {}
     let home: string | undefined
     let away: string | undefined
     for (const c of comp.competitors) {
@@ -111,6 +114,8 @@ export function parseScoreboard(raw: unknown): NflGame[] | undefined {
       const code = sleeperTeam(abbr)
       teamIDs[id] = code
       score[code] = num(competitor.score) ?? 0
+      const color = str(team?.color)
+      if (color && /^[0-9a-f]{6}$/i.test(color)) colors[code] = `#${color.toLowerCase()}`
       if (competitor.homeAway === 'home') home = code
       else if (competitor.homeAway === 'away') away = code
     }
@@ -138,6 +143,7 @@ export function parseScoreboard(raw: unknown): NflGame[] | undefined {
     }
     games.push({
       eventID, home, away, teamIDs, score, state,
+      colors: Object.keys(colors).length ? colors : undefined,
       period: num(status?.period),
       detail: str(type?.shortDetail) ?? str(type?.detail),
       kickoff: time(comp.date) ?? time(event.date),
