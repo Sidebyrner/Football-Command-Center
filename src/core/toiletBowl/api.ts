@@ -92,10 +92,40 @@ export interface BowlState {
   badges: Partial<Record<BadgeTitle, HallTeam>>
   /** The signed-in manager's team, when the request carried a valid link token. */
   you?: number
+  /** The hub's saved copy of the signed-in manager's roster. */
+  yourCopy?: YourCopy
+  /** Sleeper isn't answering: the hub is working from the league as Sleeper last sent it, at `since`. */
+  sleeperDown?: { since: number }
   /** Present only for the admin. */
-  admin?: { emails: Record<number, string> }
+  admin?: { emails: Record<number, string>; copies?: Record<number, CopySummary> }
   /** No commissioner password yet: the page offers to set one. */
   needsAdminSetup?: boolean
+}
+
+/**
+ * The hub's copy of a manager's roster. It follows Sleeper until the team's
+ * roster locks (`locksAt`, then `lockedAt`); from then on it's the team the hub
+ * manages, whatever happens in Sleeper.
+ */
+export interface YourCopy {
+  players: BowlPlayer[]
+  /** Last written: when Sleeper's roster last changed it, or when it locked. */
+  savedAt: number
+  /** When the manager said it's their team. */
+  confirmedAt?: number
+  /** When it stops following Sleeper, while that's still ahead. */
+  locksAt?: number
+  lockedAt?: number
+  /** The hub runs this team's lineup in at least one week; otherwise it's set in Sleeper. */
+  hubRun: boolean
+}
+
+/** One team's copy, for the commissioner's list. */
+export interface CopySummary {
+  savedAt: number
+  confirmedAt?: number
+  lockedAt?: number
+  count: number
 }
 
 export type AdminAction =

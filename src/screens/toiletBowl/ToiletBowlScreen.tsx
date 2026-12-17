@@ -21,6 +21,7 @@ import { PlayerRow } from './hub/PlayerRow'
 import { Scorebug, TeamBadges } from './hub/Scorebug'
 import { formatKickoff, hrefFor, useHubFonts, useHubRoute, type HubRoute } from './hub/shared'
 import { Standings } from './hub/Standings'
+import { SleeperLink, TeamCopyCard } from './hub/TeamCopy'
 import './toiletBowl.css'
 import './hub/hub.css'
 
@@ -65,14 +66,24 @@ export function ToiletBowlScreen() {
     : null
   const sleeperNote = you?.sleeperGame && !data.stampedAt ? (
     <Callout tone="caution">
-      <p className="t-body" style={{ margin: 0 }}>
-        You play {you.sleeperGame} in Sleeper in week {week}. Set that lineup in Sleeper; the hub follows it.
-      </p>
+      <div className="hub-sleeper-note">
+        <p className="t-body" style={{ margin: 0 }}>
+          You play {you.sleeperGame} in Sleeper in week {week}. Set that lineup in Sleeper; the hub follows it.
+        </p>
+        <SleeperLink leagueID={state.leagueID} />
+      </div>
     </Callout>
   ) : null
   const banners = (
     <>
       {error && <InlineErrorBanner message={error} />}
+      {state.sleeperDown && (
+        <Callout tone="caution">
+          <p className="t-body" style={{ margin: 0 }}>
+            <strong>Sleeper isn’t answering.</strong> The hub is working from the league as Sleeper last sent it, at {formatKickoff(state.sleeperDown.since)}. Lineups still save here; scores catch up when Sleeper is back.
+          </p>
+        </Callout>
+      )}
       {notice && state.you === undefined && (
         <Callout tone="caution"><p className="t-body" style={{ margin: 0 }}>{notice}</p></Callout>
       )}
@@ -134,7 +145,12 @@ export function ToiletBowlScreen() {
 
       {view === 'team' ? (
         state.you !== undefined
-          ? <MyTeam state={state} data={data} rosterID={state.you} projections={projected} onSaved={reload} go={go} />
+          ? (
+            <>
+              <TeamCopyCard state={state} onChange={reload} />
+              <MyTeam state={state} data={data} rosterID={state.you} projections={projected} onSaved={reload} go={go} />
+            </>
+          )
           : <p className="t-body hub-empty">Sign in below to manage your team. Your sign-in link comes from the commissioner’s list.</p>
       ) : view === 'standings' ? <Standings state={state} go={go} /> : (
         <>
@@ -511,7 +527,10 @@ function AdminEmails({ state, teamIDs, name, run }: { state: BowlState; teamIDs:
       <p className="t-meta muted" style={{ margin: 0 }}>A manager can only get a sign-in link for the email listed here. You can also copy a team’s link and text it to them.</p>
       {teamIDs.map((r) => (
         <div key={r} className="bowl-admin-row">
-          <label className="t-body" htmlFor={`bowl-email-${r}`}>{name(r)}</label>
+          <label className="t-body" htmlFor={`bowl-email-${r}`}>
+            {name(r)}
+            <span className="t-meta muted bowl-copy-status">{copyStatus(state.admin?.copies?.[r])}</span>
+          </label>
           <input id={`bowl-email-${r}`} type="email" value={emails[r] ?? ''} onChange={(e) => setEmails({ ...emails, [r]: e.target.value })} placeholder="email" />
           <button type="button" className="button" onClick={() => void copyLink(r)}>Copy link</button>
           <button type="button" className="button" onClick={() => void run(`Old links for ${name(r)} stopped working.`, () => bowlAPI.admin({ action: 'revoke', rosterID: r }))}>Revoke links</button>
@@ -521,6 +540,14 @@ function AdminEmails({ state, teamIDs, name, run }: { state: BowlState; teamIDs:
       <div><button type="button" className="button primary" onClick={() => void run('Emails saved.', () => bowlAPI.admin({ action: 'setEmails', emails }))}>Save emails</button></div>
     </fieldset>
   )
+}
+
+/** Where a team's saved copy stands, for the commissioner. */
+function copyStatus(c: NonNullable<NonNullable<BowlState['admin']>['copies']>[number] | undefined): string {
+  if (!c) return 'No saved team yet'
+  const parts = [c.confirmedAt ? `Confirmed ${formatKickoff(c.confirmedAt)}` : 'Not confirmed', `${c.count} players`]
+  if (c.lockedAt) parts.push('locked')
+  return parts.join(' · ')
 }
 
 function AdminWeeks({ state, name, run }: { state: BowlState; name: (r?: number) => string; run: Run }) {
