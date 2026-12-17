@@ -21,6 +21,7 @@ import { scoreSleeperStats } from '../../src/core/SleeperStatScoring'
 import { InjuryReportFile } from '../../src/core/InSeasonFiles'
 import { blocksStart, evaluateStart, startBadge } from '../../src/core/StartAvailability'
 import { detectMoments, mergeMoments, snapshotWeek, GAME_LENGTH_MS, type LiveSnapshot, type Moment } from '../../src/core/toiletBowl/moments'
+import { addReaction, isGameID, isReactionKind, reactionsSince, type Reaction, type ReactionRecord } from '../../src/core/toiletBowl/reactions'
 
 // MARK: - Dependencies
 
@@ -62,6 +63,8 @@ interface BowlConfig {
   emails: Record<number, string>
   /** Bumped to revoke a team's existing links. */
   tokenGen: Record<number, number>
+  /** The commissioner has turned reactions off. */
+  reactionsOff?: boolean
 }
 
 interface FrozenRosters {
@@ -134,7 +137,11 @@ const keys = {
   final: (week: number) => `final-${week}`,
   projections: (week: number) => `projections-${week}`,
   live: (week: number) => `live-${week}`,
+  reactions: (gameID: string) => `reactions-${gameID}`,
 }
+
+/** Games a light live read can ask about at once. */
+const LIVE_GAMES_MAX = 12
 
 /** A live week's last snapshot and the moments found so far. */
 interface LiveRecord {
@@ -806,6 +813,7 @@ async function buildState(deps: BowlDeps, now: number, viewer: { you?: number; a
     weeks: league.weeks,
     isVoid: config.isVoid,
     punishment: config.punishment,
+    reactionsOff: config.reactionsOff || undefined,
     frozenAt,
     teams: league.teams,
     rosters,
@@ -1051,6 +1059,44 @@ export async function handleBowl(request: Request, given: BowlDeps): Promise<Res
       return json({ ok: true })
     }
 
+    // A light read for open pages between full refreshes: new reactions for the
+    // games asked about, and the week's new moments. Nothing is rebuilt.
+    if (op === 'live' && request.method === 'GET') {
+      const week = Number(url.searchParams.get('week'))
+      const since = Number(url.searchParams.get('since')) || 0
+      const games = (url.searchParams.get('games') ?? '').split(',').filter(isGameID).slice(0, LIVE_GAMES_MAX)
+      if (!Number.isInteger(week) || week < 1 || week > 25) return json({ error: 'Unknown week.' }, 400)
+      const [record, ...reactionRecords] = await Promise.all([
+        deps.store.get<LiveRecord>(keys.live(week)),
+        ...games.map((g) => deps.store.get<ReactionRecord>(keys.reactions(g))),
+      ])
+      const reactions: Record<string, Reaction[]> = {}
+      games.forEach((g, i) => {
+        const fresh = reactionsSince(reactionRecords[i] as ReactionRecord | null, since)
+        if (fresh.length) reactions[g] = fresh
+      })
+      return json({
+        now,
+        reactionsOff: config.reactionsOff || undefined,
+        reactions,
+        moments: (record?.moments ?? []).filter((m) => m.at > since),
+      })
+    }
+
+    if (op === 'react' && request.method === 'POST') {
+      if (you === undefined) return json({ error: 'Sign in with your link to react.' }, 401)
+      if (config.reactionsOff) return json({ error: 'The commissioner has turned reactions off.' }, 403)
+      const { gameID, kind, target } = await body<{ gameID?: unknown; kind?: unknown; target?: unknown }>(request)
+      if (!isGameID(gameID) || !isReactionKind(kind) || typeof target !== 'number') return json({ error: 'Expected a game, one of the preset reactions and a team.' }, 400)
+      const league = await loadLeagueOrLast(deps)
+      const week = Number(gameID.split('-')[0])
+      if (!league.weeks.includes(week) || !league.teams[target]) return json({ error: 'Unknown game.' }, 400)
+      const result = addReaction(await deps.store.get<ReactionRecord>(keys.reactions(gameID)), { at: now, rosterID: you, kind, target })
+      if (!result.ok) return json({ error: result.error, retryAfter: result.retryAfter }, 429)
+      await deps.store.set(keys.reactions(gameID), result.record)
+      return json({ ok: true, reaction: result.reaction })
+    }
+
     if (op === 'admin' && request.method === 'POST') {
       if (!admin) return json({ error: 'Admin only.' }, 403)
       const action = await body<AdminAction>(request)
@@ -1076,6 +1122,9 @@ async function runAdmin(deps: BowlDeps, now: number, config: BowlConfig, a: Admi
     }
     case 'setVoid':
       await save({ ...config, isVoid: Boolean(a.isVoid) })
+      return { ok: true }
+    case 'setReactions':
+      await save({ ...config, reactionsOff: !a.on || undefined })
       return { ok: true }
     case 'setStakes': {
       const text = String(a.text ?? '').slice(0, 280).trim()

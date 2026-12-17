@@ -114,3 +114,50 @@ describe('live moments', () => {
     expect(s.espnIDs[qb(3)]).toBe('9003')
   })
 })
+
+describe('reactions', () => {
+  beforeEach(() => { clearBowlCache(); week17 = {} })
+
+  const call = (store: BowlStore, now: number, op: string, init: RequestInit = {}) =>
+    handleBowl(new Request(`https://example.test/.netlify/functions/toilet-bowl?op=${op}`, init), { store, fetch: sleeper(), now: () => now, env })
+  const admin = (store: BowlStore, now: number, action: unknown) =>
+    call(store, now, 'admin', { method: 'POST', headers: { 'x-bowl-admin': 'admin' }, body: JSON.stringify(action) })
+  const tokenFor = async (store: BowlStore, rosterID: number) => {
+    const { link } = await (await admin(store, LIVE, { action: 'link', rosterID })).json() as { link: string }
+    return new URL(link).searchParams.get('claim')!
+  }
+  const react = (store: BowlStore, now: number, token: string | undefined, body: unknown) =>
+    call(store, now, 'react', { method: 'POST', headers: token ? { authorization: `Bearer ${token}` } : {}, body: JSON.stringify(body) })
+
+  it('saves a preset reaction from a signed-in team and hands it out through the light live read', async () => {
+    const store = memoryStore()
+    const token = await tokenFor(store, 3)
+    expect((await react(store, LIVE, undefined, { gameID: '17-championship-6', kind: 'plunger', target: 8 })).status).toBe(401)
+    expect((await react(store, LIVE, token, { gameID: '17-championship-6', kind: 'free text', target: 8 })).status).toBe(400)
+    expect((await react(store, LIVE, token, { gameID: '99-nope', kind: 'fire', target: 8 })).status).toBe(400)
+
+    const ok = await react(store, LIVE, token, { gameID: '17-championship-6', kind: 'plunger', target: 8 })
+    expect(ok.status).toBe(200)
+    // Too soon after the last.
+    const again = await react(store, LIVE + 1000, token, { gameID: '17-championship-6', kind: 'fire', target: 8 })
+    expect(again.status).toBe(429)
+
+    const live = await (await call(store, LIVE + 2000, `live&week=17&games=17-championship-6,17-toilet&since=${LIVE - 1}`)).json() as { reactions: Record<string, { rosterID: number; kind: string; target: number }[]> }
+    expect(live.reactions['17-championship-6']).toEqual([expect.objectContaining({ rosterID: 3, kind: 'plunger', target: 8 })])
+    expect(live.reactions['17-toilet']).toBeUndefined()
+    // Only what's newer than `since`.
+    const later = await (await call(store, LIVE + 2000, `live&week=17&games=17-championship-6&since=${LIVE}`)).json() as { reactions: Record<string, unknown[]> }
+    expect(later.reactions).toEqual({})
+  })
+
+  it('stops when the commissioner turns reactions off', async () => {
+    const store = memoryStore()
+    const token = await tokenFor(store, 3)
+    await admin(store, LIVE, { action: 'setReactions', on: false })
+    expect((await react(store, LIVE, token, { gameID: '17-championship-6', kind: 'fire', target: 8 })).status).toBe(403)
+    const live = await (await call(store, LIVE, 'live&week=17&games=17-championship-6&since=0')).json() as { reactionsOff?: boolean }
+    expect(live.reactionsOff).toBe(true)
+    await admin(store, LIVE, { action: 'setReactions', on: true })
+    expect((await react(store, LIVE, token, { gameID: '17-championship-6', kind: 'fire', target: 8 })).status).toBe(200)
+  })
+})

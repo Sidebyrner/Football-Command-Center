@@ -9,7 +9,7 @@
  * Sleeper won't take their lineups. The server keeps the official copy.
  */
 import { useEffect, useRef, useState } from 'react'
-import { Award, CheckCircle2, ChevronRight, LogOut, Mail, ShieldCheck, Toilet } from 'lucide-react'
+import { Award, CheckCircle2, ChevronRight, LogOut, Mail, ShieldCheck, Toilet, Tv } from 'lucide-react'
 import type { BowlState, BowlWeek, LineupSource } from '@core/toiletBowl/api'
 import type { BowlGame } from '@core/toiletBowl/games'
 import { AboutThisData, Callout, ScreenSection, SegmentBar } from '@ui/components/Screen'
@@ -22,6 +22,7 @@ import { PlayerRow } from './hub/PlayerRow'
 import { Scorebug, TeamBadges } from './hub/Scorebug'
 import { formatKickoff, hrefFor, useHubFonts, useHubRoute, type HubRoute } from './hub/shared'
 import { Standings } from './hub/Standings'
+import { enterTv, TvMode } from './hub/TvMode'
 import { SleeperLink, TeamCopyCard } from './hub/TeamCopy'
 import './toiletBowl.css'
 import './hub/hub.css'
@@ -98,6 +99,16 @@ export function ToiletBowlScreen() {
     : undefined
   const focus = opened ? opened.teams : yourGame?.teams ?? []
 
+  if (route.view === 'tv') {
+    // TV mode reads every game's plays: the live week's, or the week the hub opens on.
+    const tvWeek = liveWeek ?? defaultWeek(state, false)
+    return (
+      <LiveLayer state={state} focus={state.weekData[tvWeek]?.games.flatMap((g) => g.teams) ?? []}>
+        <TvMode state={state} week={tvWeek} pin={route.pin} exit={() => go({ view: 'games' })} />
+      </LiveLayer>
+    )
+  }
+
   if (opened) {
     const mine = state.you !== undefined && opened.teams.includes(state.you)
     return (
@@ -142,6 +153,9 @@ export function ToiletBowlScreen() {
               onChange={setWeekKey}
               ariaLabel="Week"
             />
+          )}
+          {view === 'games' && data.games.some((g) => g.teams.length === 2) && (
+            <button type="button" className="hub-tool" onClick={() => enterTv(go)}><Tv size={16} aria-hidden /> TV mode</button>
           )}
         </div>
       </header>
@@ -614,6 +628,11 @@ function AdminRules({ state, run }: { state: BowlState; run: Run }) {
         <input type="checkbox" checked={state.isVoid}
           onChange={(e) => void run(e.target.checked ? 'Multi-week offer marked void.' : 'Multi-week offer restored.', () => bowlAPI.admin({ action: 'setVoid', isVoid: e.target.checked }))} />
         Void the multi-week offer (week {state.weeks[0]} decides it)
+      </label>
+      <label className="bowl-toggle t-body">
+        <input type="checkbox" checked={!state.reactionsOff}
+          onChange={(e) => void run(e.target.checked ? 'Reactions turned on.' : 'Reactions turned off.', () => bowlAPI.admin({ action: 'setReactions', on: e.target.checked }))} />
+        Let managers send reactions during games
       </label>
       <label className="t-meta muted" htmlFor="bowl-punishment">The punishment, shown on the hub</label>
       <textarea id="bowl-punishment" rows={2} maxLength={280} value={punishment} onChange={(e) => setPunishment(e.target.value)} />
