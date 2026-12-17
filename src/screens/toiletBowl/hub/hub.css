@@ -100,11 +100,9 @@
 .hub-faceoff .hub-share i { background: var(--c-hi); }
 .hub-verdict { margin: var(--space-s) 0 0; font-weight: 600; }
 
-.hub-game-cols { display: grid; gap: var(--space-l); grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); align-items: start; }
+.hub-game-cols { display: flex; flex-direction: column; gap: var(--space-l); }
 .hub-panel { display: flex; flex-direction: column; gap: var(--space-m); }
 .hub-h2 { margin: 0; font: 800 1.375rem/1 var(--hub-num); }
-.hub-lineups { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--space-l); }
-.hub-lineup-name { margin: 0 0 var(--space-xs); font-size: 0.9375rem; font-weight: 700; }
 .hub-slots { list-style: none; margin: 0; padding: 0; }
 .hub-slot { border-top: 0.5px solid var(--stroke); }
 .hub-moments { list-style: none; margin: 0; padding: 0; }
@@ -183,7 +181,6 @@ a.hub-node:focus-visible { outline: 3px solid var(--c); outline-offset: 2px; }
 .hub-places-pending { color: var(--text-2); }
 
 @media (max-width: 760px) {
-  .hub-game-cols { grid-template-columns: 1fr; }
   .hub-faceoff { padding: var(--space-l); }
   /* Both scores side by side; the kickoff line gets its own row so the names keep their width. */
   .hub-sides { grid-template-columns: 1fr 1fr; grid-template-areas: 'a b' 'mid mid'; row-gap: var(--space-s); }
@@ -245,20 +242,8 @@ a.hub-node:focus-visible { outline: 3px solid var(--c); outline-offset: 2px; }
 
 /* MARK: My team */
 .hub-team-wrap { container-type: inline-size; }
-/* Two columns when there's room (the panel beside the board); one otherwise, with the matchup right under the board. */
-.hub-team-cols { display: grid; gap: var(--space-m) var(--space-l); grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); grid-template-areas: 'head panel' 'board panel' 'bench panel'; align-items: start; }
-.hub-team-cols > .hub-myteam { display: contents; }
-.hub-team-cols .hub-team-head { grid-area: head; }
-.hub-team-cols .hub-board { grid-area: board; }
-.hub-team-cols .hub-bench { grid-area: bench; }
-.hub-team-cols .hub-matchup { grid-area: panel; }
-@container (max-width: 880px) {
-  .hub-team-cols { grid-template-columns: 1fr; grid-template-areas: 'head' 'board' 'panel' 'bench'; }
-}
-/* Sticky only beside the board: in one column the bench would scroll up under it. */
-@container (min-width: 881px) {
-  .hub-team-cols .hub-matchup { position: sticky; top: var(--space-m); }
-}
+/* One column, in page order: the header, the matchup, then the lineups. */
+.hub-team-cols { display: flex; flex-direction: column; gap: var(--space-m); }
 .hub-myteam { display: flex; flex-direction: column; gap: var(--space-m); min-width: 0; }
 .hub-team-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-s) var(--space-l); align-items: end; padding: var(--space-l); }
 .hub-team-head > :nth-child(n + 3) { grid-column: 1 / -1; }
@@ -323,18 +308,7 @@ a.hub-node:focus-visible { outline: 3px solid var(--c); outline-offset: 2px; }
 .hub-matchup-basis, .hub-matchup-edge { margin: 0; }
 .hub-escape { margin: 0; padding: var(--space-m); border-radius: 12px; background: color-mix(in srgb, var(--hue-bowl, var(--accent)) 10%, var(--card)); border-left: 4px solid var(--hue-bowl, var(--accent)); }
 .hub-escape-down { border-left-color: var(--sit); }
-.hub-pairs { width: 100%; border-collapse: collapse; font-size: 0.875rem; table-layout: fixed; }
-.hub-pairs th, .hub-pairs td { padding: 7px 4px; border-top: 0.5px solid var(--stroke); text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hub-pairs thead th { border-top: 0; color: var(--text-2); font-weight: 600; font-size: 0.75rem; }
-.hub-pairs th:first-child { width: 2.75rem; }
-.hub-pairs .hub-num-col { width: 3.5rem; text-align: right; font: 600 1.0625rem var(--hub-num); }
-.hub-pairs thead .hub-num-col { font: 600 0.75rem var(--font-ui); }
-.hub-pairs td:last-child { text-align: right; }
-.hub-pair .hub-pair-mine, .hub-pair .hub-pair-theirs { color: var(--text-2); }
-tr.hub-pair-mine td.hub-pair-mine { color: var(--start); font-weight: 800; }
-tr.hub-pair-theirs td.hub-pair-theirs { color: var(--text); font-weight: 800; }
 .hub-matchup { container-type: inline-size; }
-@container (max-width: 420px) { .hub-pair-init { display: none; } }
 .hub-race { list-style: none; margin: 0; padding: 0; }
 .hub-race li { display: grid; grid-template-columns: 1fr 4rem 4rem; align-items: center; min-height: 40px; border-top: 0.5px solid var(--stroke); }
 .hub-race .hub-num-col { text-align: right; font: 600 1.125rem var(--hub-num); }
@@ -348,7 +322,6 @@ tr.hub-pair-theirs td.hub-pair-theirs { color: var(--text); font-weight: 800; }
   .hub-board, .hub-bench { padding-left: var(--space-m); padding-right: var(--space-m); }
   .hub-team-head { padding: var(--space-m); }
   .hub-team-actions .button { flex: 1 1 auto; justify-content: center; }
-  .hub-pairs .hub-num-col { width: 3rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   .hub-settle { animation: hub-fade 200ms ease-out both; }
@@ -371,3 +344,66 @@ tr.hub-pair-theirs td.hub-pair-theirs { color: var(--text); font-weight: 800; }
 .hub-sleeper-note, .hub-team-reason { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-s) var(--space-m); }
 .hub-team-reason p { margin: 0; flex: 1 1 16rem; }
 .bowl-copy-status { display: block; font-weight: 400; }
+
+/* MARK: The face-off board: two lineups facing each other */
+.hub-fo-key { margin: 0; }
+.hub-fo-wrap { container-type: inline-size; }
+.hub-fo, .hub-fo-bench-cols { --fo-mid: 2.5rem; }
+.hub-fo { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.hub-fo-midcol { width: var(--fo-mid); }
+.hub-fo thead th, .hub-fo thead td { padding: 0 0 var(--space-xs); font-size: 0.875rem; font-weight: 700; vertical-align: bottom; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hub-fo-team.hub-fo-a { text-align: left; }
+.hub-fo-team.hub-fo-b { text-align: right; }
+.hub-fo tbody tr { border-top: 0.5px solid var(--stroke); }
+.hub-fo-side { padding: 0; vertical-align: middle; }
+.hub-fo-mid { padding: 0; text-align: center; vertical-align: middle; }
+.hub-fo-slot { font: 600 0.9375rem/1 var(--hub-num); color: var(--text-2); letter-spacing: 0.02em; }
+.hub-fo-cell { display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 52px; padding: 4px 8px 4px 0; }
+.hub-fo-cell-b { flex-direction: row-reverse; text-align: right; padding: 4px 0 4px 8px; }
+.hub-fo-single .hub-fo-cell { padding: 4px 0; }
+.hub-fo-face { display: none; flex: none; }
+.hub-fo-empty-face { width: 30px; height: 30px; }
+.hub-fo-main { display: flex; flex-direction: column; flex: 1; min-width: 0; gap: 1px; }
+.hub-fo-cell-b .hub-fo-main { align-items: flex-end; }
+.hub-fo-name { display: flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; font-size: 0.9375rem; font-weight: 600; }
+.hub-fo-cell-b .hub-fo-name { flex-direction: row-reverse; }
+.hub-fo-name > span:not(.injury-badge) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hub-fo-meta { display: flex; align-items: center; gap: 3px; max-width: 100%; font-size: 0.75rem; color: var(--text-2); white-space: nowrap; overflow: hidden; }
+.hub-fo-cell-b .hub-fo-meta { justify-content: flex-end; }
+.hub-fo-meta > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.hub-fo-meta svg, .hub-fo-pos { flex: none; }
+.hub-fo-pts { flex: none; min-width: 2.6ch; font: 700 1.25rem/1 var(--hub-num); font-variant-numeric: tabular-nums; text-align: right; color: var(--text-2); }
+.hub-fo-cell-b .hub-fo-pts { text-align: left; }
+.hub-fo-ahead .hub-fo-pts { color: var(--text); font-weight: 800; }
+/* The slot leans to whoever is ahead: a bar on the inside edge, by the number. */
+.hub-fo-a.hub-fo-ahead { box-shadow: inset -3px 0 0 var(--accent); }
+.hub-fo-b.hub-fo-ahead { box-shadow: inset 3px 0 0 var(--accent); }
+.hub-fo-full { display: none; }
+/* Your own players, when you can change them. */
+.hub-fo-btn { display: block; width: 100%; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: inherit; cursor: pointer; border-radius: 8px; }
+.hub-fo-btn:hover { background: var(--inset); }
+.hub-fo-btn:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+.hub-fo-editable .hub-fo-name .hub-fo-full, .hub-fo-editable .hub-fo-name .hub-fo-short { text-decoration: underline dotted var(--text-3); text-underline-offset: 3px; }
+/* The bench: under each team's starters, its own column. */
+.hub-fo-bench { margin-top: var(--space-m); }
+.hub-fo-bench-title { display: flex; align-items: center; gap: var(--space-s); margin: 0 0 var(--space-xs); font: 800 0.9375rem/1 var(--hub-num); letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-2); }
+.hub-fo-bench-title::before, .hub-fo-bench-title::after { content: ''; flex: 1; height: 1px; background: var(--text-3); }
+.hub-fo-bench-cols { display: grid; grid-template-columns: minmax(0, 1fr) var(--fo-mid) minmax(0, 1fr); align-items: start; }
+.hub-fo-list { list-style: none; margin: 0; padding: 0; }
+.hub-fo-list-b { grid-column: 3; }
+.hub-fo-single .hub-fo-bench-cols { grid-template-columns: var(--fo-mid) minmax(0, 1fr); }
+.hub-fo-single .hub-fo-list-a { grid-column: 2; }
+.hub-fo-list li + li { border-top: 0.5px solid var(--stroke); }
+.hub-fo-benched { min-height: 46px; }
+.hub-fo-benched .hub-fo-name { font-weight: 400; }
+.hub-fo-benched .hub-fo-pts { font-size: 1.0625rem; font-weight: 600; }
+.hub-fo-none { padding: var(--space-s) 0; font-size: 0.875rem; color: var(--text-2); }
+.hub-fo-list-b .hub-fo-none { text-align: right; }
+@container (min-width: 560px) {
+  .hub-fo, .hub-fo-bench-cols { --fo-mid: 3.25rem; }
+  .hub-fo-face { display: inline-flex; }
+  .hub-fo-full { display: inline; }
+  .hub-fo-short { display: none; }
+  .hub-fo-pts { font-size: 1.5rem; }
+  .hub-fo-cell { gap: var(--space-s); }
+}

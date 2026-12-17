@@ -16,7 +16,8 @@ import { checkLineup, isLocked, playerKickoff, slotLabel, type BowlPlayer, type 
 import { StatusLabel } from '@ui/components/Screen'
 import { bowlAPI, BowlError } from '../bowlClient'
 import { MatchupPanel } from './MatchupPanel'
-import { matchupLine, PlayerRow, rowValue } from './PlayerRow'
+import { FaceoffBoard } from './FaceoffBoard'
+import { PlayerRow, spokenRow } from './PlayerRow'
 import { RollingScore } from './Scorebug'
 import { SleeperLink } from './TeamCopy'
 import { formatKickoff, formatKickoffTime, useHubNow, type HubRoute } from './shared'
@@ -158,6 +159,12 @@ function Editor({ state, data, rosterID, team, game, projections, now, canEdit, 
   const live = bench.filter((p) => !unavailable(p, x))
   const done = bench.filter((p) => unavailable(p, x))
   const gain = best && best.gain >= 0.1 && best.moves.length > 0 ? best.gain : undefined
+  const slotLocked = (i: number) => {
+    const id = draft[i]
+    return Boolean((id && isLocked(byID.get(id), data.kickoffs, now)) || (saved[i] ? isLocked(byID.get(saved[i]!), data.kickoffs, now) : false))
+  }
+  // With an opponent, both lineups face each other, yours on the left.
+  const them = game && game.teams.length === 2 ? game.teams.find((r) => r !== rosterID) : undefined
 
   return (
     <div className="hub-team-wrap">
@@ -206,7 +213,7 @@ function Editor({ state, data, rosterID, team, game, projections, now, canEdit, 
             : <p className="t-body hub-team-error" role="alert">{message.text}</p>)}
         </header>
 
-        <ol className="card hub-board" aria-label="Starters">
+        {them === undefined && <ol className="card hub-board" aria-label="Starters">
           {state.slots.map((slot, i) => {
             const id = draft[i] ?? null
             const p = id ? byID.get(id) : undefined
@@ -224,9 +231,9 @@ function Editor({ state, data, rosterID, team, game, projections, now, canEdit, 
               </li>
             )
           })}
-        </ol>
+        </ol>}
 
-        {bench.length > 0 && (
+        {them === undefined && bench.length > 0 && (
           <section className="card hub-bench" aria-labelledby="hub-bench-title">
             <h4 id="hub-bench-title" className="hub-bench-title">Bench</h4>
             {live.length > 0 && <BenchGroup title="Can still play this week" players={live} data={data} now={now} projections={projections} />}
@@ -236,6 +243,30 @@ function Editor({ state, data, rosterID, team, game, projections, now, canEdit, 
       </section>
 
       <MatchupPanel state={state} data={data} rosterID={rosterID} draft={draft} game={game} projections={projections} now={now} go={go} />
+
+      {them !== undefined && (
+        <section className="card hub-panel hub-team-faceoff" aria-labelledby="hub-fo-title">
+          <h3 id="hub-fo-title" className="hub-h2">Player by player</h3>
+          <p className="t-meta muted hub-fo-key">
+            {canEdit ? 'Tap one of your players to change him. ' : ''}Each starter faces the one he’s up against; the bar marks who’s ahead in that slot.
+          </p>
+          <FaceoffBoard
+            slots={state.slots} data={data} now={now} projections={projections}
+            caption={`Your starters against ${state.teams[them]?.name ?? 'your opponent'}’s, slot by slot`}
+            sides={[
+              {
+                rosterID, name: 'You', lineup: draft, roster,
+                edit: canEdit ? { open: setOpen, locked: slotLocked, ref: (i, el) => { rowRefs.current[i] = el } } : undefined,
+              },
+              {
+                rosterID: them, name: state.teams[them]?.name ?? `Team ${them}`,
+                lineup: data.lineups[them]?.lineup ?? state.slots.map(() => null),
+                roster: data.rosters[them] ?? state.rosters[them] ?? [],
+              },
+            ]}
+          />
+        </section>
+      )}
 
       {open !== undefined && (
         <SlotSheet
@@ -248,15 +279,6 @@ function Editor({ state, data, rosterID, team, game, projections, now, canEdit, 
     </div>
     </div>
   )
-}
-
-/** A slot row for a screen reader: who, the matchup, injury and his number. */
-function spokenRow(id: string | null, p: BowlPlayer | undefined, data: BowlWeek, now: number, projections?: Record<string, number>): string {
-  if (!id || !p) return 'empty'
-  const v = rowValue(id, p, data, now, projections)
-  const injury = data.injuries?.[id]?.badge
-  const number = v.value === undefined ? 'no projection' : v.projected ? `projected ${v.value.toFixed(1)}` : `${v.value.toFixed(2)} points`
-  return `${p.name}${injury ? `, ${injury === 'Q' ? 'questionable' : injury}` : ''}, ${matchupLine(p, data, now).text}, ${number}`
 }
 
 /** Where the week's locks stand, in a line. */
