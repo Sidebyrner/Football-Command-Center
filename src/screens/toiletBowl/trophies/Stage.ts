@@ -34,6 +34,9 @@ const IDLE_MS = 1800
 /** A three-quarter view: the trophy's resting angle. */
 export const FRONT = -0.42
 const FOV = 26
+/** CSS pixels the case's name label (top) and hint (bottom) take; the trophy is framed between them. */
+const CLEAR_TOP = 76
+const CLEAR_BOTTOM = 36
 
 export class TrophyStage {
   readonly canvas: HTMLCanvasElement
@@ -189,20 +192,29 @@ export class TrophyStage {
     }
   }
 
-  /** Frames the trophy (and its case) for the canvas's shape. */
+  /** Frames the trophy (and its case) for the canvas's shape, in the space between the case's label and hint. */
   private fit() {
     if (!this.model) return
     const { r, h } = this.model.bounds
     const halfW = this.decided ? r : r + 0.07
     const height = this.decided ? h : h + 0.08
     const cy = height * 0.5
+    // Stills are captured bare, with no label or hint over them.
+    const W = Math.max(1, this.host.clientWidth)
+    const H = Math.max(1, this.host.clientHeight)
+    const top = this.opts.capture ? 0 : Math.min(CLEAR_TOP, H * 0.2)
+    const bottom = this.opts.capture ? 0 : Math.min(CLEAR_BOTTOM, H * 0.1)
+    const share = (H - top - bottom) / H
     const t = Math.tan(THREE.MathUtils.degToRad(FOV / 2))
-    const byHeight = ((height / 2) * 1.24) / t
+    const byHeight = ((height / 2) * 1.16) / (t * share)
     const byWidth = (halfW * 1.22) / (t * this.camera.aspect)
     const d = Math.max(byHeight, byWidth) + halfW * 0.6
     const tilt = 0.11
     this.camera.position.set(0, cy + d * Math.sin(tilt), d * Math.cos(tilt))
     this.camera.lookAt(0, cy * 0.94, 0)
+    // Shift the lens, not the camera, so the trophy centres in that space without changing its angle.
+    if (top || bottom) this.camera.setViewOffset(W, H, 0, (bottom - top) / 2, W, H)
+    else this.camera.clearViewOffset()
   }
 
   // MARK: - Turning
