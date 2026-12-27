@@ -3,8 +3,8 @@ import { clearBowlCache, handleBowl, type BowlStore } from '../toiletBowl'
 import type { BowlState } from '../../../src/core/toiletBowl/api'
 
 // The hand-off from Sleeper: after week 15 the hub scores lineups itself from
-// live stat lines under the league's settings, and the roster freeze copies
-// Sleeper's week-15 record rather than whatever the roster is at first visit.
+// live stat lines under the league's settings, and week 15 keeps the
+// roster Sleeper recorded for it while later weeks take in pickups.
 
 function memoryStore(): BowlStore & { data: Record<string, unknown> } {
   const data: Record<string, unknown> = {}
@@ -91,10 +91,11 @@ describe('Toilet Bowl hand-off from Sleeper', () => {
     expect(s.weekData[16]!.live[7]).toBe(7.5)
   })
 
-  it('freezes the roster Sleeper recorded for week 15, not a later pickup', async () => {
+  it('shows week 15 with the roster Sleeper recorded for it, and later weeks with the pickup', async () => {
     const store = memoryStore()
     const s = await state(store, sleeper({ week16Matchups: [], week16Stats: {} }))
-    expect(s.rosters[7]!.map((p) => p.id)).toEqual(['qb7'])
-    expect(s.frozenAt).toBeDefined()
+    expect(s.weekData[15]!.rosters[7]!.map((p) => p.id)).toEqual(['qb7'])
+    expect(s.weekData[16]!.rosters[7]!.map((p) => p.id)).toEqual(['qb7', 'pickup'])
+    expect(s.rosters[7]!.map((p) => p.id)).toEqual(['qb7', 'pickup'])
   })
 })

@@ -51,7 +51,7 @@ export interface BowlWeek {
   /** Points per player ID, league scoring. */
   points: Record<string, number>
   lineups: Record<number, BowlWeekLineup>
-  /** Each playing team's roster this week (Sewer teams' can differ from the bowl freeze). */
+  /** Each playing team's roster this week as Sleeper recorded it. */
   rosters: Record<number, BowlPlayer[]>
   live: Record<number, number>
   /** The admin's Tuesday stamp, once made. */
@@ -88,9 +88,8 @@ export interface BowlState {
   weeks: number[]
   isVoid: boolean
   punishment?: string
-  /** Rosters stop following Sleeper at the first kickoff of the first week. */
-  frozenAt?: number
   teams: Record<number, BowlTeam>
+  /** Every team's roster in Sleeper right now. */
   rosters: Record<number, BowlPlayer[]>
   weekData: Record<number, BowlWeek>
   standing: BowlStanding
@@ -117,19 +116,15 @@ export interface BowlState {
 }
 
 /**
- * The hub's copy of a manager's roster. It follows Sleeper until the team's
- * roster locks (`locksAt`, then `lockedAt`); from then on it's the team the hub
- * manages, whatever happens in Sleeper.
+ * The hub's copy of a manager's roster. It follows Sleeper, and stands in if
+ * Sleeper ever sends the team empty.
  */
 export interface YourCopy {
   players: BowlPlayer[]
-  /** Last written: when Sleeper's roster last changed it, or when it locked. */
+  /** Last written: when Sleeper's roster last changed it. */
   savedAt: number
   /** When the manager said it's their team. */
   confirmedAt?: number
-  /** When it stops following Sleeper, while that's still ahead. */
-  locksAt?: number
-  lockedAt?: number
   /** The hub runs this team's lineup in at least one week; otherwise it's set in Sleeper. */
   hubRun: boolean
 }
@@ -138,7 +133,6 @@ export interface YourCopy {
 export interface CopySummary {
   savedAt: number
   confirmedAt?: number
-  lockedAt?: number
   count: number
 }
 
@@ -152,7 +146,6 @@ export type AdminAction =
   | { action: 'override'; week: number; rosterID: number; total: number | null }
   | { action: 'link'; rosterID: number }
   | { action: 'revoke'; rosterID: number }
-  | { action: 'refreeze' }
 
 /** Where the sign-in link lands. */
 export const CLAIM_PARAM = 'claim'
