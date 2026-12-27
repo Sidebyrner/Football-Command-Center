@@ -2,9 +2,9 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { clearBowlCache, handleBowl, type BowlStore } from '../toiletBowl'
 import type { BowlState } from '../../../src/core/toiletBowl/api'
 
-// The hub's copy of each team: it follows Sleeper until the team's roster
-// locks, stands in when Sleeper sends nothing, and a manager confirms it on
-// first sign-in. A failed Sleeper read never gets locked in.
+// Rosters follow Sleeper all through the playoffs, week by week. The hub's
+// copy of each team follows along, stands in when Sleeper sends nothing, and a
+// manager confirms it on first sign-in.
 
 function memoryStore(): BowlStore & { data: Record<string, unknown> } {
   const data: Record<string, unknown> = {}
@@ -22,6 +22,7 @@ const players = Object.fromEntries(['qb7', 'qb4', 'pickup', 'late'].map((id) => 
 function sleeper() {
   const live: Record<number, string[]> = { 7: ['qb7'], 4: ['qb4'] }
   const week15: Record<number, string[]> = { 7: ['qb7'], 4: ['qb4'] }
+  const week16: Record<number, { starters: string[]; players: string[] }> = {}
   const failing = new Set<string>()
   const routes = (): Record<string, unknown> => ({
     [`/league/${LEAGUE}`]: { name: 'Copy', season: '2026', roster_positions: ['QB', 'BN'], scoring_settings: { pass_yd: 0.1 }, settings: { playoff_week_start: 15 } },
@@ -32,7 +33,7 @@ function sleeper() {
     ['/state/nfl']: { week: 15 },
     ['/players/nfl']: players,
     [`/league/${LEAGUE}/matchups/15`]: [7, 4].filter((r) => week15[r]).map((r) => ({ roster_id: r, starters: [week15[r]![0]], players: week15[r] })),
-    [`/league/${LEAGUE}/matchups/16`]: [],
+    [`/league/${LEAGUE}/matchups/16`]: Object.entries(week16).map(([r, m]) => ({ roster_id: Number(r), ...m })),
     [`/league/${LEAGUE}/matchups/17`]: [],
   })
   const games = (date: string) => [{ home: 'AAA', away: 'BBB', kickoff: date, time: '13:00' }]
@@ -45,7 +46,7 @@ function sleeper() {
     const r = routes()
     return path in r ? Response.json(r[path]) : new Response('nope', { status: 404 })
   }) as typeof globalThis.fetch
-  return { live, week15, failing, fetch }
+  return { live, week15, week16, failing, fetch }
 }
 
 const BEFORE_KICKOFF = Date.parse('2026-12-17T12:00:00Z')
@@ -82,14 +83,14 @@ describe('the hub’s copy of each team', () => {
     expect(res.status).toBe(401)
   })
 
-  it('follows Sleeper before the lock, and confirms only what the manager saw', async () => {
+  it('follows Sleeper, and confirms only what the manager saw', async () => {
     const store = memoryStore()
     const s = sleeper()
     const a = api(store, s)
     const t7 = await a.token(BEFORE_KICKOFF, 7)
     let st = await a.state(BEFORE_KICKOFF, t7)
     expect(ids(st.yourCopy?.players)).toEqual(['qb7'])
-    expect(st.yourCopy).toMatchObject({ hubRun: true, locksAt: Date.parse('2026-12-17T18:00:00Z') })
+    expect(st.yourCopy).toMatchObject({ hubRun: true })
     expect(st.yourCopy?.confirmedAt).toBeUndefined()
 
     // A pickup in Sleeper before kickoff flows into the copy.
@@ -114,29 +115,54 @@ describe('the hub’s copy of each team', () => {
     expect(admin.admin?.copies?.[4]?.confirmedAt).toBeUndefined()
   })
 
-  it('locks the copy at the freeze, as Sleeper recorded the week, and then ignores Sleeper', async () => {
+  it('takes in pickups and drops made after the first kickoff, and leaves the week before as it was', async () => {
     const store = memoryStore()
     const s = sleeper()
     const a = api(store, s)
-    const t7 = await a.token(BEFORE_KICKOFF, 7)
-    s.live[7] = ['qb7', 'pickup']
-    await a.state(BEFORE_KICKOFF, t7)
-    // The pickup came after kickoff: Sleeper's week-15 record doesn't have him.
+    const t7 = await a.token(AFTER_KICKOFF, 7)
+    await a.state(AFTER_KICKOFF, t7)
+    s.live[7] = ['pickup']
+    s.week16[7] = { starters: ['pickup'], players: ['pickup'] }
     clearBowlCache()
-    let st = await a.state(AFTER_KICKOFF, t7)
-    expect(ids(st.rosters[7])).toEqual(['qb7'])
-    expect(ids(st.yourCopy?.players)).toEqual(['qb7'])
-    expect(st.yourCopy?.lockedAt).toBe(AFTER_KICKOFF)
-
-    // Later Sleeper changes, even an empty roster, don't move the locked team.
-    s.live[7] = []
-    clearBowlCache()
-    st = await a.state(AFTER_KICKOFF + 1000, t7)
-    expect(ids(st.yourCopy?.players)).toEqual(['qb7'])
-    expect(ids(st.rosters[7])).toEqual(['qb7'])
+    const st = await a.state(AFTER_KICKOFF + 1000, t7)
+    expect(ids(st.rosters[7])).toEqual(['pickup'])
+    expect(ids(st.yourCopy?.players)).toEqual(['pickup'])
+    expect(ids(st.weekData[15]!.rosters[7])).toEqual(['qb7'])
+    expect(ids(st.weekData[16]!.rosters[7])).toEqual(['pickup'])
+    expect(st.weekData[16]!.lineups[7]).toMatchObject({ lineup: ['pickup'], source: 'sleeper' })
   })
 
-  it('stands in when Sleeper sends an empty roster at the freeze', async () => {
+  it('ignores a roster and a copy locked by an earlier version', async () => {
+    const store = memoryStore()
+    const old = [{ id: 'qb7', name: 'QB7', positions: ['QB'], team: 'AAA' }]
+    store.data.rosters = { frozenAt: AFTER_KICKOFF, rosters: { 7: old } }
+    store.data['team-copy-7'] = { players: old, savedAt: 1, confirmedAt: 2, lockedAt: AFTER_KICKOFF }
+    const s = sleeper()
+    s.live[7] = ['pickup']
+    s.week16[7] = { starters: ['pickup'], players: ['pickup'] }
+    const st = await api(store, s).state(AFTER_KICKOFF + 1000)
+    expect(ids(st.weekData[16]!.rosters[7])).toEqual(['pickup'])
+    expect(store.data['team-copy-7']).toMatchObject({ players: [{ id: 'pickup' }], confirmedAt: 2 })
+    expect(store.data['team-copy-7']).not.toHaveProperty('lockedAt')
+  })
+
+  it('lets a manager start a pickup, and opens the slot of a starter dropped since', async () => {
+    const store = memoryStore()
+    const s = sleeper()
+    const a = api(store, s)
+    const t7 = await a.token(AFTER_KICKOFF, 7)
+    s.live[7] = ['qb7', 'pickup']
+    s.week16[7] = { starters: ['qb7'], players: ['qb7', 'pickup'] }
+    const save = await a.call(AFTER_KICKOFF, 'lineup', { method: 'PUT', headers: { authorization: `Bearer ${t7}` }, body: JSON.stringify({ week: 16, lineup: ['pickup'] }) })
+    expect(save.status).toBe(200)
+    s.live[7] = ['qb7']
+    s.week16[7] = { starters: ['qb7'], players: ['qb7'] }
+    clearBowlCache()
+    const st = await a.state(AFTER_KICKOFF + 1000)
+    expect(st.weekData[16]!.lineups[7]).toMatchObject({ lineup: [null], source: 'hub' })
+  })
+
+  it('stands in when Sleeper sends an empty roster', async () => {
     const store = memoryStore()
     const s = sleeper()
     const a = api(store, s)
@@ -146,22 +172,7 @@ describe('the hub’s copy of each team', () => {
     clearBowlCache()
     const st = await a.state(AFTER_KICKOFF)
     expect(ids(st.rosters[7])).toEqual(['qb7'])
-    expect(ids((store.data.rosters as { rosters: Record<number, { id: string }[]> }).rosters[7])).toEqual(['qb7'])
-  })
-
-  it('freezes nothing when Sleeper’s week record doesn’t come', async () => {
-    const store = memoryStore()
-    const s = sleeper()
-    const a = api(store, s)
-    s.failing.add(`/league/${LEAGUE}/matchups/15`)
-    let st = await a.state(AFTER_KICKOFF)
-    expect(st.frozenAt).toBeUndefined()
-    expect(store.data.rosters).toBeUndefined()
-
-    s.failing.clear()
-    clearBowlCache()
-    st = await a.state(AFTER_KICKOFF + 1000)
-    expect(st.frozenAt).toBe(AFTER_KICKOFF + 1000)
+    expect(ids(st.weekData[15]!.rosters[7])).toEqual(['qb7'])
   })
 
   it('keeps serving the hub from the last league Sleeper sent when Sleeper is down', async () => {
@@ -178,9 +189,6 @@ describe('the hub’s copy of each team', () => {
     expect(st.teams[7]?.name).toBe('owner7')
     expect(ids(st.rosters[7])).toEqual(['qb7'])
     expect(ids(st.yourCopy?.players)).toEqual(['qb7'])
-    // And nothing is frozen from a league Sleeper didn't send.
-    const after = await a.state(AFTER_KICKOFF, t7)
-    expect(after.frozenAt).toBeUndefined()
   })
 
   it('still fails plainly when Sleeper is down and nothing was ever saved', async () => {

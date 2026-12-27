@@ -62,7 +62,7 @@ describe('checkLineup', () => {
     next[6] = 'qb2'
     expect(checkLineup({ slots: SLOTS, next, previous: base, roster, kickoffs, now: 0 })).toEqual({ ok: true })
   })
-  it('rejects players off the frozen roster, wrong slots and duplicates', () => {
+  it('rejects players off the roster, wrong slots and duplicates', () => {
     const offRoster = [...base]; offRoster[1] = 'waiver-add'
     expect(checkLineup({ slots: SLOTS, next: offRoster, previous: base, roster, kickoffs, now: 0 }).ok).toBe(false)
     const wrongSlot = [...base]; wrongSlot[1] = 'k1'

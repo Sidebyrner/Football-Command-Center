@@ -5,8 +5,8 @@
  * Sewer Line as they're knocked out.
  *
  * The first week runs on Sleeper. After that, managers set their lineups here
- * from rosters frozen at the first kickoff, so the match goes on even if
- * Sleeper won't take their lineups. The server keeps the official copy.
+ * from the roster they have in Sleeper, so the match goes on even if Sleeper
+ * won't take their lineups. The server keeps the official copy.
  */
 import { useEffect, useRef, useState } from 'react'
 import { Award, CheckCircle2, ChevronRight, LogOut, Mail, ShieldCheck, Toilet, Tv } from 'lucide-react'
@@ -199,7 +199,7 @@ export function ToiletBowlScreen() {
       <AboutThisData>
         <p>Every playoff game, in one place. Sleeper’s bracket games (the wild cards, semifinals, the final and the 3rd- and 5th-place games) are mirrored from Sleeper, lineups and all. The hub runs two games itself: the Toilet Bowl and, in Bowl Week, the Plunger Bowl.</p>
         <p>The Toilet Bowl is the commissioner’s rule: the starters of the two teams in Sleeper’s first-round losers’ game are added up over weeks {state.weeks.join(', ')}, and the lowest total is flushed. Each week is a leg with its own result; the total decides it. If lineups can’t be set after week {state.weeks[0]}, the multi-week offer is void and week {state.weeks[0]} decides it.</p>
-        <p>Week {state.weeks[0]} lineups are set in Sleeper. After that, hub games are set here, from the roster each team had at the first kickoff it played on the hub. There are no pickups. A player locks when his game kicks off.</p>
+        <p>Week {state.weeks[0]} lineups are set in Sleeper. After that, hub games are set here, from each team’s current Sleeper roster, so pickups and drops made in Sleeper count here too. Past weeks keep the roster the team had that week. A player locks when his game kicks off.</p>
         <p>Points are scored with the league’s exact settings, the same numbers Sleeper shows, refreshed every 30 seconds during games. The bar under each score is each side’s share of the points so far, not a prediction. On Tuesday, once stats are final, the commissioner stamps the week; that stamp, or his correction, is what counts.</p>
         <p>Week {lastWeek} is Bowl Week: every team plays a named game. The {state.leagueName} Bowl crowns the champion (🏆), the Bronze Bowl settles 3rd place (🥉), the Plunger Bowl is the round-one losers’ rematch for the Plunger Cup (🪠), and the Toilet Bowl decides who gets flushed. Badges stay next to the winners’ names until they’re won again. The Hall of Flush keeps every season’s titles.</p>
         <p>Weekly awards cover every team on the hub; in Bowl Week that’s the whole league, with a Bowl Week MVP and a Sewer Rat for the lowest team score, champions included. Bench Blunder compares the lineup started with the best one the roster allowed. Achievements (Upset, Photo Finish, Blowout, Kicker Hero) show on each game while it’s played and stick once it’s final.</p>
@@ -572,9 +572,7 @@ function AdminEmails({ state, teamIDs, name, run }: { state: BowlState; teamIDs:
 /** Where a team's saved copy stands, for the commissioner. */
 function copyStatus(c: NonNullable<NonNullable<BowlState['admin']>['copies']>[number] | undefined): string {
   if (!c) return 'No saved team yet'
-  const parts = [c.confirmedAt ? `Confirmed ${formatKickoff(c.confirmedAt)}` : 'Not confirmed', `${c.count} players`]
-  if (c.lockedAt) parts.push('locked')
-  return parts.join(' · ')
+  return [c.confirmedAt ? `Confirmed ${formatKickoff(c.confirmedAt)}` : 'Not confirmed', `${c.count} players`].join(' · ')
 }
 
 function AdminWeeks({ state, name, run }: { state: BowlState; name: (r?: number) => string; run: Run }) {
@@ -637,9 +635,6 @@ function AdminRules({ state, run }: { state: BowlState; run: Run }) {
       <label className="t-meta muted" htmlFor="bowl-punishment">The punishment, shown on the hub</label>
       <textarea id="bowl-punishment" rows={2} maxLength={280} value={punishment} onChange={(e) => setPunishment(e.target.value)} />
       <div><button type="button" className="button" onClick={() => void run('Punishment saved.', () => bowlAPI.admin({ action: 'setPunishment', punishment }))}>Save punishment</button></div>
-      <button type="button" className="bowl-link-button" onClick={() => {
-        if (window.confirm('Re-take every roster from Sleeper now? Use this only to fix a bad freeze.')) void run('Rosters re-frozen from Sleeper.', () => bowlAPI.admin({ action: 'refreeze' }))
-      }}>Re-freeze rosters from Sleeper</button>
     </fieldset>
   )
 }

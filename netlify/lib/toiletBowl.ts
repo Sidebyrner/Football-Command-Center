@@ -4,8 +4,8 @@
  * (netlify/functions/toilet-bowl.mts, backed by Netlify Blobs); the Vite dev
  * server runs the same handler against a JSON file.
  *
- * Everything else comes from Sleeper on demand: the league, rosters (until
- * they freeze), weekly starters and every rostered player's points.
+ * Everything else comes from Sleeper on demand: the league, each week's
+ * rosters and starters, and every rostered player's points.
  */
 import { createHmac, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
 import {
@@ -67,33 +67,17 @@ interface BowlConfig {
   reactionsOff?: boolean
 }
 
-interface FrozenRosters {
-  frozenAt: number
-  rosters: Record<number, BowlPlayer[]>
-}
-
-/** A Sewer Line team's roster, frozen at the first kickoff of the first week the hub runs their lineup. */
-interface SewerRoster {
-  week: number
-  frozenAt: number
-  players: BowlPlayer[]
-}
-
 /**
  * The hub's own copy of a team's roster, so a manager can keep managing
- * whatever happens to the team in Sleeper. It follows Sleeper (written only
- * when the roster changes) until the team's roster locks: the bowl freeze for
- * the Toilet Bowl teams, a Sewer team's own freeze for the rest. From then on
- * it is the roster the hub uses. If Sleeper ever sends an empty roster, the
- * copy stands in.
+ * whatever happens to the team in Sleeper. It follows Sleeper, written only
+ * when the roster changes. If Sleeper ever sends an empty roster, the copy
+ * stands in.
  */
 interface TeamCopy {
   players: BowlPlayer[]
   savedAt: number
   /** When the manager looked at it and said it's their team. */
   confirmedAt?: number
-  /** When the team's roster locked; the copy no longer follows Sleeper. */
-  lockedAt?: number
 }
 
 /** The last league Sleeper sent, so the hub keeps working when Sleeper doesn't answer. */
@@ -127,10 +111,8 @@ interface BowlAuth {
 const keys = {
   auth: 'auth',
   config: 'config',
-  frozen: 'rosters',
   players: 'players',
   lineup: (week: number, rosterID: number) => `lineup-${week}-${rosterID}`,
-  sewerRoster: (rosterID: number) => `sewer-roster-${rosterID}`,
   copy: (rosterID: number) => `team-copy-${rosterID}`,
   league: 'league-snapshot',
   hall: 'hall',
@@ -442,27 +424,6 @@ async function weekInjuries(deps: BowlDeps, season: number, week: number, ids: r
   return out
 }
 
-/**
- * Each team's player IDs as the freeze should copy them. Once the first week
- * is under way that's Sleeper's own record of the roster for that week (the
- * matchup's `players`), so a pickup made after kickoff can't sneak in however
- * late the first visit comes. Before then, or if Sleeper has no record, it's
- * the live roster. `failed`: the week's record didn't come, so nothing should
- * be frozen from this read.
- */
-async function rosterIDsForFreeze(deps: BowlDeps, league: League, useWeekRecord: boolean): Promise<{ ids: Record<number, string[]>; failed: boolean }> {
-  const ids: Record<number, string[]> = { ...league.liveRosters }
-  if (!useWeekRecord) return { ids, failed: false }
-  let matchups: RawMatchup[]
-  try {
-    matchups = await getJSON<RawMatchup[]>(deps, `${SLEEPER}/league/${league.leagueID}/matchups/${league.firstWeek}`)
-  } catch {
-    return { ids, failed: true }
-  }
-  for (const m of matchups) if (m.players?.length) ids[m.roster_id] = m.players
-  return { ids, failed: false }
-}
-
 // MARK: - The hub's copy of each team
 
 const sameIDs = (a: readonly string[], b: readonly string[]) => a.length === b.length && [...a].sort().join('\n') === [...b].sort().join('\n')
@@ -471,7 +432,8 @@ async function readCopies(deps: BowlDeps, rosterIDs: readonly number[]): Promise
   const out: Record<number, TeamCopy> = {}
   await Promise.all(rosterIDs.map(async (r) => {
     const c = await deps.store.get<TeamCopy>(keys.copy(r))
-    if (c?.players) out[r] = c
+    // Copies saved before rosters followed Sleeper all season may carry a `lockedAt`; it no longer means anything.
+    if (c?.players) out[r] = { players: c.players, savedAt: c.savedAt, ...(c.confirmedAt ? { confirmedAt: c.confirmedAt } : {}) }
   }))
   return out
 }
@@ -488,20 +450,11 @@ function withCopies(rosters: Record<number, BowlPlayer[]>, copies: Record<number
   return out
 }
 
-/** At a team's roster lock its copy locks too, as the roster locked (or as it was, if that came empty). */
-async function lockCopy(deps: BowlDeps, copies: Record<number, TeamCopy>, rosterID: number, players: BowlPlayer[], at: number) {
-  const c = copies[rosterID]
-  if (c?.lockedAt) return
-  const locked = players.length ? players : c?.players ?? []
-  if (!locked.length) return
-  await saveCopy(deps, copies, rosterID, { players: locked, savedAt: at, ...(c?.confirmedAt ? { confirmedAt: c.confirmedAt } : {}), lockedAt: at })
-}
-
-/** Until a team's roster locks, its copy follows Sleeper; it's written only when the roster changed. */
+/** Each team's copy follows Sleeper; it's written only when the roster changed. */
 async function followSleeper(deps: BowlDeps, league: League, copies: Record<number, TeamCopy>, now: number) {
   if (league.staleSince) return
   const changed = Object.entries(league.liveRosters)
-    .filter(([r, ids]) => ids.length > 0 && !copies[Number(r)]?.lockedAt && !sameIDs(ids, copies[Number(r)]?.players.map((p) => p.id) ?? []))
+    .filter(([r, ids]) => ids.length > 0 && !sameIDs(ids, copies[Number(r)]?.players.map((p) => p.id) ?? []))
   if (changed.length === 0) return
   const rosters = await withMeta(deps, Object.fromEntries(changed))
   await Promise.all(changed.map(([r]) => {
@@ -520,51 +473,15 @@ async function withMeta(deps: BowlDeps, byRoster: Record<number, string[]>): Pro
 }
 
 /**
- * Rosters as the bowl uses them: frozen at the first kickoff, live from
- * Sleeper until then, with the hub's copy standing in for any empty one. The
- * freeze waits if Sleeper's week record didn't come or Sleeper isn't answering,
- * so a bad read is never locked in.
+ * A team's roster for one week: Sleeper's own record of that week, which takes
+ * in every pickup and drop until the week is over and then stays as it was.
+ * Without a record it's the live roster; the hub's copy stands in for an empty
+ * one.
  */
-async function bowlRosters(deps: BowlDeps, league: League, freezeAt: number | undefined, now: number, copies: Record<number, TeamCopy>): Promise<FrozenRosters | { frozenAt?: undefined; rosters: Record<number, BowlPlayer[]> }> {
-  const frozen = await deps.store.get<FrozenRosters>(keys.frozen)
-  if (frozen) {
-    await Promise.all(league.bowl.map((r) => lockCopy(deps, copies, r, frozen.rosters[r] ?? [], frozen.frozenAt)))
-    return { ...frozen, rosters: withCopies(frozen.rosters, copies) }
-  }
-  const freezing = freezeAt !== undefined && now >= freezeAt
-  const { ids, failed } = await rosterIDsForFreeze(deps, league, freezing && !league.staleSince)
-  const rosters = withCopies(await withMeta(deps, ids), copies)
-  if (freezing && !failed && !league.staleSince) {
-    const snapshot: FrozenRosters = { frozenAt: now, rosters }
-    await deps.store.set(keys.frozen, snapshot)
-    await Promise.all(league.bowl.map((r) => lockCopy(deps, copies, r, rosters[r] ?? [], now)))
-    return snapshot
-  }
-  return { rosters }
-}
-
-/**
- * A Sewer Line team's roster for a week the hub runs their lineup. Their
- * Sleeper season isn't over when they're knocked out (pickups still happen
- * through their placement game), so it freezes later than the bowl's: at the
- * first kickoff of the first week the hub runs them, copied from Sleeper's own
- * record of that week. The hub's copy stands in for an empty roster, and the
- * freeze waits while that week's record or Sleeper itself is missing.
- */
-async function sewerRoster(deps: BowlDeps, league: League, rosterID: number, week: number, started: boolean, weekRecord: { ids?: string[]; failed: boolean }, now: number, copies: Record<number, TeamCopy>): Promise<BowlPlayer[]> {
-  const stored = await deps.store.get<SewerRoster>(keys.sewerRoster(rosterID))
-  if (stored?.players?.length) {
-    await lockCopy(deps, copies, rosterID, stored.players, stored.frozenAt)
-    return stored.players
-  }
-  const ids = weekRecord.ids?.length ? weekRecord.ids : league.liveRosters[rosterID] ?? []
-  let players = ids.length ? (await withMeta(deps, { [rosterID]: ids }))[rosterID] ?? [] : []
-  if (players.length === 0) players = copies[rosterID]?.players ?? []
-  if (started && players.length > 0 && !weekRecord.failed && !league.staleSince) {
-    await deps.store.set(keys.sewerRoster(rosterID), { week, frozenAt: now, players } satisfies SewerRoster)
-    await lockCopy(deps, copies, rosterID, players, now)
-  }
-  return players
+async function weekRoster(deps: BowlDeps, league: League, rosterID: number, record: string[] | null | undefined, copies: Record<number, TeamCopy>): Promise<BowlPlayer[]> {
+  const ids = record?.length ? record : league.liveRosters[rosterID] ?? []
+  const players = ids.length ? (await withMeta(deps, { [rosterID]: ids }))[rosterID] ?? [] : []
+  return players.length ? players : copies[rosterID]?.players ?? []
 }
 
 // MARK: - Building the state
@@ -581,8 +498,7 @@ async function buildState(deps: BowlDeps, now: number, viewer: { you?: number; a
     kickoffsByWeek[w] = s.kickoffs
     opponentsByWeek[w] = s.opponents
   }))
-  const freezeAt = firstKickoff(kickoffsByWeek[league.firstWeek] ?? {})
-  const { rosters, frozenAt } = await bowlRosters(deps, league, freezeAt, now, copies)
+  const rosters = withCopies(await withMeta(deps, league.liveRosters), copies)
   await followSleeper(deps, league, copies, now)
 
   const weekData: Record<number, BowlWeek> = {}
@@ -593,8 +509,7 @@ async function buildState(deps: BowlDeps, now: number, viewer: { you?: number; a
     const inProgress = weekInProgress(kickoffs, now)
     const ttl = inProgress ? LIVE_TTL : undefined
     const hubOpen = week > league.firstWeek
-    let matchupsFailed = false
-    const matchups = await getJSON<RawMatchup[]>(deps, `${SLEEPER}/league/${league.leagueID}/matchups/${week}`, ttl).catch(() => { matchupsFailed = true; return [] as RawMatchup[] })
+    const matchups = await getJSON<RawMatchup[]>(deps, `${SLEEPER}/league/${league.leagueID}/matchups/${week}`, ttl).catch(() => [] as RawMatchup[])
     const byRoster = new Map(matchups.map((m) => [m.roster_id, m]))
     const sewer = sewerLineMembers(league.bracket, week, league.firstWeek).filter((r) => !league.bowl.includes(r))
     // Every team with a game this week: the bowl, everyone in a Sleeper
@@ -606,31 +521,27 @@ async function buildState(deps: BowlDeps, now: number, viewer: { you?: number; a
     const weekRosters: Record<number, BowlPlayer[]> = {}
     const empty = () => league.slots.map(() => null) as Lineup
     for (const rid of playing) {
+      const record = byRoster.get(rid)?.players
+      const roster = await weekRoster(deps, league, rid, record, copies)
+      weekRosters[rid] = roster
       const fromSleeper = lineupFromSleeper(byRoster.get(rid)?.starters ?? undefined, league.slots.length)
       // A Sewer team still playing a Sleeper placement game this week: the hub
       // mirrors Sleeper, so the two scores always agree.
       const game = league.bowl.includes(rid) ? undefined : sleeperGame(league.bracket, rid, week, league.firstWeek)
       if (game) {
-        const record = byRoster.get(rid)?.players
-        const ids = record?.length ? record : league.liveRosters[rid] ?? []
-        const players = ids.length ? (await withMeta(deps, { [rid]: ids }))[rid] ?? [] : []
-        weekRosters[rid] = players.length ? players : copies[rid]?.players ?? []
         const label = game.p !== undefined && game.p !== null
           ? placementLabel(game.p)
           : gameKind(game, league.rounds) === 'semifinal' ? 'a semifinal' : 'a wild-card game'
         lineups[rid] = { lineup: fromSleeper ?? empty(), source: 'sleeperGame', editable: false, sleeperGame: label }
         continue
       }
-      const roster = league.bowl.includes(rid)
-        ? rosters[rid] ?? []
-        : await sewerRoster(deps, league, rid, week, started, { ids: byRoster.get(rid)?.players ?? undefined, failed: matchupsFailed }, now, copies)
-      weekRosters[rid] = roster
       const saved = hubOpen ? await deps.store.get<SavedLineup>(keys.lineup(week, rid)) : null
       const editable = hubOpen
       if (!hubOpen) {
         lineups[rid] = { lineup: fromSleeper ?? empty(), source: fromSleeper ? 'sleeper' : 'none', editable }
       } else if (saved) {
-        lineups[rid] = { lineup: saved.lineup, source: 'hub', updatedAt: saved.updatedAt, editable }
+        // A starter dropped in Sleeper since leaves his slot open. Only Sleeper's record of the week can say so.
+        lineups[rid] = { lineup: record?.length ? restrictToRoster(saved.lineup, roster) : saved.lineup, source: 'hub', updatedAt: saved.updatedAt, editable }
       } else if (fromSleeper && fromSleeper.some(Boolean)) {
         lineups[rid] = { lineup: restrictToRoster(fromSleeper, roster), source: 'sleeper', editable }
       } else if (previous[rid]) {
@@ -814,7 +725,6 @@ async function buildState(deps: BowlDeps, now: number, viewer: { you?: number; a
     isVoid: config.isVoid,
     punishment: config.punishment,
     reactionsOff: config.reactionsOff || undefined,
-    frozenAt,
     teams: league.teams,
     rosters,
     weekData,
@@ -825,10 +735,10 @@ async function buildState(deps: BowlDeps, now: number, viewer: { you?: number; a
     scoring: league.scoring,
     espnIDs,
     you: viewer.you,
-    yourCopy: viewer.you !== undefined ? yourCopy(league, copies, weekData, viewer.you, freezeAt) : undefined,
+    yourCopy: viewer.you !== undefined ? yourCopy(league, copies, weekData, viewer.you) : undefined,
     sleeperDown: league.staleSince ? { since: league.staleSince } : undefined,
     admin: viewer.admin
-      ? { emails: config.emails, copies: Object.fromEntries(Object.entries(copies).map(([r, c]) => [Number(r), { savedAt: c.savedAt, confirmedAt: c.confirmedAt, lockedAt: c.lockedAt, count: c.players.length }])) }
+      ? { emails: config.emails, copies: Object.fromEntries(Object.entries(copies).map(([r, c]) => [Number(r), { savedAt: c.savedAt, confirmedAt: c.confirmedAt, count: c.players.length }])) }
       : undefined,
     needsAdminSetup: viewer.needsAdminSetup || undefined,
   }
@@ -874,26 +784,15 @@ async function weekMoments(deps: BowlDeps, league: League, d: BowlWeek, now: num
   return { moments, series: same ? stored.series : series }
 }
 
-/**
- * The signed-in manager's saved team and when it locks: the bowl freeze for a
- * Toilet Bowl team; for anyone else, the first kickoff of the first week the
- * hub runs their lineup (if it ever does).
- */
-function yourCopy(league: League, copies: Record<number, TeamCopy>, weekData: Record<number, BowlWeek>, you: number, freezeAt: number | undefined): YourCopy | undefined {
+/** The signed-in manager's saved team, and whether the hub ever runs their lineup. */
+function yourCopy(league: League, copies: Record<number, TeamCopy>, weekData: Record<number, BowlWeek>, you: number): YourCopy | undefined {
   const c = copies[you]
   if (!c) return undefined
-  const hubWeek = league.weeks.find((w) => {
+  const hubWeek = league.weeks.some((w) => {
     const l = weekData[w]?.lineups[you]
     return l && l.source !== 'sleeperGame'
   })
-  const locksAt = league.bowl.includes(you) ? freezeAt : hubWeek !== undefined ? weekData[hubWeek]?.firstKickoff : undefined
-  return {
-    players: c.players,
-    savedAt: c.savedAt,
-    ...(c.confirmedAt ? { confirmedAt: c.confirmedAt } : {}),
-    ...(c.lockedAt ? { lockedAt: c.lockedAt } : locksAt !== undefined ? { locksAt } : {}),
-    hubRun: league.bowl.includes(you) || hubWeek !== undefined,
-  }
+  return { ...c, hubRun: league.bowl.includes(you) || hubWeek }
 }
 
 // MARK: - Email
@@ -983,10 +882,8 @@ export async function handleBowl(request: Request, given: BowlDeps): Promise<Res
       // Pregame numbers stay pregame: after kickoff the last ones made before it are kept.
       if (saved && (started || now - saved.computedAt < PROJECTION_TTL)) return json(saved)
       const rosterIDs = Object.keys(league.teams).map(Number)
-      const frozen = await deps.store.get<FrozenRosters>(keys.frozen)
-      const sewer = await Promise.all(rosterIDs.map((r) => deps.store.get<SewerRoster>(keys.sewerRoster(r))))
       const copies = await readCopies(deps, rosterIDs)
-      const alsoIDs = [...new Set([...Object.values(frozen?.rosters ?? {}).flat(), ...sewer.flatMap((s) => s?.players ?? []), ...Object.values(copies).flatMap((c) => c.players)].map((p) => p.id))]
+      const alsoIDs = [...new Set(Object.values(copies).flatMap((c) => c.players).map((p) => p.id))]
       try {
         const fresh = await projectWeek((u, ttl) => getJSON(deps, u, ttl), { leagueID: league.leagueID, season: league.season, week, now, alsoIDs })
         await deps.store.set(keys.projections(week), fresh)
@@ -1163,25 +1060,6 @@ async function runAdmin(deps: BowlDeps, now: number, config: BowlConfig, a: Admi
     case 'revoke':
       await save({ ...config, tokenGen: { ...config.tokenGen, [a.rosterID]: (config.tokenGen[a.rosterID] ?? 0) + 1 } })
       return { ok: true }
-    case 'refreeze': {
-      const league = await loadLeague(deps)
-      const kickoffs = await scheduleKickoffs(deps, league.season, league.firstWeek)
-      const begun = (firstKickoff(kickoffs) ?? Infinity) <= now
-      const { ids, failed } = await rosterIDsForFreeze(deps, league, begun)
-      if (failed) throw new HttpError(502, 'Sleeper didn’t send its week record, so nothing was re-copied. Try again in a minute.')
-      const rosterIDs = Object.keys(league.teams).map(Number)
-      const copies = await readCopies(deps, rosterIDs)
-      const rosters = withCopies(await withMeta(deps, ids), copies)
-      await deps.store.set(keys.frozen, { frozenAt: now, rosters } satisfies FrozenRosters)
-      // Sewer teams' rosters re-freeze on their own at their next hub week.
-      await Promise.all(rosterIDs.map((r) => deps.store.set(keys.sewerRoster(r), null)))
-      // Copies keep the manager's confirmation but follow Sleeper again until each team's roster locks again.
-      await Promise.all(Object.entries(copies).map(([r, c]) => {
-        const { lockedAt: _, ...open } = c
-        return c.lockedAt ? deps.store.set(keys.copy(Number(r)), open) : undefined
-      }))
-      return { ok: true }
-    }
     default:
       throw new HttpError(400, 'Unknown admin action.')
   }
