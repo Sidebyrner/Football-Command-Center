@@ -5,6 +5,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { BOWL_ENDPOINT, CLAIM_PARAM, type AdminAction, type BowlState } from '@core/toiletBowl/api'
 import type { Lineup } from '@core/toiletBowl/rules'
+import type { Moment } from '@core/toiletBowl/moments'
+import type { Reaction, ReactionKind } from '@core/toiletBowl/reactions'
 
 const TEAM_KEY = 'fcc.toiletBowl.token'
 const ADMIN_KEY = 'fcc.toiletBowl.admin'
@@ -65,6 +67,18 @@ export const bowlAPI = {
   saveLineup: (week: number, lineup: Lineup) => call<{ ok: boolean }>('lineup', { method: 'PUT', body: JSON.stringify({ week, lineup }) }),
   setup: (password: string) => call<{ ok: boolean }>('setup', { method: 'POST', body: JSON.stringify({ password }) }),
   admin: (action: AdminAction) => call<{ ok: boolean; link?: string }>('admin', { method: 'POST', body: JSON.stringify(action) }),
+  /** New reactions for these games and the week's new moments since `since`, without rebuilding the state. */
+  live: (week: number, games: string[], since: number) =>
+    call<LiveUpdate>(`live&week=${week}&games=${games.map(encodeURIComponent).join(',')}&since=${since}`),
+  react: (gameID: string, kind: ReactionKind, target: number) =>
+    call<{ ok: boolean; reaction: Reaction }>('react', { method: 'POST', body: JSON.stringify({ gameID, kind, target }) }),
+}
+
+export interface LiveUpdate {
+  now: number
+  reactionsOff?: boolean
+  reactions: Record<string, Reaction[]>
+  moments: Moment[]
 }
 
 const projectionCache = new Map<number, Promise<Record<string, number> | undefined>>()

@@ -12,14 +12,22 @@
  * Small plays glow a row; medium ones flash it and bump the score; big ones
  * get the broadcast banner and sparks. At most three loud ones per refresh,
  * biggest first, and one polite announcement for screen readers.
+ *
+ * Between full refreshes a light read every 10 seconds brings the week's new
+ * moments and the reactions viewers send, so they reach everyone in about
+ * ten seconds. Sound, when the viewer has turned it on, follows the same
+ * events.
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { BowlState } from '@core/toiletBowl/api'
 import type { BowlGame } from '@core/toiletBowl/games'
 import type { Moment } from '@core/toiletBowl/moments'
+import type { Reaction, ReactionKind } from '@core/toiletBowl/reactions'
 import { SIZE_RANK, sleeperBursts, type PlayHit, type PlaySize, type WatchedPlayer } from '@core/toiletBowl/live/plays'
 import { useEspnLive, type EspnLive } from './useEspnLive'
 import { burst, colorsFor } from './particles'
+import { cue } from './sound'
+import { bowlAPI, BowlError } from '../../bowlClient'
 import { identity } from '../shared'
 import './live.css'
 
@@ -42,6 +50,9 @@ export interface FeedItem {
 
 interface Banner { id: string; kicker: string; title: string; detail?: string; size: PlaySize; tone: string }
 
+/** A reaction as this page got it: `key` orders arrivals, `fresh` says it arrived while the page was open. */
+export interface IncomingReaction extends Reaction { gameID: string; key: number; mine: boolean }
+
 interface LiveValue {
   /** The week being played, if one is. */
   week?: number
@@ -49,10 +60,17 @@ interface LiveValue {
   rows: Record<string, RowPulse>
   teams: Record<number, TeamPulse>
   feed: (game: BowlGame) => FeedItem[]
+  /** Reactions that arrived while this page was open, oldest first. */
+  reactions: IncomingReaction[]
+  reactionsOff: boolean
+  /** Send a reaction; resolves to the server's sentence when it's refused. */
+  react: (gameID: string, kind: ReactionKind, target: number) => Promise<string | undefined>
 }
 
 const idle: EspnLive = { status: 'idle', games: [], hits: [], fresh: [] }
-const LiveContext = createContext<LiveValue>({ espn: idle, rows: {}, teams: {}, feed: () => [] })
+const LiveContext = createContext<LiveValue>({
+  espn: idle, rows: {}, teams: {}, feed: () => [], reactions: [], reactionsOff: false, react: async () => 'Reactions open while games are being played.',
+})
 
 export const useLive = () => useContext(LiveContext)
 export const useRowPulse = (id: string | null | undefined) => {
@@ -82,6 +100,10 @@ const LOUD_PER_BATCH = 3
 /** Row pulses per refresh. */
 const ROWS_PER_BATCH = 8
 const BANNER_MS = 4200
+/** The light read between refreshes. */
+const POLL_MS = 10_000
+/** Reactions kept on the page. */
+const REACTIONS_SHOWN = 40
 
 const signed = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n).toFixed(1)}`
 
@@ -184,7 +206,26 @@ export function LiveLayer({ state, focus, children }: {
     }
     const top = sorted[0]!
     setAnnounce(`${top.title}${top.detail ? `. ${top.detail}` : ''}`)
+    // One sound per batch, for the biggest thing in it.
+    if (top.kind === 'flush' || (top.kind === 'escape' && toneFor(top.rosterID, top.gameID) === 'sewer')) cue('flush')
+    else if (top.kind === 'lead' || top.kind === 'escape') cue('horn')
+    else if (top.size !== 'small') cue('crowd', top.size)
   }, [toneFor])
+
+  // The week's moments not yet seen in this tab, marked seen. The first look at a week isn't news.
+  const takeMoments = useCallback((moments: Moment[]): LiveEvent[] => {
+    if (week === undefined) return []
+    const key = seenKey(state.season, week)
+    const seen = readSeen(key)
+    if (!seen) {
+      writeSeen(key, new Set(moments.map((m) => m.id)))
+      return []
+    }
+    const fresh = moments.filter((m) => !seen.has(m.id))
+    for (const m of fresh) seen.add(m.id)
+    if (fresh.length) writeSeen(key, seen)
+    return fresh.map((m) => ({ id: m.id, kind: m.kind, size: m.size, title: m.title, detail: m.detail, rosterID: m.rosterID, playerID: m.playerID, gameID: m.gameID }))
+  }, [state.season, week])
 
   // ESPN's new plays.
   const lastFresh = useRef<PlayHit[]>()
@@ -219,20 +260,7 @@ export function LiveLayer({ state, focus, children }: {
       }
     }
 
-    const key = seenKey(state.season, week)
-    const seen = readSeen(key)
-    const moments = data.moments ?? []
-    if (!seen) {
-      // First look at this week in this tab: what's already happened isn't news.
-      writeSeen(key, new Set(moments.map((m) => m.id)))
-    } else {
-      const fresh = moments.filter((m) => !seen.has(m.id))
-      for (const m of fresh) {
-        seen.add(m.id)
-        events.push({ id: m.id, kind: m.kind, size: m.size, title: m.title, detail: m.detail, rosterID: m.rosterID, playerID: m.playerID, gameID: m.gameID })
-      }
-      if (fresh.length) writeSeen(key, seen)
-    }
+    events.push(...takeMoments(data.moments ?? []))
     emit(events)
     // Only a new state should run this, not a new ESPN read.
   }, [data, week]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -250,7 +278,58 @@ export function LiveLayer({ state, focus, children }: {
     return items.sort((a, b) => b.at - a.at).slice(0, 30)
   }, [espn.hits, espn.status, playerName, teamName, state.weekData])
 
-  const value = useMemo(() => ({ week, espn, rows, teams, feed }), [week, espn, rows, teams, feed])
+  // Reactions: what this page has received, and the light read that brings them.
+  const [reactions, setReactions] = useState<IncomingReaction[]>([])
+  const [reactionsOff, setReactionsOff] = useState(Boolean(state.reactionsOff))
+  useEffect(() => setReactionsOff(Boolean(state.reactionsOff)), [state.reactionsOff])
+  const gotReaction = useRef(new Set<string>())
+  const receive = useCallback((list: (Reaction & { gameID: string })[], mine: boolean) => {
+    const fresh = list.filter((r) => !gotReaction.current.has(r.id))
+    if (!fresh.length) return
+    for (const r of fresh) gotReaction.current.add(r.id)
+    setReactions((prev) => [...prev, ...fresh.map((r) => ({ ...r, key: ++counter.current, mine }))].slice(-REACTIONS_SHOWN))
+    cue('pop')
+  }, [])
+  const gameIDs = (data?.games ?? []).filter((g) => g.teams.length === 2).map((g) => g.id).join(',')
+  const since = useRef(0)
+  useEffect(() => {
+    if (week === undefined || !gameIDs) return
+    // Start from now: what was sent before the page opened isn't replayed.
+    since.current = state.now - 1
+    let stopped = false
+    let timer = 0
+    const tick = async () => {
+      if (stopped) return
+      if (document.visibilityState === 'visible') {
+        try {
+          const up = await bowlAPI.live(week, gameIDs.split(','), since.current)
+          if (stopped) return
+          // A little overlap, so a reaction saved as this read ran isn't missed; ids keep it from showing twice.
+          since.current = Math.max(since.current, up.now - 15_000)
+          setReactionsOff(Boolean(up.reactionsOff))
+          receive(Object.entries(up.reactions).flatMap(([gameID, list]) => list.map((r) => ({ ...r, gameID }))), false)
+          // Only with something new: an empty list mustn't count as the week's first look.
+          if (up.moments.length) emit(takeMoments(up.moments))
+        } catch { /* the full refresh says when the server is down */ }
+      }
+      timer = window.setTimeout(() => void tick(), POLL_MS)
+    }
+    timer = window.setTimeout(() => void tick(), POLL_MS)
+    return () => { stopped = true; window.clearTimeout(timer) }
+    // A new state doesn't restart the read; a new week or set of games does.
+  }, [week, gameIDs]) // eslint-disable-line react-hooks/exhaustive-deps
+  const react = useCallback(async (gameID: string, kind: ReactionKind, target: number) => {
+    try {
+      const { reaction } = await bowlAPI.react(gameID, kind, target)
+      receive([{ ...reaction, gameID }], true)
+      return undefined
+    } catch (e) {
+      if (e instanceof BowlError && e.status === 403) setReactionsOff(true)
+      return e instanceof Error ? e.message : 'That reaction didn’t send.'
+    }
+  }, [receive])
+
+  const value = useMemo(() => ({ week, espn, rows, teams, feed, reactions, reactionsOff, react }), [week, espn, rows, teams, feed, reactions, reactionsOff, react])
   return (
     <LiveContext.Provider value={value}>
       {children}

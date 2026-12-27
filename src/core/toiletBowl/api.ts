@@ -88,6 +88,8 @@ export interface BowlState {
   weeks: number[]
   isVoid: boolean
   punishment?: string
+  /** The commissioner has turned reactions off. */
+  reactionsOff?: boolean
   teams: Record<number, BowlTeam>
   /** Every team's roster in Sleeper right now. */
   rosters: Record<number, BowlPlayer[]>
@@ -139,6 +141,7 @@ export interface CopySummary {
 export type AdminAction =
   | { action: 'setEmails'; emails: Record<number, string> }
   | { action: 'setVoid'; isVoid: boolean }
+  | { action: 'setReactions'; on: boolean }
   | { action: 'setPunishment'; punishment: string }
   | { action: 'setStakes'; kind: GameKind; text: string }
   | { action: 'finalize'; week: number }

@@ -14,6 +14,9 @@ import { TeamPulseFx } from './live/Pulse'
 import { LiveField } from './live/Field'
 import { Momentum } from './live/Momentum'
 import { Walkout } from './live/Walkout'
+import { ReactionTray, useReactionFlights } from './live/Reactions'
+import { WatchTools } from './live/WatchTools'
+import { cue } from './live/sound'
 import { RollingScore, ShareBar, TeamBadges } from './Scorebug'
 import {
   formatKickoff, gameStatus, projectedScores, hrefFor, identity, playedFor, pts, seedLabel, statusText, transitionName, useOnce, useReducedMotion,
@@ -51,20 +54,23 @@ export function GamePage({ state, data, game, go, projected, children }: {
       ? status === 'final' ? `${name(game.loser)} is flushed by ${pts(margin)}` : `${name(lead)} leads the series by ${pts(margin)}`
       : status === 'final' ? `${name(lead)} wins by ${pts(margin)}` : `${name(lead)} leads by ${pts(margin)}`
   const swirl = useSwirl(game, status === 'live')
+  const header = useRef<HTMLElement>(null)
+  useReactionFlights(game.id, header)
 
   return (
     <article className={`hub-game hub-${identity(game.kind)}`} aria-labelledby="hub-game-title">
       <a className="hub-back" href={hrefFor({ view: 'games' })} onClick={back}>
         <ArrowLeft size={16} aria-hidden /> All games
       </a>
+      <WatchTools state={state} data={data} game={game} go={go} />
 
-      <header className="hub-faceoff" data-swirl={swirl} style={{ viewTransitionName: transitionName(game.id) } as CSSProperties}>
+      <header className="hub-faceoff" ref={header} data-swirl={swirl} style={{ viewTransitionName: transitionName(game.id) } as CSSProperties}>
         <h2 id="hub-game-title" className="hub-faceoff-name" ref={title} tabIndex={-1}>{game.name}</h2>
         {playedFor(game) && <p className="hub-faceoff-for">{playedFor(game)}</p>}
         {game.stakes && <p className="hub-faceoff-stakes">{game.stakes}</p>}
         <div className="hub-sides">
           {game.teams.map((r, i) => (
-            <div key={r} className={`hub-side hub-side-${i === 0 ? 'a' : 'b'}${started && lead !== undefined && lead !== r ? ' hub-trail' : ''}`}>
+            <div key={r} data-side={r} className={`hub-side hub-side-${i === 0 ? 'a' : 'b'}${started && lead !== undefined && lead !== r ? ' hub-trail' : ''}`}>
               <TeamPulseFx rosterID={r} />
               <span className="hub-side-seed">{seedLabel(state, r)}</span>
               <span className="hub-side-name">{name(r)}<TeamBadges state={state} rosterID={r} /></span>
@@ -90,6 +96,7 @@ export function GamePage({ state, data, game, go, projected, children }: {
       {status === 'upcoming' && game.teams.length === 2 && <Walkout state={state} data={data} game={game} />}
       {status === 'final' && <FinalWhistle state={state} game={game} margin={margin} />}
       {status === 'live' && <LiveField state={state} data={data} game={game} />}
+      {status === 'live' && <ReactionTray state={state} game={game} />}
       {started && game.teams.length === 2 && <Momentum state={state} data={data} game={game} />}
 
       {game.legs && game.legs.length > 0 && (
@@ -276,6 +283,8 @@ function topScorer(state: BowlState, data: BowlWeek, game: BowlGame) {
 function FinalWhistle({ state, game, margin }: { state: BowlState; game: BowlGame; margin: number }) {
   const reduced = useReducedMotion()
   const play = useOnce(`final:${state.season}:${game.id}`, !reduced)
+  const sounded = useOnce(`final-sound:${state.season}:${game.id}`, true)
+  useEffect(() => { if (sounded) cue(game.kind === 'toilet' ? 'flush' : 'whistle') }, [sounded, game.kind])
   const name = (r: number | undefined) => (r === undefined ? '' : state.teams[r]?.name ?? `Team ${r}`)
   if (game.kind === 'toilet') {
     return (

@@ -562,6 +562,8 @@ export function createFieldScene(canvas: HTMLCanvasElement): FieldScene {
       fieldTex?.dispose()
       for (const d of disposables) d.dispose()
       renderer.dispose()
+      // Give the context back now: TV mode can mount and unmount fields for hours.
+      renderer.forceContextLoss()
     },
   }
 }

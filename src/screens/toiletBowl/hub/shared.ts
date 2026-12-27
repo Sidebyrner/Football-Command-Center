@@ -11,16 +11,23 @@ import type { BowlGame, GameKind } from '@core/toiletBowl/games'
 // MARK: - Route
 
 export type HubRoute = { view: 'games' } | { view: 'standings' } | { view: 'team' } | { view: 'game'; id: string }
+  /** TV mode: the live games one after another, or `pin`ned to one. */
+  | { view: 'tv'; pin?: string }
 
 function parseHash(hash: string): HubRoute {
   const h = hash.replace(/^#/, '')
   if (h === 'standings') return { view: 'standings' }
   if (h === 'team') return { view: 'team' }
+  if (h === 'tv') return { view: 'tv' }
+  const tv = /^tv=(.+)$/.exec(h)
+  if (tv) return { view: 'tv', pin: decodeURIComponent(tv[1]!) }
   const m = /^game=(.+)$/.exec(h)
   return m ? { view: 'game', id: decodeURIComponent(m[1]!) } : { view: 'games' }
 }
 
-const hashFor = (r: HubRoute) => (r.view === 'game' ? `#game=${encodeURIComponent(r.id)}` : r.view === 'standings' ? '#standings' : r.view === 'team' ? '#team' : '')
+const hashFor = (r: HubRoute) => (r.view === 'game' ? `#game=${encodeURIComponent(r.id)}`
+  : r.view === 'tv' ? (r.pin ? `#tv=${encodeURIComponent(r.pin)}` : '#tv')
+  : r.view === 'standings' ? '#standings' : r.view === 'team' ? '#team' : '')
 
 /** The hub's view, kept in the URL hash so Back and shared links work. */
 export function useHubRoute(): [HubRoute, (next: HubRoute) => void] {
@@ -39,6 +46,22 @@ export function useHubRoute(): [HubRoute, (next: HubRoute) => void] {
     if (next.view !== 'games') window.scrollTo({ top: 0 })
   }, [])
   return [route, go]
+}
+
+/**
+ * The app's light or dark theme, which lives on its shell (`.fcc[data-theme]`).
+ * For layers drawn outside the shell: TV mode and the pop-out window.
+ */
+export function useShellTheme(): string | undefined {
+  const [theme, setTheme] = useState(() => document.querySelector('.fcc')?.getAttribute('data-theme') ?? undefined)
+  useEffect(() => {
+    const shell = document.querySelector('.fcc')
+    if (!shell) return
+    const mo = new MutationObserver(() => setTheme(shell.getAttribute('data-theme') ?? undefined))
+    mo.observe(shell, { attributes: true, attributeFilter: ['data-theme'] })
+    return () => mo.disconnect()
+  }, [])
+  return theme
 }
 
 /** Href for a route, so links still open in a new tab. */
