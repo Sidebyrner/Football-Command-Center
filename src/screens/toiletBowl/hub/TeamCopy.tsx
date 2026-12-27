@@ -1,16 +1,14 @@
 /**
  * The hub's saved copy of a manager's team. The first time a web-run manager
  * opens My team they see the roster the hub copied from Sleeper and say it's
- * theirs; after that it's one quiet line saying when it was saved and when it
- * stops following Sleeper. Teams whose lineups are set in Sleeper get a link
- * straight to their league there.
+ * theirs; after that it's one quiet line saying it follows Sleeper. Teams
+ * whose lineups are set in Sleeper get a link straight to their league there.
  */
 import { useState } from 'react'
 import { ExternalLink, ShieldCheck } from 'lucide-react'
 import type { BowlState, YourCopy } from '@core/toiletBowl/api'
 import type { BowlPlayer } from '@core/toiletBowl/rules'
 import { bowlAPI, BowlError, setTeamToken } from '../bowlClient'
-import { formatKickoff } from './shared'
 
 /** The league on sleeper.com: the manager's own team page once they're signed in there. */
 export const sleeperLeagueURL = (leagueID: string) => `https://sleeper.com/leagues/${encodeURIComponent(leagueID)}/team`
@@ -32,10 +30,7 @@ const rank = (p: BowlPlayer) => {
 
 /** Where the copy stands, in a line. */
 export function copyLine(c: YourCopy): string {
-  const saved = `${c.players.length} players`
-  if (c.lockedAt) return `Your team is saved here, ${saved}, as it stood at ${formatKickoff(c.lockedAt)}. Changes in Sleeper don’t touch it now.`
-  if (c.locksAt) return `Your team is saved here, ${saved}. It follows your Sleeper roster until ${formatKickoff(c.locksAt)}, then it’s locked.`
-  return `Your team is saved here, ${saved}, and follows your Sleeper roster.`
+  return `Your team is saved here, ${c.players.length} players, and follows your Sleeper roster.`
 }
 
 export function TeamCopyCard({ state, onChange }: { state: BowlState; onChange: () => Promise<void> }) {
@@ -74,8 +69,7 @@ export function TeamCopyCard({ state, onChange }: { state: BowlState; onChange: 
       <h3 id="hub-copy-title" className="hub-h2">Is this your team?</h3>
       <p className="t-body hub-copy-lede">
         {team ? <><b>{team}</b>, copied from Sleeper. </> : null}
-        The hub keeps this copy so you can manage your team here, whatever happens in Sleeper.
-        {copy.locksAt ? ` It follows Sleeper until ${formatKickoff(copy.locksAt)}, then it’s locked.` : copy.lockedAt ? ' It’s locked as it stood at the first kickoff.' : ''}
+        The hub keeps this copy so you can manage your team here. It follows your Sleeper roster, pickups and drops included.
       </p>
       {error && <p className="t-body hub-team-error" role="alert">{error}</p>}
       <div className="hub-copy-actions">

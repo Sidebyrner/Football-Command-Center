@@ -11,7 +11,7 @@ import { roundHalfUp } from '../rounding'
 
 // MARK: - Players and slots
 
-/** A rostered player as the bowl knows him, frozen with the roster. */
+/** A rostered player as the bowl knows him. */
 export interface BowlPlayer {
   id: string
   name: string
@@ -130,7 +130,7 @@ export function lineupFromSleeper(starters: readonly string[] | undefined, slotC
   })
 }
 
-/** Keeps only players still on the frozen roster; anyone else becomes an empty slot. */
+/** Keeps only players still on the roster; anyone else becomes an empty slot. */
 export function restrictToRoster(lineup: Lineup, roster: readonly BowlPlayer[]): Lineup {
   const ids = new Set(roster.map((p) => p.id))
   return lineup.map((id) => (id && ids.has(id) ? id : null))
@@ -139,7 +139,7 @@ export function restrictToRoster(lineup: Lineup, roster: readonly BowlPlayer[]):
 export type LineupCheck = { ok: true } | { ok: false; error: string }
 
 /**
- * Whether `next` may replace `previous`. Every starter must be on the frozen
+ * Whether `next` may replace `previous`. Every starter must be on the
  * roster, fit his slot and appear once; and no slot may change if the player
  * leaving it or the player entering it has already kicked off.
  */
@@ -159,7 +159,7 @@ export function checkLineup(args: {
     const id = next[i]
     if (id === null || id === undefined) continue
     const player = byID.get(id)
-    if (!player) return { ok: false, error: `That player isn't on your frozen roster.` }
+    if (!player) return { ok: false, error: `That player isn't on your roster.` }
     if (seen.has(id)) return { ok: false, error: `${player.name} is in the lineup twice.` }
     seen.add(id)
     if (!slotAccepts(slots[i]!, player.positions)) return { ok: false, error: `${player.name} can't play ${slotLabel(slots[i]!)}.` }
