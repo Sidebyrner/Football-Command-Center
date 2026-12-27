@@ -1,0 +1,22 @@
+{
+  "name": "football-mcp",
+  "version": "0.4.0",
+  "description": "Read-only MCP server for Sleeper leagues with Football Command Center projections",
+  "main": "server.mjs",
+  "scripts": {
+    "build": "esbuild core/index.ts --bundle --platform=node --format=esm --outfile=dist/core.mjs",
+    "start": "node server.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "express": "^5.3.0",
+    "zod": "^4.6.7"
+  },
+  "type": "module",
+  "devDependencies": {
+    "esbuild": "^0.25.12"
+  }
+}
