@@ -191,7 +191,7 @@ struct PanelRowStyle: ButtonStyle {
                         .fill(Color.primary.opacity(configuration.isPressed ? 0.10 : hovering ? 0.05 : 0))
                 )
                 .onHover { hovering = $0 }
-                .animation(.easeOut(duration: 0.12), value: hovering)
+                .animation(Motion.gate(.easeOut(duration: 0.12)), value: hovering)
         }
     }
 }

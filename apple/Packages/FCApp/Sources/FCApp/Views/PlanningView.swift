@@ -129,6 +129,7 @@ struct PlanningIntroCard: View {
             }
             Button("Got it", action: onDismiss)
                 .buttonStyle(.borderedProminent)
+                .foregroundStyle(Palette.onFill)
                 .padding(.top, 2)
         }
         .card()
@@ -195,7 +196,7 @@ struct ShortWeekCard: View {
                     Spacer()
                     Text("\(cell.shortfall) short")
                         .font(.caption.weight(.bold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Palette.onFill)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 3)
                         .background(Capsule().fill(cell.shortfall >= 2 ? Palette.sit : Palette.caution))

@@ -236,10 +236,33 @@ struct FilterChip: View {
             .padding(.horizontal, Space.m)
             .padding(.vertical, 6)
             .background(Capsule().fill(isSelected ? Color.primary : Surface.inset))
-            .contentShape(Capsule())
+            // Drawn about 28pt tall; the tap reaches 44pt, up and down only,
+            // so neighbouring chips keep their own taps.
+            .contentShape(ExpandedHitShape(dx: 0, dy: 8))
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+/// A tap area that reaches past what's drawn — so a small control still
+/// answers a 44pt touch (Apple's minimum) without growing the layout.
+struct ExpandedHitShape: Shape {
+    var dx: CGFloat
+    var dy: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        Path(rect.insetBy(dx: -dx, dy: -dy))
+    }
+}
+
+extension View {
+    /// Grow the tap area to at least `minimum` points each way around a view
+    /// drawn at `drawn`. Neighbours closer than the overlap still win their
+    /// own taps, since SwiftUI hit-tests the frontmost view first.
+    func hitTarget(drawn: CGSize, minimum: CGFloat = 44) -> some View {
+        contentShape(ExpandedHitShape(dx: max(0, (minimum - drawn.width) / 2),
+                                      dy: max(0, (minimum - drawn.height) / 2)))
     }
 }
 

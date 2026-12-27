@@ -29,6 +29,7 @@ struct ShortlistTray: View {
                         .font(.footnote.weight(.semibold))
                 }
                 .buttonStyle(.borderedProminent)
+                .foregroundStyle(Palette.onFill)
                 .controlSize(.small)
                 .disabled(watchlist.comparingIDs.isEmpty)
                 .accessibilityIdentifier("shortlist.compare")

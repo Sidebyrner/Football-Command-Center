@@ -6,7 +6,7 @@
  * Discover feeds it the compare list; Decide feeds it an ephemeral session.
  * Its editable trend-chart grid is a desktop workspace panel and isn't ported.
  */
-import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Plus, SearchCheck, X } from 'lucide-react'
 import { playerPosition } from '@data/playerIndex'
 import type { DiscoveryModel } from '@models/market/DiscoveryModel'
@@ -20,6 +20,7 @@ import type { LinkBus } from '@models/workspaces/LinkBus'
 import { playerLookupMatches } from '@models/workspaces/PlayerLookup'
 import type { LinkGroup } from '@models/workspaces/Workspace'
 import { useApp, useModel } from '@ui/app/AppContext'
+import { useModal } from '@ui/components/useModal'
 import { PlayerAvatar, SlidingPicker } from '@ui/components/Player'
 import { LoadingPlaceholder } from '@ui/components/State'
 import { StartVerdictCard } from '../lineup/StartVerdictCard'
@@ -97,6 +98,8 @@ export function CompareDialog({ model, source, initialLens = 'restOfSeason', foo
   onClose: () => void
 }) {
   const { services, openPlayerCard, openScreen } = useApp()
+  const dialogRef = useRef<HTMLDivElement>(null)
+  useModal(dialogRef, true, onClose)
   // The this-week numbers come from Sit/Start, Matchup and the Waiver Board.
   useModel(services.sitStart)
   useModel(services.matchup)
@@ -144,7 +147,7 @@ export function CompareDialog({ model, source, initialLens = 'restOfSeason', foo
 
   return (
     <div className="mk-scrim" onClick={onClose}>
-      <div className="mk-dialog" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
+      <div ref={dialogRef} tabIndex={-1} className="mk-dialog" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
         <header className="mk-dialog-header">
           <h2 className="t-section">{title}</h2>
           <button type="button" className="button mk-small" onClick={onClose}>Done</button>

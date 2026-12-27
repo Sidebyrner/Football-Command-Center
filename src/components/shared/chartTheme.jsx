@@ -5,6 +5,12 @@
  */
 import '../../screens/tools/researchTools.css'
 
+/**
+ * Recharts animates bars and points in JavaScript, which the stylesheet's
+ * reduced-motion rule can't reach — so each series reads this instead.
+ */
+export const ANIMATE = typeof window === 'undefined' || !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+
 export const AXIS_TICK = { fill: 'var(--text-2)', fontSize: 11 }
 export const GRID_STROKE = 'var(--stroke)'
 export const CURSOR_FILL = { fill: 'var(--inset)' }

@@ -125,6 +125,7 @@ struct PanelHost: View {
                         .font(.body)
                         .symbolRenderingMode(.hierarchical)
                         .foregroundStyle(.secondary)
+                        .hitTarget(drawn: CGSize(width: 22, height: 22))
                 }
                 .buttonStyle(.plain)
                 .help("Remove panel")
@@ -136,6 +137,7 @@ struct PanelHost: View {
                         Image(systemName: "arrow.up.forward.square")
                             .font(.body)
                             .foregroundStyle(.secondary)
+                            .hitTarget(drawn: CGSize(width: 22, height: 22))
                     }
                     .buttonStyle(.plain)
                     .help("Open \(screen.rawValue)")
@@ -180,9 +182,9 @@ struct PanelHost: View {
     private var resizeHandle: some View {
         Image(systemName: "arrow.down.right")
             .font(.caption2.weight(.bold))
-            .foregroundStyle(.white)
+            .foregroundStyle(Palette.onFill)
             .frame(width: 20, height: 20)
-            .background(Circle().fill(Color.accentColor))
+            .background(Circle().fill(.tint))
             .padding(6)
             .contentShape(Rectangle().inset(by: -6))
             .gesture(
@@ -240,7 +242,7 @@ struct LinkSwatch: View {
             }
             .frame(width: 14, height: 14)
             .padding(4)
-            .contentShape(Rectangle())
+            .hitTarget(drawn: CGSize(width: 22, height: 22))
         }
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)

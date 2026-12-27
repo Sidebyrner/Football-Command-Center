@@ -20,15 +20,19 @@ public enum AccentTheme: String, Codable, CaseIterable, Hashable, Sendable, Iden
 
     public var label: String { rawValue.capitalized }
 
+    /// The accent as the app draws it: deeper in light mode, brighter in
+    /// dark, so it reads at 4.5:1 or better as text on a card and
+    /// `Palette.onFill` reads on it as a fill. The web app's
+    /// `ACCENT_THEME_COLORS` has the same values.
     public var color: Color {
         switch self {
-        case .indigo: return Color(hex: 0x6366F1)
-        case .amber: return Color(hex: 0xF59E0B)
-        case .blue: return Color(hex: 0x3B82F6)
-        case .green: return Color(hex: 0x10B981)
-        case .purple: return Color(hex: 0x8B5CF6)
-        case .red: return Color(hex: 0xF43F5E)
-        case .teal: return Color(hex: 0x14B8A6)
+        case .indigo: return .dynamic(light: 0x5154C6, dark: 0x8C8EF5)
+        case .amber: return .dynamic(light: 0x875706, dark: 0xF59E0B)
+        case .blue: return .dynamic(light: 0x2B5FB4, dark: 0x619AF8)
+        case .green: return .dynamic(light: 0x0A6F4D, dark: 0x10B981)
+        case .purple: return .dynamic(light: 0x6E49C2, dark: 0xAA87F8)
+        case .red: return .dynamic(light: 0xB02D44, dark: 0xF66B83)
+        case .teal: return .dynamic(light: 0x0C6D62, dark: 0x14B8A6)
         }
     }
 

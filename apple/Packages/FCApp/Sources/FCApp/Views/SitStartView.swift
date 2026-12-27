@@ -60,11 +60,7 @@ public struct SitStartView: View {
                         if model.isLoading || model.errorMessage == nil {
                             LoadingPlaceholder(label: "Loading your roster…")
                         } else if let error = model.errorMessage {
-                            VStack(alignment: .leading, spacing: 8) {
-                                Label("Could not load your roster", systemImage: "exclamationmark.triangle")
-                                    .font(.headline)
-                                Text(error).font(.footnote).foregroundStyle(.secondary)
-                            }
+                            LoadFailureView(title: "Could not load your roster", message: error) { await model.refresh() }
                         }
                     }
                     .padding()
@@ -221,7 +217,7 @@ public struct SitStartView: View {
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(slot.isCloseCall ? Palette.caution : slot.hasBenchOption ? Color.accentColor : Color.secondary)
                     .frame(width: 28, height: 28)
-                    .contentShape(Rectangle())
+                    .hitTarget(drawn: CGSize(width: 28, height: 28))
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Decide \(slot.token)")

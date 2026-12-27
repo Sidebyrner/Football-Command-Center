@@ -11,6 +11,7 @@ import { Minus, Plus, X, type LucideIcon } from 'lucide-react'
 import { StatPill } from '@ui/components/Player'
 import { StreamFormat } from './format'
 import type { StreamPill } from './spec'
+import { useModal } from '@ui/components/useModal'
 
 // MARK: - Sheet
 
@@ -38,17 +39,9 @@ export function Sheet(props: {
   const { title, onClose, leading = [], trailing = [], wide, children } = props
   const ref = useRef<HTMLDivElement>(null)
   const titleID = useId()
-  useEffect(() => {
-    const previous = document.activeElement as HTMLElement | null
-    ref.current?.focus()
-    return () => previous?.focus?.()
-  }, [])
+  useModal(ref, true, onClose)
   return (
-    <div
-      className="stream-sheet-scrim"
-      onClick={onClose}
-      onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose() } }}
-    >
+    <div className="stream-sheet-scrim" onClick={onClose}>
       <div
         ref={ref}
         tabIndex={-1}

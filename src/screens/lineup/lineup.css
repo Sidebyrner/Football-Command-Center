@@ -47,8 +47,6 @@
 .lineup-refresh:disabled { opacity: 0.6; cursor: default; }
 .spinning { animation: lineup-spin 1s linear infinite; }
 @keyframes lineup-spin { to { transform: rotate(360deg); } }
-.load-failure { display: grid; gap: var(--space-s); justify-items: start; }
-.load-failure-title { display: flex; align-items: center; gap: var(--space-s); }
 .lineup-stack { display: flex; flex-direction: column; gap: var(--space-m); }
 .lineup-link {
   display: inline-flex; align-items: center; gap: 6px; color: var(--accent);

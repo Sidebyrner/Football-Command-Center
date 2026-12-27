@@ -208,7 +208,7 @@ private struct GameRow: View {
                 if game.isRedZone {
                     Text("RED ZONE")
                         .font(.caption2.weight(.heavy))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Palette.onFill)
                         .padding(.horizontal, 5).padding(.vertical, 2)
                         .background(Capsule().fill(Palette.sit))
                 }
@@ -507,6 +507,8 @@ private struct ScoringTrendTile: View {
                 }
                 .chartYAxis { AxisMarks(position: .leading) }
                 .frame(height: 110)
+                .accessibilityLabel("Your points by week, against the league average")
+                .accessibilityValue(trendSummary(points))
                 HStack(spacing: 10) {
                     legend(Color.accentColor, "You")
                     legend(Color.secondary, "League avg")
@@ -520,6 +522,14 @@ private struct ScoringTrendTile: View {
             Capsule().fill(color).frame(width: 12, height: 3)
             Text(text).font(.caption2).foregroundStyle(.secondary)
         }
+    }
+
+    /// The latest week in words — what a glance at the chart gives.
+    private func trendSummary(_ points: [TrendPoint]) -> String {
+        guard let last = points.last, let mine = last.mine else { return "No finished weeks yet" }
+        var text = "Week \(last.week): \(StreamFormat.one(mine)) points"
+        if let average = last.leagueAverage { text += ", league average \(StreamFormat.one(average))" }
+        return text + ". \(points.count) weeks shown."
     }
 }
 

@@ -3,7 +3,7 @@ import {
   ResponsiveContainer, ComposedChart, Bar, XAxis, YAxis, CartesianGrid,
   Tooltip, Cell, ReferenceArea, ReferenceLine,
 } from 'recharts'
-import { AXIS_TICK, CURSOR_FILL, GRID_STROKE, HIGHLIGHT, NEUTRAL, FAINT, ChartTooltipBox } from '../shared/chartTheme'
+import { AXIS_TICK, CURSOR_FILL, GRID_STROKE, HIGHLIGHT, NEUTRAL, FAINT, ChartTooltipBox, ANIMATE } from '../shared/chartTheme'
 
 function LogTooltip({ active, payload }) {
   if (!active || !payload?.length) return null
@@ -69,7 +69,7 @@ export default function WeeklyGameLog({ scored, distribution, season, profileNam
           <XAxis dataKey="week" tick={AXIS_TICK} tickLine={false} axisLine={{ stroke: GRID_STROKE }} />
           <YAxis tick={AXIS_TICK} tickLine={false} axisLine={false} width={40} />
           <Tooltip content={<LogTooltip />} cursor={CURSOR_FILL} />
-          <Bar dataKey="points" radius={[3, 3, 0, 0]}>
+          <Bar dataKey="points" isAnimationActive={ANIMATE} radius={[3, 3, 0, 0]}>
             {rows.map((r) => {
               // Boom weeks earn the accent; bust weeks fade. Everything between
               // is neutral, so the eye lands on the tails.

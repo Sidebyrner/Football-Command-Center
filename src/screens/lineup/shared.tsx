@@ -5,8 +5,9 @@
  * pull-to-refresh, and the "could not load" state each screen words its own way.
  */
 import { useEffect, useState } from 'react'
-import { AlertTriangle, RefreshCw } from 'lucide-react'
+import { RefreshCw } from 'lucide-react'
 import type { LeagueContext } from '@models/league/LeagueContext'
+import { ErrorState } from '@ui/components/State'
 
 /** "Q", "Out", "Doubtful", "IR" beside a name — caution for Questionable, the sit colour otherwise. */
 export function InjuryBadge({ label }: { label: string }) {
@@ -50,15 +51,7 @@ export function RefreshButton({ onRefresh, busy }: { onRefresh: () => void; busy
 
 /** Nothing loaded and the load failed — worded per screen, as the Swift views do. */
 export function LoadFailure({ title, message, onRetry }: { title: string; message: string; onRetry: () => void }) {
-  return (
-    <div className="card load-failure" role="alert">
-      <div className="t-section load-failure-title">
-        <AlertTriangle size={18} color="var(--sit)" aria-hidden /> {title}
-      </div>
-      <div className="t-meta muted">{message}</div>
-      <button type="button" className="button" onClick={onRetry}>Try again</button>
-    </div>
-  )
+  return <ErrorState title={title} message={message} onRetry={onRetry} />
 }
 
 /** Swift's `.formatted(.relative(presentation: .named))` — "2 hours ago", "yesterday". */

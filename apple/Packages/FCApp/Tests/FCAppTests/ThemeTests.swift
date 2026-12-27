@@ -74,22 +74,43 @@ final class ThemeTests: XCTestCase {
         }
     }
 
-    func testVerdictsAndPositionsReadOnACard() {
-        let colors: [(String, Color)] = [("start", Palette.start), ("caution", Palette.caution), ("sit", Palette.sit)]
+    /// WCAG AA for small text — chips, overlines and captions are all small.
+    private let aa = 4.5
+
+    /// Every colour that can be text: verdicts, positions, tab hues, accents.
+    private var textColours: [(String, Color)] {
+        [("start", Palette.start), ("caution", Palette.caution), ("sit", Palette.sit)]
             + Position.allCases.map { ($0.rawValue, Palette.position($0)) }
+            + [("board", HubStyle.board), ("team", HubStyle.team), ("lineup", HubStyle.lineup), ("market", HubStyle.market)]
+            + AccentTheme.allCases.map { ("accent \($0.rawValue)", $0.color) }
+    }
+
+    func testEveryTextColourReadsOnACardAndItsOwnTint() {
         for dark in [false, true] {
             let card = resolve(Surface.card, dark: dark)
-            for (name, color) in colors {
-                XCTAssertGreaterThanOrEqual(contrast(resolve(color, dark: dark), on: card), 3,
-                                            "\(name) on a card, dark \(dark)")
+            for (name, color) in textColours {
+                let fg = resolve(color, dark: dark)
+                XCTAssertGreaterThanOrEqual(contrast(fg, on: card), aa, "\(name) on a card, dark \(dark)")
+                // A chip: the colour on 16% of itself (PositionChip, QuietBadge).
+                let chip = over(RGB(r: fg.r, g: fg.g, b: fg.b, a: 0.16), card)
+                XCTAssertGreaterThanOrEqual(contrast(fg, on: chip), aa, "\(name) on its chip, dark \(dark)")
+                // A hero overline: the hue on the strong end of ScreenHeroBackground.
+                let hero = over(RGB(r: fg.r, g: fg.g, b: fg.b, a: dark ? 0.16 : 0.20), card)
+                XCTAssertGreaterThanOrEqual(contrast(fg, on: hero), aa, "\(name) on a hero, dark \(dark)")
             }
         }
     }
 
-    func testTheDefaultAccentReadsAsAControl() {
+    func testOnFillReadsOnEveryFill() {
+        let fills: [(String, Color)] = [("start", Palette.start), ("caution", Palette.caution), ("sit", Palette.sit),
+                                        ("neutral", Palette.neutralFill)]
+            + AccentTheme.allCases.map { ("accent \($0.rawValue)", $0.color) }
         for dark in [false, true] {
-            let ratio = contrast(resolve(AccentTheme.default.color, dark: dark), on: resolve(Surface.card, dark: dark))
-            XCTAssertGreaterThanOrEqual(ratio, 3, "indigo on a card, dark \(dark)")
+            let label = resolve(Palette.onFill, dark: dark)
+            for (name, fill) in fills {
+                XCTAssertGreaterThanOrEqual(contrast(label, on: resolve(fill, dark: dark)), aa,
+                                            "on-fill text on \(name), dark \(dark)")
+            }
         }
     }
 

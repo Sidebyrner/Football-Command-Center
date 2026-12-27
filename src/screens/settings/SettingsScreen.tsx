@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { Check, ChevronRight, Download, FlaskConical, KeyRound, MessageSquareHeart, Palette, Server, Shield, Sparkles, Upload, UserRound } from 'lucide-react'
-import { ACCENT_THEMES, ACCENT_THEME_HEX, accentThemeLabel, accentThemeSharedStatus, isConfigured } from '@models/settings/AppSettings'
+import { ACCENT_THEMES, ACCENT_THEME_COLORS, accentThemeLabel, accentThemeSharedStatus, isConfigured } from '@models/settings/AppSettings'
 import { LEAGUE_PROVIDERS, providerLabel } from '@data/LeagueDataSource'
 import { parseCredentials } from '@data/espnCredentials'
 import { ScreenHero, ScreenSection } from '@ui/components/Screen'
@@ -301,7 +301,7 @@ function SleeperSetup({ onReady }: { onReady: () => void }) {
 function AppearanceSection() {
   const { services } = useApp()
   const model = useModel(services.settingsModel)
-  const { preference, setPreference } = useTheme()
+  const { preference, setPreference, resolved } = useTheme()
   const theme = model.settings.accentTheme
   const status = accentThemeSharedStatus(theme)
   return (
@@ -317,10 +317,10 @@ function AppearanceSection() {
             <button
               key={t} type="button" role="radio" aria-checked={t === theme} aria-label={accentThemeLabel(t)}
               className={`swatch${t === theme ? ' selected' : ''}`}
-              style={{ background: ACCENT_THEME_HEX[t], borderColor: ACCENT_THEME_HEX[t] }}
+              style={{ background: ACCENT_THEME_COLORS[t][resolved], borderColor: ACCENT_THEME_COLORS[t][resolved] }}
               onClick={() => model.setAccentTheme(t)}
             >
-              {t === theme && <Check size={14} color="white" strokeWidth={3} aria-hidden />}
+              {t === theme && <Check size={14} color="var(--on-fill)" strokeWidth={3} aria-hidden />}
             </button>
           ))}
         </div>
@@ -473,7 +473,7 @@ function BetaSignup() {
         <span className="t-meta muted">Which devices?</span>
         <div className="chips" role="group" aria-label="Devices">
           {DEVICES.map((d) => (
-            <button key={d} type="button" aria-pressed={devices.includes(d)} className={`chip${devices.includes(d) ? ' on' : ''}`} onClick={() => toggle(d)}>
+            <button key={d} type="button" aria-pressed={devices.includes(d)} className={`chip${devices.includes(d) ? ' chip-on' : ''}`} onClick={() => toggle(d)}>
               {devices.includes(d) && <Check size={13} strokeWidth={3} aria-hidden />}{d}
             </button>
           ))}

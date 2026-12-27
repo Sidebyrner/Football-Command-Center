@@ -5,7 +5,7 @@ import {
 } from 'recharts'
 import { Gauge } from 'lucide-react'
 import { ScreenSection } from '@ui/components/Screen'
-import { AXIS_TICK, GRID_STROKE, HIGHLIGHT, NEUTRAL, FAINT, ChartTooltipBox } from '../shared/chartTheme'
+import { AXIS_TICK, GRID_STROKE, HIGHLIGHT, NEUTRAL, FAINT, ChartTooltipBox, ANIMATE } from '../shared/chartTheme'
 import {
   BLOWOUT_SPREAD, GAME_SCRIPTS, SCRIPT_ORDER, classifyGameScript, medianTotal as medianOf,
 } from '../../utils/gameScript'
@@ -82,7 +82,7 @@ export default function GameEnvironmentScatter({ games, myTeamAbbrs }) {
           <ReferenceLine x={medianTotal} stroke={GRID_STROKE} strokeDasharray="4 4" />
           <ReferenceLine y={BLOWOUT_SPREAD} stroke={GRID_STROKE} strokeDasharray="4 4" />
           <Tooltip content={<EnvTooltip />} cursor={{ strokeDasharray: '3 3', stroke: GRID_STROKE }} />
-          <Scatter data={rows}>
+          <Scatter data={rows} isAnimationActive={ANIMATE}>
             {rows.map((r) => (
               <Cell key={`${r.away}-${r.home}`} fill={r.mine ? HIGHLIGHT : NEUTRAL} stroke={r.mine ? 'var(--text)' : 'none'} strokeWidth={r.mine ? 2 : 0} />
             ))}

@@ -41,11 +41,6 @@
 /* Land below the sticky top bar when opened from its Beta button. */
 .beta-anchor { scroll-margin-top: calc(env(safe-area-inset-top) + 64px); }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.chip {
-  display: inline-flex; align-items: center; gap: 4px; padding: 6px 12px; border-radius: 999px; cursor: pointer;
-  border: 1px solid var(--stroke); background: var(--inset); color: var(--text); font: inherit; font-size: 0.875rem;
-}
-.chip.on { border-color: var(--accent); color: var(--accent); font-weight: 600; }
 .honeypot { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
 
 .espn-steps { margin: 0; padding-left: 1.25em; display: grid; gap: 4px; }
