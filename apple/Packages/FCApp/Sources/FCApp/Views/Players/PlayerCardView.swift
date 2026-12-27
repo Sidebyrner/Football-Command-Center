@@ -120,6 +120,9 @@ enum Clipboard {
 public struct PlayerCardView: View {
     @ObservedObject var model: PlayerCardModel
     @State private var tab: Tab = .overview
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .caption) private var factorNameWidth: CGFloat = 120
+    @ScaledMetric(relativeTo: .caption) private var factorValueWidth: CGFloat = 44
 
     enum Tab: String, CaseIterable, Hashable {
         case overview = "Overview"
@@ -298,12 +301,23 @@ public struct PlayerCardView: View {
                     Text(note).font(.caption).foregroundStyle(.secondary)
                 }
                 ForEach(projection.factors) { factor in
-                    HStack(alignment: .firstTextBaseline) {
-                        Text(factor.name).font(.caption.weight(.semibold)).frame(width: 120, alignment: .leading)
-                        Text(factor.name == "Pace" ? factor.value.formatted(.number.precision(.fractionLength(1))) : "×" + factor.value.formatted(.number.precision(.fractionLength(2))))
-                            .font(.caption.monospacedDigit())
-                            .frame(width: 44, alignment: .trailing)
-                        Text(factor.detail).font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    let name = Text(factor.name).font(.caption.weight(.semibold))
+                    let value = Text(Self.factorValue(factor)).font(.caption.monospacedDigit()).lineLimit(1)
+                    let detail = Text(factor.detail).font(.caption2).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    // Three columns stop fitting at large text: stack the
+                    // explanation under the name and value instead.
+                    if typeSize >= .xxLarge {
+                        VStack(alignment: .leading, spacing: 2) {
+                            HStack(alignment: .firstTextBaseline) { name; Spacer(); value }
+                            detail
+                        }
+                    } else {
+                        HStack(alignment: .firstTextBaseline) {
+                            name.frame(width: factorNameWidth, alignment: .leading)
+                            value.frame(width: factorValueWidth, alignment: .trailing)
+                            detail
+                        }
                     }
                 }
             }
@@ -500,5 +514,18 @@ public struct PlayerCardSheet: View {
         #if os(macOS)
         .frame(minWidth: 560, minHeight: 640)
         #endif
+    }
+}
+
+extension PlayerCardView {
+    /// Pace and expected points are points, the role bump is points added,
+    /// everything else multiplies.
+    static func factorValue(_ factor: ProjectionFactor) -> String {
+        let points = factor.value.formatted(.number.precision(.fractionLength(1)))
+        switch factor.name {
+        case "Pace", "Expected points": return points
+        case "Role": return "+" + points
+        default: return "×" + factor.value.formatted(.number.precision(.fractionLength(2)))
+        }
     }
 }

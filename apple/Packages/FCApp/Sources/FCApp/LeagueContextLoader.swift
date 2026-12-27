@@ -118,6 +118,16 @@ public struct LeagueContextLoader: Sendable {
 
         let byeCalendar = ByeCalendar(schedule: schedule.value)
         let seasonProfiles = SeasonScan.run(file: weekly.value, profile: scoring.profile)
+        // Last season, in league scoring: the stats season itself early in the
+        // year, else last year's file (soft: a missing file means no prior).
+        let lastSeasonProfiles: [SeasonProfile]
+        if statsSeason < scheduleSeason {
+            lastSeasonProfiles = seasonProfiles
+        } else if let lastWeekly = try? await staticData.weeklyFile(season: scheduleSeason - 1) {
+            lastSeasonProfiles = SeasonScan.run(file: lastWeekly.value, profile: scoring.profile)
+        } else {
+            lastSeasonProfiles = []
+        }
         let baselines = Baselines.seasonPace(
             players: seasonProfiles, template: template, teamCount: teams.count
         )
@@ -167,6 +177,9 @@ public struct LeagueContextLoader: Sendable {
         context.leagueFacts = LeagueFacts.from(league: league.value, userRoster: userRoster?.settings)
         context.inSeason = inSeason
         context.provider = provider()
+        context.priorSeasonPointsPerGame = Self.pointsPerGameBySleeperID(
+            lastSeasonProfiles, sleeperIDsByGSIS: context.sleeperIDsByGSIS
+        )
         return context
     }
 
@@ -175,6 +188,15 @@ public struct LeagueContextLoader: Sendable {
     /// Sleeper's projection and stats routes are undocumented, and the four
     /// static files only exist once the season's first data run has published
     /// them. A missing source is a labelled absence on screen, not an error.
+    /// Points per game by Sleeper id, for players with enough games for a line.
+    static func pointsPerGameBySleeperID(_ profiles: [SeasonProfile], sleeperIDsByGSIS: [String: String]) -> [String: Double] {
+        var out: [String: Double] = [:]
+        for p in profiles where p.games >= Baselines.minimumGamesForLine {
+            if let id = sleeperIDsByGSIS[p.gsisID] { out[id] = p.pointsPerGame }
+        }
+        return out
+    }
+
     private func loadInSeason(
         season: Int,
         currentWeek: Int,

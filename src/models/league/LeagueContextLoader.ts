@@ -3,12 +3,12 @@
  * `LeagueContextLoader`. Every read can come back cached, stale or bundled,
  * and the context carries the weakest of them, so a screen says so once.
  */
-import { seasonPaceBaselines } from '@core/Baselines'
+import { MINIMUM_GAMES_FOR_LINE, seasonPaceBaselines } from '@core/Baselines'
 import { ByeCalendar } from '@core/ByeWeeks'
 import type { RosterEntry } from '@core/ByeCrunch'
 import { KickoffCalendar } from '@core/GameClock'
 import { hasWeeklyProductionData, type Position } from '@core/Position'
-import { runSeasonScan } from '@core/SeasonProfile'
+import { runSeasonScan, type SeasonProfile } from '@core/SeasonProfile'
 import { fromSleeper } from '@core/SleeperScoring'
 import { parseSlots, type SlotTemplate } from '@core/RosterSlots'
 import type { WeeklyFile } from '@core/WeeklyStats'
@@ -96,6 +96,9 @@ export class LeagueContextLoader {
     }))
 
     const seasonProfiles = runSeasonScan(stats.weekly.value, scoring.profile)
+    // Last season, in league scoring: the stats season itself early in the year, else last year's file (soft).
+    const lastSeasonProfiles = stats.season < scheduleSeason ? seasonProfiles
+      : await this.staticData.weeklyFile(scheduleSeason - 1).then((f) => runSeasonScan(f.value, scoring.profile)).catch(() => [] as SeasonProfile[])
     const baselines = seasonPaceBaselines(seasonProfiles, template, teams.length)
     // Forward-looking reads never fail the load.
     const inSeason = await this.loadInSeason(scheduleSeason, currentWeek, force, kickoffs)
@@ -131,6 +134,7 @@ export class LeagueContextLoader {
       staticProvenance: weakestProvenance(staticProvs),
       leagueFacts: leagueFactsFrom(league.value, userRoster?.settings),
       inSeason,
+      priorSeasonPointsPerGame: pointsPerGameBySleeperID(lastSeasonProfiles, sleeperIDsByGSIS(crosswalk.value)),
     })
   }
 
@@ -211,6 +215,16 @@ export class LeagueContextLoader {
     }
     throw lastError
   }
+}
+
+/** Points per game by Sleeper id, for players with enough games for a line. */
+export function pointsPerGameBySleeperID(profiles: readonly SeasonProfile[], bySleeper: Readonly<Record<string, string>>): Map<string, number> {
+  const out = new Map<string, number>()
+  for (const p of profiles) {
+    const id = bySleeper[p.gsisID]
+    if (id && p.games >= MINIMUM_GAMES_FOR_LINE) out.set(id, p.pointsPerGame)
+  }
+  return out
 }
 
 /** Weeks of games a season has, 18 for a complete one. */
